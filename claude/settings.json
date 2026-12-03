@@ -19,7 +19,22 @@
     "command": "node \"$HOME/.claude/statusline.js\""
   },
   "enabledPlugins": {
-    "postman@claude-plugins-official": true
+    "postman@claude-plugins-official": true,
+    "codex@openai-codex": true
+  },
+  "extraKnownMarketplaces": {
+    "claude-code-mods": {
+      "source": {
+        "source": "github",
+        "repo": "hamzafer/claude-code-mods"
+      }
+    },
+    "openai-codex": {
+      "source": {
+        "source": "github",
+        "repo": "openai/codex-plugin-cc"
+      }
+    }
   },
   "modelSettings": {
     "claude-sonnet-5-5": {
@@ -35,7 +50,9 @@
       "effortLevel": "high"
     }
   },
+  "advisorModel": "opus",
   "tui": "fullscreen",
   "skipDangerousModePermissionPrompt": true,
-  "theme": "dark-daltonized"
+  "theme": "dark-daltonized",
+  "agentPushNotifEnabled": true
 }

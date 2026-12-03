@@ -1,0 +1,7 @@
+{
+  "$comment": "Configuración de Dotfiles Manager. Las divergencias usan el formato <tipo>:<nombre> con tipo skill, command o agent.",
+  "remote": "https://github.com/villegas-pug/agent-dotfiles.git",
+  "intentionalDivergences": [
+    "skill:prompt-augmenter"
+  ]
+}

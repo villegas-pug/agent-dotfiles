@@ -1,0 +1,113 @@
+# Dotfiles Manager: especificación (v2)
+
+Dotfiles Manager es una app de escritorio de Claude: un artefacto con la capability `desktop` y el permiso `full-access`. Mantiene sincronizados skills, agentes, comandos y configuración de `agent-dotfiles` para OpenCode, Codex y Claude Code en cualquier equipo con Windows o Linux. Esta especificación manda sobre el código.
+
+## Los tres tramos de la sincronización
+
+```
+GitHub  ⇄  Clon local  ⇄  Harness de este equipo
+ git        paridad OC/CX/CC     install.ps1 (symlinks)
+```
+
+| Tramo | Lectura | Escritura (siempre con plan confirmado) |
+|---|---|---|
+| GitHub ⇄ Clon | `git fetch --prune` al abrir; commits entrantes y salientes; cambios locales | `pull --ff-only`, `add` + `commit -F -`, `push` |
+| Clon (paridad) | hash por archivo de skills; cuerpo de comandos; descripción de agentes | copiar o convertir en la dirección elegida, crear, editar |
+| Clon ⇄ Equipo | `install.ps1 -Doctor`; skills fuera del repo | `install.ps1`, `-Uninstall`, adoptar al repo |
+
+## Fuentes de verdad
+
+- **Contenido**: el clon.
+- **Enlaces**: `install.ps1`. La app no reimplementa el mapeo: parsea su salida y la de `-DryRun`.
+- **Reglas de equivalencia**: `opencode/skills/sync-agents/SKILL.md`. Si difieren de esta spec, gana la skill.
+- **Configuración de la app**: `tools/dotfiles-manager/dotfiles-manager.json`, con las divergencias intencionales y el remoto por defecto.
+
+## Modelo de equivalencia
+
+- **Skills**:
+  - Se comparan `opencode/skills/<n>/` y `codex/skills/<n>/` archivo a archivo, con SHA-256 y normalización a LF.
+  - Se ignoran los directorios que empiezan por `.`, `node_modules`, `__pycache__`, `.skill-lock.json` y `agents/openai.yaml`.
+  - Claude Code recibe la copia de OpenCode mediante un enlace en `~/.claude/skills/<n>`.
+- **Comandos**:
+  - Se emparejan por nombre (`opencode/commands` y `claude/commands`) y se compara solo el cuerpo.
+  - Un comando de OpenCode sin par que cita una skill existente es un **envoltorio**: no necesita par.
+  - Codex no admite comandos.
+- **Agentes**:
+  - Se emparejan por nombre (`.md` en OpenCode y Claude Code, `.toml` en Codex).
+  - Se comparan la descripción y las instrucciones normalizadas.
+
+## Conversiones (`js/convert.js`)
+
+| Dirección | Transformación | Pérdidas que se informan |
+|---|---|---|
+| Comando OC → CC | quita `agent`, `model`, `subtask`; añade `argument-hint` si hay `$ARGUMENTS`; deriva `allowed-tools` de `` !`cmd` ``; `disable-model-invocation` opcional | claves de OpenCode; inyecciones con tuberías |
+| Comando CC → OC | quita `argument-hint`, `allowed-tools`, `disable-model-invocation` | esas claves |
+| Agente → `.toml` | `name`, `description`, `developer_instructions` (string multilínea) | campos de permisos o herramientas (**críticas**: exigen marcar una casilla) |
+| Agente → `.md` | `description` (más `name` en Claude Code) y cuerpo | igual |
+
+En todas las conversiones (comandos y agentes, `.md` y `.toml`) se conservan las claves propias del destino que ya existían (`model`, `tools`, `color`, `sandbox_mode`, tablas `[mcp_servers.*]`…) y el plan lo indica en sus notas.
+
+Las descripciones YAML en bloque (`>`, `>-`, `|`) se leen completas.
+
+### Validación y compatibilidad
+
+- `validateOutput` comprueba lo generado (frontmatter cerrado, `description`/`name` obligatorios, TOML con `name`, `description` y `developer_instructions`). Si falla, el plan queda **bloqueado**: la hoja muestra los errores y no permite aplicar.
+- `checkSkillCompat` avisa cuando una skill con claves o sintaxis de Claude (`allowed-tools`, `$ARGUMENTS`, `` !`cmd` ``…) se lleva a Codex, que solo admite `name` y `description`.
+
+### Adaptación opcional con Claude (`js/ai.js`, `js/ui/adapt.js`)
+
+- Usa la capacidad `sample` del artefacto. Si el entorno no la ofrece, el botón no aparece.
+- Solo se muestra en la hoja de confirmación cuando el plan tiene pérdidas, avisos o errores, y solo actúa si el usuario pulsa «Adaptar con Claude».
+- Se envía a Claude el archivo de origen y, si existe, el destino actual, junto con las reglas de formato del destino. La plataforma pide consentimiento en la primera llamada y consume el uso de Claude del usuario.
+- La respuesta pasa por `validateOutput`. Si trae `tools`, `permission` o `sandbox_mode`, el plan se marca como crítico y exige la casilla de confirmación.
+- El usuario elige **modelo** (Automático, Haiku 5.5, Sonnet 5.5, Opus 5.5, Fable 5.2) y **esfuerzo** (predeterminado, bajo, medio, alto). Se pasan a `sample` como `model`, `modelTier` (respaldo) y `effort`; la app muestra qué modelo respondió y avisa si la plataforma usó otro nivel. La elección se recuerda solo mientras la app está abierta.
+- El resultado sustituye al texto del plan y se revisa en el diff; «Volver a la conversión base» lo deshace antes de aplicar.
+
+## Estados
+
+| Estado | Gravedad |
+|---|---|
+| `igual`, `enlazado` | ok |
+| `divergencia intencional`, `envoltorio de <skill>` | info |
+| `distinto`, `falta en X`, enlace `real` u `other-link` | warn |
+| enlace `missing` | bad |
+
+La gravedad de una fila es la peor entre contenido y enlace.
+
+## Reglas de seguridad
+
+1. **Planificar → confirmar → aplicar** (`js/ops.js`): ninguna acción escribe sin mostrar antes la hoja con las operaciones y su diff.
+2. Lo que se reemplaza o elimina va a la papelera (`shell.trashItem`). Solo se quitan enlaces simbólicos con `unlink`.
+3. Los procesos se lanzan con `spawn` y argumentos separados, sin shell. El mensaje de commit va por stdin.
+4. La app solo hace commit o push cuando el usuario pulsa el botón correspondiente tras ver el plan.
+5. Cada aplicación queda en el **Registro de actividad** con sus pasos.
+6. `full-access` exige que el artefacto sea privado y de la organización.
+
+## Arquitectura
+
+| Archivo | Responsabilidad |
+|---|---|
+| `index.html`, `styles.css` | Shell, manifest y tokens de diseño (claro y oscuro) |
+| `js/main.js` | Estado, acciones, render y arranque |
+| `js/host.js`, `js/host-mock.js` | Adaptador de escritorio y host en memoria para el modo demo |
+| `js/scan.js` | Inventario del clon y de lo que está fuera del repo |
+| `js/rules.js` | Modelo de equivalencias |
+| `js/convert.js`, `js/plans.js` | Conversiones, validación y constructores de planes |
+| `js/ai.js`, `js/ui/adapt.js` | Adaptación opcional con Claude (`sample`) |
+| `js/ops.js` | Ejecutor de planes |
+| `js/git.js`, `js/links.js` | Git e `install.ps1` |
+| `js/diff.js` | Diff de líneas, lado a lado |
+| `js/ui/*` | Componentes y vistas |
+| `tests/` | `node --test` (desde `tools/dotfiles-manager/`) sobre la lógica pura |
+
+## Modo demo
+
+En `localhost`, sin la API de escritorio, la app usa `host-mock.js`: un clon simulado en memoria que no toca el disco. Sirve para revisar la UI en un navegador.
+
+## Riesgos conocidos
+
+- Parsear el texto de `-Doctor` es frágil; una opción `-Json` en `install.ps1` lo resolvería.
+- Los archivos de configuración enlazados (`claude/settings.json` y similares) los reescribe el propio harness y ensucian `git status`.
+- `install.ps1` reemplaza rutas reales sin respaldo. La app muestra siempre la simulación antes.
+- El hook `powershell … herdr-agent-state.ps1` de `claude/settings.json` es específico de Windows.
+- La app se actualiza republicando el artefacto; la fuente vive en este directorio.

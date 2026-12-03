@@ -21,6 +21,15 @@ if ($Doctor -and ($DryRun -or $Uninstall)) {
     throw '-Doctor no puede combinarse con -DryRun ni -Uninstall.'
 }
 
+# herdr guarda su configuración en %APPDATA% en Windows y en XDG_CONFIG_HOME en Linux/macOS.
+$herdrConfigDir = if ($IsWindows) {
+    Join-Path $env:APPDATA 'herdr'
+} elseif ($env:XDG_CONFIG_HOME) {
+    Join-Path $env:XDG_CONFIG_HOME 'herdr'
+} else {
+    Join-Path $HOME '.config/herdr'
+}
+
 # -Force se conserva como alias de la instalación normal para llamadas antiguas.
 # No habilita respaldos ni amplía el alcance de los mapeos.
 $targets = @(
@@ -41,7 +50,7 @@ $targets = @(
     @{ Source = 'opencode/opencode.jsonc'; Target = (Join-Path $HOME '.config/opencode/opencode.jsonc'); Materialize = $true },
     @{ Source = 'opencode/dcp.jsonc'; Target = (Join-Path $HOME '.config/opencode/dcp.jsonc'); Materialize = $true },
     # Solo el archivo: el directorio de herdr contiene sockets, logs y sesiones.
-    @{ Source = 'herdr/config.toml'; Target = (Join-Path $env:APPDATA 'herdr/config.toml'); Materialize = $true },
+    @{ Source = 'herdr/config.toml'; Target = (Join-Path $herdrConfigDir 'config.toml'); Materialize = $true },
     # Solo el archivo: ~/.config/opencode/plugins es de herdr y de la máquina; enlazar el directorio lo borraría.
     @{ Source = 'opencode/plugins/session-rename.ts'; Target = (Join-Path $HOME '.config/opencode/plugins/session-rename.ts') }
 )
@@ -100,6 +109,8 @@ function Remove-MappedPath {
 }
 
 function Test-DeveloperMode {
+    # Fuera de Windows los enlaces simbólicos no requieren permisos especiales.
+    if (-not $IsWindows) { return $true }
     $key = 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\AppModelUnlock'
     if (-not (Test-Path -LiteralPath $key)) { return $false }
     return (Get-ItemProperty -LiteralPath $key -ErrorAction SilentlyContinue).AllowDevelopmentWithoutDevLicense -eq 1

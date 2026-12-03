@@ -1,0 +1,195 @@
+// Host en memoria para el modo demo (solo localhost, sin API de escritorio).
+// Reproduce el estado real del clon para iterar la UI; nunca toca el disco.
+import { join, norm, dirname } from "./util.js";
+
+const HOME = "C:/Users/demo";
+const REPO = "F:/work-space/agent-dotfiles";
+
+const SKILLS = {
+  dotfiles: "Instala, audita o revierte los enlaces de dotfiles mediante install.ps1.",
+  "find-skills": "Descubre e instala skills para agentes a partir de una necesidad.",
+  "frontend-backend-db-map": "Mapea campos de un formulario frontend hasta backend y base de datos.",
+  "git-push-cloud": "Publica commits con verificaciones y confirmación explícita.",
+  "harness-sync": "Migra artefactos entre OpenCode, Claude Code y Codex dentro de un proyecto.",
+  "hybrid-email-format": "Genera correos profesionales con formato híbrido HTML.",
+  "jupyter-notebook": "Crea y edita notebooks Jupyter con plantillas.",
+  "kill-session-processes": "Termina procesos que escuchan puertos de desarrollo, con confirmación.",
+  "obsidian-markdown": "Markdown con sintaxis de Obsidian: wikilinks, callouts y properties.",
+  "playwright-cli": "Automatiza el navegador y trabaja con tests de Playwright.",
+  "prompt-augmenter": "Enriquece una solicitud con augmenters elegidos por el usuario.",
+  "session-rename": "Propone nombres de sesión en formato feature-action.",
+  "sync-agents": "Compara y alinea skills, agentes y comandos entre los tres harness.",
+};
+
+const skillMd = (name, desc, extra = "") =>
+  `---\nname: ${name}\ndescription: ${desc}\n---\n\n# ${name}\n\n## Cuándo usarla\n\n${desc}\n\n## Pasos\n\n1. Lee el contexto del usuario.\n2. Propón el plan antes de actuar.\n3. Pide confirmación para cualquier escritura.\n${extra}`;
+
+function fixture() {
+  const files = new Map();
+  const put = (p, t) => files.set(norm(p), t);
+  for (const [name, desc] of Object.entries(SKILLS)) {
+    put(`${REPO}/opencode/skills/${name}/SKILL.md`, skillMd(name, desc));
+    put(`${REPO}/codex/skills/${name}/SKILL.md`, skillMd(name, desc));
+  }
+  put(`${REPO}/codex/skills/prompt-augmenter/SKILL.md`, skillMd("prompt-augmenter", SKILLS["prompt-augmenter"], "\n## Selector\n\n- Omitir\n- Todos\n- Personalizar (hasta tres preguntas por pantalla)\n"));
+  put(`${REPO}/opencode/skills/session-rename/SKILL.md`, skillMd("session-rename", SKILLS["session-rename"], "\n## Formato\n\nUsa `{{feature}}-{{action}}` en inglés y kebab-case.\n"));
+  for (const h of ["opencode", "codex"]) {
+    put(`${REPO}/${h}/skills/jupyter-notebook/references/experiments.md`, "# Experimentos\n\nPlantilla de experimento.\n");
+    put(`${REPO}/${h}/skills/obsidian-markdown/references/CALLOUTS.md`, "# Callouts\n\n> [!note]\n> Ejemplo.\n");
+  }
+  put(`${REPO}/codex/skills/hybrid-email-format/agents/openai.yaml`, "interface:\n  display_name: Hybrid email\n");
+  const wrap = (skill) => `---\ndescription: Atajo para la skill ${skill}\nagent: build\n---\n\nUsa la skill \`${skill}\` con $ARGUMENTS.\n`;
+  for (const [cmd, skill] of [["dotfiles", "dotfiles"], ["harness-sync", "harness-sync"], ["prompt-augmenter", "prompt-augmenter"], ["sync-agents", "sync-agents"], ["push-cloud", "git-push-cloud"], ["kill-servers", "kill-session-processes"], ["session-rename", "session-rename"]]) {
+    put(`${REPO}/opencode/commands/${cmd}.md`, wrap(skill));
+  }
+  const commitBody = "\nEstado actual:\n\n!`git status --short`\n\nDiff:\n\n!`git diff --stat`\n\nPropón un mensaje Conventional Commits en español para: $ARGUMENTS\n";
+  put(`${REPO}/opencode/commands/commit.md`, `---\ndescription: Propone y crea un commit\nagent: build\n---\n${commitBody}`);
+  put(`${REPO}/claude/commands/commit.md`, `---\ndescription: Propone y crea un commit\nargument-hint: "[contexto]"\nallowed-tools: "Bash(git status:*), Bash(git diff:*)"\ndisable-model-invocation: true\n---\n${commitBody}`);
+  const pw = "\nAbre Chrome en modo headed con playwright-cli y ejecuta: $ARGUMENTS\n";
+  put(`${REPO}/opencode/commands/playwright-headed.md`, `---\ndescription: Abre Chrome headed con playwright-cli\n---\n${pw}`);
+  put(`${REPO}/claude/commands/playwright-headed.md`, `---\ndescription: Abre Chrome headed con playwright-cli\nargument-hint: "<prompt>"\n---\n${pw}`);
+  for (const d of ["opencode/agents", "codex/agents", "claude/agents"]) put(`${REPO}/${d}/.gitkeep`, "");
+  put(`${REPO}/AGENTS.md`, "# Global Agent Rules\n");
+  put(`${REPO}/install.ps1`, "# install.ps1\n");
+  put(`${REPO}/claude/settings.json`, '{\n  "model": "haiku"\n}\n');
+  put(`${REPO}/tools/dotfiles-manager/dotfiles-manager.json`, JSON.stringify({ intentionalDivergences: ["skill:prompt-augmenter"] }));
+  put(`${HOME}/.agents/skills/herdr/SKILL.md`, skillMd("herdr", "Controla Herdr, un multiplexor de terminal para agentes."));
+  put(`${HOME}/.claude/skills/synced/state.json`, "{}");
+  return files;
+}
+
+const CONFIG_LINKS = [
+  ["AGENTS.md", ".codex/AGENTS.md"], ["AGENTS.md", ".config/opencode/AGENTS.md"], ["AGENTS.md", ".claude/CLAUDE.md"],
+  ["codex/agents", ".codex/agents"], ["codex/skills", ".codex/skills"], ["opencode/agents", ".config/opencode/agents"],
+  ["opencode/commands", ".config/opencode/commands"], ["opencode/themes", ".config/opencode/themes"],
+  ["claude/agents", ".claude/agents"], ["claude/commands", ".claude/commands"], ["claude/statusline.js", ".claude/statusline.js"],
+  ["claude/settings.json", ".claude/settings.json"], ["opencode/opencode.jsonc", ".config/opencode/opencode.jsonc"],
+  ["opencode/dcp.jsonc", ".config/opencode/dcp.jsonc"], ["herdr/config.toml", "AppData/Roaming/herdr/config.toml"],
+];
+
+export function createMockHost() {
+  const files = fixture();
+  const head = new Map(files);
+  const links = new Map([[`${HOME}/.claude/skills/herdr`, `${HOME}/.agents/skills/herdr`]]);
+  const linked = new Set(Object.keys(SKILLS));
+  const git = { behind: 2, ahead: 0, dirty: new Map([["claude/settings.json", " M"]]) };
+  const incoming = ["9c1e2f0 feat(skills): agrega frontend-backend-db-map a Codex", "7b3a911 docs: aclara el flujo de install.ps1"];
+  const recent = ["af6f841 chore(dotfiles): añade configuración portable de herdr", "851bc41 docs(skills): make notebook helper path portable", "b3fadec feat(skills): agregar frontend-backend-db-map a OpenCode"];
+
+  const resolve = (p) => {
+    const n = norm(p);
+    for (const [link, target] of links) if (n === link || n.startsWith(`${link}/`)) return target + n.slice(link.length);
+    return n;
+  };
+  const touch = (p) => {
+    const n = norm(p);
+    if (n.startsWith(`${REPO}/`)) {
+      const rel = n.slice(REPO.length + 1);
+      git.dirty.set(rel, head.has(n) ? (files.has(n) ? " M" : " D") : "??");
+      if (head.has(n) && files.get(n) === head.get(n)) git.dirty.delete(rel);
+    }
+  };
+  const isDir = (p) => { const n = `${resolve(p)}/`; for (const k of files.keys()) if (k.startsWith(n)) return true; return false; };
+  const delay = (ms = 60) => new Promise((r) => setTimeout(r, ms));
+
+  const doctorOut = () => {
+    const out = [];
+    for (const [src, tgt] of CONFIG_LINKS) {
+      out.push(src === "herdr/config.toml" ? `WARN ${HOME}/${tgt} (missing; origen esperado: ${src})` : `OK ${HOME}/${tgt} -> ${src}`);
+    }
+    for (const k of files.keys()) {
+      const m = k.match(new RegExp(`^${REPO}/opencode/skills/([^/]+)/SKILL\\.md$`));
+      if (!m) continue;
+      out.push(linked.has(m[1]) ? `OK ${HOME}/.claude/skills/${m[1]} -> opencode/skills/${m[1]}` : `WARN ${HOME}/.claude/skills/${m[1]} (missing; origen esperado: opencode/skills/${m[1]})`);
+    }
+    return out.join("\n");
+  };
+
+  return {
+    kind: "mock",
+    platform: "win32",
+    homedir: async () => HOME,
+    defaultRepo: REPO,
+    async readText(p) { await delay(5); const v = files.get(resolve(p)); return v == null ? null : String(v); },
+    async readBytes(p) { const v = files.get(resolve(p)); if (v == null) throw new Error(`ENOENT: ${p}`); return new TextEncoder().encode(v); },
+    async writeText(p, t) { await delay(); files.set(resolve(p), t); touch(p); },
+    async list(p) {
+      const base = `${resolve(p)}/`;
+      const seen = new Map();
+      for (const k of files.keys()) {
+        if (!k.startsWith(base)) continue;
+        const rest = k.slice(base.length);
+        const name = rest.split("/")[0];
+        if (!seen.has(name)) seen.set(name, { name, isFile: !rest.includes("/"), isDirectory: rest.includes("/"), isSymbolicLink: false });
+      }
+      for (const link of links.keys()) {
+        if (dirname(link) === norm(p)) seen.set(link.split("/").pop(), { name: link.split("/").pop(), isFile: false, isDirectory: false, isSymbolicLink: true });
+      }
+      return [...seen.values()];
+    },
+    async exists(p) { const r = resolve(p); return files.has(r) || isDir(r); },
+    async lstat(p) { return { isSymbolicLink: links.has(norm(p)) }; },
+    async realpath(p) { return resolve(p); },
+    async mkdirp() {},
+    async copyFile(from, to) { await delay(); files.set(resolve(to), files.get(resolve(from))); touch(to); },
+    async trash(p) {
+      await delay();
+      const r = resolve(p);
+      for (const k of [...files.keys()]) if (k === r || k.startsWith(`${r}/`)) { files.delete(k); touch(k); }
+    },
+    async unlink(p) { links.delete(norm(p)); },
+    async openPath() {},
+    async showInFolder() {},
+    async exec(file, args = [], opts = {}) {
+      await delay(400);
+      const a = args.filter((x) => !["-c", "core.quotepath=false"].includes(x));
+      const ok = (out = "") => ({ out, err: "", code: 0 });
+      if (file === "pwsh") {
+        if (a.includes("-Doctor")) return ok(doctorOut());
+        if (a.includes("-DryRun")) {
+          const lines = doctorOut().split("\n").filter((l) => l.startsWith("WARN")).map((l) => l.replace(/^WARN (.+?) \((\w+);.*$/, "would-link $1 ($2; reemplazo sin respaldo)"));
+          return ok(lines.join("\n"));
+        }
+        if (a.includes("-Command")) return ok("7\n");
+        for (const k of files.keys()) { const m = k.match(new RegExp(`^${REPO}/opencode/skills/([^/]+)/`)); if (m) linked.add(m[1]); }
+        return ok("linked ok");
+      }
+      if (file === "git") {
+        const cmd = a[0];
+        if (cmd === "status") {
+          const info = [git.ahead && `ahead ${git.ahead}`, git.behind && `behind ${git.behind}`].filter(Boolean).join(", ");
+          const headLine = `## main...origin/main${info ? ` [${info}]` : ""}`;
+          return ok([headLine, ...[...git.dirty].map(([p, c]) => `${c} ${p}`)].join("\0") + "\0");
+        }
+        if (cmd === "log") {
+          if (a.includes("HEAD..@{u}")) return ok(incoming.slice(0, git.behind).join("\n"));
+          if (a.includes("@{u}..HEAD")) return ok(recent.slice(0, git.ahead).join("\n"));
+          return ok(recent.join("\n"));
+        }
+        if (cmd === "show") return ok(head.get(`${REPO}/${a[1].replace(/^HEAD:/, "")}`) ?? "");
+        if (cmd === "fetch") return ok("");
+        if (cmd === "pull") { git.behind = 0; return ok("Fast-forward"); }
+        if (cmd === "add") return ok("");
+        if (cmd === "commit") {
+          recent.unshift(`${Math.random().toString(16).slice(2, 9)} ${String(opts.input || "").split("\n")[0]}`);
+          for (const p of git.dirty.keys()) head.set(`${REPO}/${p}`, files.get(`${REPO}/${p}`));
+          git.dirty.clear();
+          git.ahead++;
+          return ok("");
+        }
+        if (cmd === "push") { git.ahead = 0; return ok(""); }
+        if (cmd === "clone") return ok("");
+        if (cmd === "--version") return ok("git version 2.47.1");
+      }
+      return { out: "", err: `demo: comando no simulado ${file} ${a.join(" ")}`, code: 1 };
+    },
+    setBadge: async () => true,
+    setIcon: async () => null,
+    permission: async () => "granted",
+    requestPermission: async () => ({ "full-access": "granted" }),
+    managePermissions: async () => {},
+  };
+}
+
+export const MOCK_REPO = REPO;
+export const mockPath = (...p) => join(REPO, ...p);

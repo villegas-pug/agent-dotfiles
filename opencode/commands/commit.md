@@ -45,13 +45,13 @@ Cuando no se proporcione un mensaje, genéralo únicamente a partir del diff sta
 
 Antes de ejecutar `--amend`:
 
-1. Verifica que exista un commit previo.
+1. Verifica que exista un commit previo con `git log -1 --format="%H %s"`. Si falla, no hay commit que modificar.
 
-2. Obtén el upstream, si existe.
+2. Obtén el upstream, si existe, con `git rev-parse --abbrev-ref --symbolic-full-name "@{upstream}"`. Si falla, no hay upstream.
 
-3. Comprueba si `HEAD` ya está incluido en el upstream con:
+3. Si hay upstream, comprueba si `HEAD` ya está incluido en él con:
 
-   `git merge-base --is-ancestor HEAD @{upstream}`
+   `git merge-base --is-ancestor HEAD "@{upstream}"`
 
 4. Si el resultado es exitoso, no modifiques el commit: informa que ya fue publicado y que el amend reescribiría el historial remoto.
 
@@ -101,11 +101,5 @@ Obtén el resultado final desde el commit creado mediante `git show`, no desde e
 **Diff staged:**
 !`git diff --cached --no-ext-diff`
 
-**Último commit:**
-!`git log -1 --format="%H %s" 2>/dev/null || true`
-
 **Rama:**
 !`git branch --show-current`
-
-**Upstream:**
-!`git rev-parse --abbrev-ref --symbolic-full-name '@{upstream}' 2>/dev/null || true`

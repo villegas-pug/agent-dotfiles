@@ -1,0 +1,276 @@
+// Pruebas de la lógica pura (sin DOM ni disco). Ejecutar: node --test tests/
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { join, relTo, worst } from "../js/util.js";
+import {
+  commandOcToClaude, commandClaudeToOc, agentFromToml, agentToToml, agentFromMarkdown, agentToMarkdown, splitFrontmatter, metaOf,
+  tomlStatements, agentKeptKeys, checkSkillCompat, validateOutput, criticalKeysIn,
+} from "../js/convert.js";
+import { diffLines, sideBySide, collapse, diffStats } from "../js/diff.js";
+import { parseDoctor, parseActionOutput } from "../js/links.js";
+import { parseStatusZ, suggestMessage, commitOps } from "../js/git.js";
+import { buildModel, wrapperOf, missingCreatable } from "../js/rules.js";
+import { planSkillSync, planCommandSync, planAgentSync, planCreate } from "../js/plans.js";
+import { summarize } from "../js/ops.js";
+import { aiOptions, parseJsonReply, MODELS } from "../js/ai.js";
+
+test("util: join, relTo y worst", () => {
+  assert.equal(join("F:/repo/", "opencode/skills", "x"), "F:/repo/opencode/skills/x");
+  assert.equal(join("C:\\Users\\a", ".claude"), "C:/Users/a/.claude");
+  assert.equal(relTo("F:/Repo", "f:/repo/a/b.md"), "a/b.md");
+  assert.equal(worst("ok", "info", "warn"), "warn");
+});
+
+test("convert: comando OpenCode → Claude aplica las reglas de sync-agents", () => {
+  const oc = "---\ndescription: Hace commit\nagent: build\n---\n\nEstado: !`git status --short`\nDiff: !`git diff --stat | head`\nUsa $ARGUMENTS y luego haz git commit.\n";
+  const r = commandOcToClaude(oc, { disableModelInvocation: true });
+  const meta = metaOf(splitFrontmatter(r.text).entries);
+  assert.equal(meta.agent, undefined);
+  assert.equal(meta["argument-hint"], "[argumentos]");
+  assert.equal(meta["allowed-tools"], "Bash(git status:*)");
+  assert.equal(meta["disable-model-invocation"], "true");
+  assert.equal(r.notes.length, 1, "la inyección con tubería se reporta");
+  assert.ok(r.sideEffects);
+  assert.equal(splitFrontmatter(r.text).body, splitFrontmatter(oc).body, "el cuerpo no cambia");
+});
+
+test("convert: Claude → OpenCode conserva claves propias del destino", () => {
+  const cl = "---\ndescription: X\nallowed-tools: \"Bash(git status:*)\"\n---\n\nCuerpo\n";
+  const existing = "---\ndescription: viejo\nagent: build\n---\n\nViejo\n";
+  const r = commandClaudeToOc(cl, { existing });
+  const meta = metaOf(splitFrontmatter(r.text).entries);
+  assert.equal(meta["allowed-tools"], undefined);
+  assert.equal(meta.agent, "build");
+  assert.equal(r.losses.length, 1);
+});
+
+test("convert: agente md → toml → md conserva nombre, descripción e instrucciones", () => {
+  const md = "---\nname: reviewer\ndescription: \"Revisa: código\"\ntools: Read, Grep\n---\n\nRevisa el diff.\nUsa 'comillas'.\n";
+  const a = agentFromMarkdown(md, "reviewer");
+  assert.deepEqual(a.extras, ["tools"]);
+  const toml = agentToToml(a);
+  const back = agentFromToml(toml, "x");
+  assert.equal(back.name, "reviewer");
+  assert.equal(back.description, "Revisa: código");
+  assert.equal(back.instructions, a.instructions);
+  assert.match(agentToMarkdown(back, "cl"), /^---\nname: reviewer\ndescription: "Revisa: código"\n---\n/);
+  const tricky = agentToToml({ ...a, instructions: "Usa ''' y \\n literal" });
+  assert.equal(agentFromToml(tricky, "x").instructions, "Usa ''' y \\n literal");
+});
+
+test("diff: lado a lado empareja cambios y colapsa contexto", () => {
+  const a = ["a", "b", "c", "d", "e", "f", "g", "h", "i", "j"].join("\n");
+  const b = ["a", "b", "c", "d", "E", "f", "g", "h", "i", "j", "k"].join("\n");
+  const rows = sideBySide(diffLines(a, b));
+  assert.deepEqual(rows.filter((r) => r.type !== "same").map((r) => r.type), ["change", "add"]);
+  assert.deepEqual(diffStats(rows), { added: 2, removed: 1, changed: true });
+  assert.ok(collapse(rows, 1).some((r) => r.gap));
+});
+
+test("links: parseDoctor y parseActionOutput", () => {
+  const rows = parseDoctor("OK C:\\Users\\a\\.codex\\AGENTS.md -> AGENTS.md\nWARN C:\\Users\\a\\.claude\\skills\\x (missing; origen esperado: opencode/skills/x)\nWARN C:/x/skills (enlace antiguo; reinstalar para migrar)");
+  assert.deepEqual(rows.map((r) => r.state), ["linked", "missing", "aviso"]);
+  assert.equal(rows[0].target, "C:/Users/a/.codex/AGENTS.md");
+  assert.equal(rows[1].source, "opencode/skills/x");
+  const lines = parseActionOutput("would-link C:\\a\\b (real; reemplazo sin respaldo)\nOK C:\\a\\c");
+  assert.deepEqual(lines.map((l) => [l.verb, l.detail]), [["would-link", "real; reemplazo sin respaldo"], ["OK", ""]]);
+});
+
+test("git: parseStatusZ, mensaje sugerido y commit por stdin", () => {
+  const st = parseStatusZ("## main...origin/main [ahead 1, behind 2]\0 M claude/settings.json\0?? opencode/skills/nueva/SKILL.md\0R  b.md\0a.md\0");
+  assert.equal(st.branch, "main");
+  assert.equal(st.upstream, "origin/main");
+  assert.equal(st.ahead, 1);
+  assert.equal(st.behind, 2);
+  assert.deepEqual(st.files.map((f) => [f.label, f.path, f.orig]), [["modificado", "claude/settings.json", null], ["nuevo", "opencode/skills/nueva/SKILL.md", null], ["renombrado", "b.md", "a.md"]]);
+  assert.equal(suggestMessage(["opencode/skills/a/SKILL.md", "codex/skills/a/SKILL.md"]), "feat(skills): sincroniza a");
+  assert.equal(suggestMessage(["claude/settings.json"]), "chore(config): actualiza settings.json");
+  const [add, commit] = commitOps("R", ["x y.md"], "feat: algo");
+  assert.deepEqual(add.args.slice(-2), ["--", "x y.md"]);
+  assert.equal(commit.input, "feat: algo\n");
+});
+
+const files = (obj) => new Map(Object.entries(obj));
+function fakeScan() {
+  const md = (body, meta = "") => ({ path: "p", text: `---\n${meta}---\n${body}`, meta: {}, body, bodyHash: body });
+  return {
+    oc: new Map([
+      ["same", { path: "R/opencode/skills/same", digest: "1", files: files({ "SKILL.md": "h1" }), description: "d" }],
+      ["diff", { path: "R/opencode/skills/diff", digest: "2", files: files({ "SKILL.md": "a", "ref.md": "r" }), description: "d" }],
+      ["solo", { path: "R/opencode/skills/solo", digest: "3", files: files({ "SKILL.md": "s" }), description: "d" }],
+    ]),
+    cx: new Map([
+      ["same", { path: "R/codex/skills/same", digest: "1", files: files({ "SKILL.md": "h1" }), description: "d" }],
+      ["diff", { path: "R/codex/skills/diff", digest: "9", files: files({ "SKILL.md": "b", "extra.md": "e" }), description: "d" }],
+    ]),
+    ocCmd: new Map([["push-cloud", md("Usa la skill `diff` ahora")], ["commit", md("x")], ["solo", md("lógica propia")]]),
+    clCmd: new Map([["commit", md("x")]]),
+    ocAg: new Map(), cxAg: new Map(), clAg: new Map(),
+  };
+}
+
+test("rules: clasifica skills, comandos y enlaces", () => {
+  const doctor = { rows: [
+    { state: "linked", target: "H/.claude/skills/same", source: "opencode/skills/same" },
+    { state: "linked", target: "H/.claude/skills/diff", source: "opencode/skills/diff" },
+    { state: "missing", target: "H/.claude/skills/solo", source: "opencode/skills/solo" },
+    { state: "linked", target: "H/.claude/settings.json", source: "claude/settings.json" },
+  ] };
+  const m = buildModel({ scan: fakeScan(), doctor, git: { files: [{ path: "claude/settings.json" }] }, cfg: {} });
+  const by = (list) => Object.fromEntries(list.map((x) => [x.name, x]));
+  const s = by(m.skills);
+  assert.equal(s.same.severity, "ok");
+  assert.equal(s.diff.issue, "different");
+  assert.equal(s.solo.issue, "only-oc");
+  assert.equal(s.solo.severity, "bad", "falta en Codex y sin enlace");
+  const c = by(m.commands);
+  assert.equal(c["push-cloud"].issue, "wrapper");
+  assert.equal(c.commit.issue, "equal");
+  assert.equal(c.solo.issue, "only-oc");
+  assert.equal(m.config[0].modified, true);
+  assert.equal(missingCreatable(m).length, 2);
+  assert.equal(wrapperOf("usa la skill dotfiles", ["dotfiles", "files"]), "dotfiles");
+  const m2 = buildModel({ scan: fakeScan(), doctor, git: null, cfg: { intentionalDivergences: ["skill:diff"] } });
+  assert.equal(by(m2.skills).diff.severity, "info");
+});
+
+test("plans: sincronizar skill copia, reemplaza y manda sobrantes a la papelera", () => {
+  const m = buildModel({ scan: fakeScan(), doctor: null, git: null });
+  const item = m.skills.find((x) => x.name === "diff");
+  const plan = planSkillSync(item, "oc", "R");
+  assert.deepEqual(plan.ops.map((o) => [o.verb, o.rel]), [["replace", "diff/SKILL.md"], ["create", "diff/ref.md"], ["trash", "diff/extra.md"]]);
+  assert.equal(plan.ops[0].from, "R/opencode/skills/diff/SKILL.md");
+  assert.equal(plan.ops[0].path, "R/codex/skills/diff/SKILL.md");
+  assert.equal(summarize(plan).text, "Crear 1, reemplazar 1, mover a papelera 1");
+});
+
+test("plans: comandos, agentes y creación", () => {
+  const item = { name: "c", oc: { text: "---\ndescription: d\nagent: build\n---\n\n$ARGUMENTS\n" }, cl: null };
+  const p = planCommandSync(item, "oc", "R");
+  assert.equal(p.ops[0].verb, "create");
+  assert.equal(p.ops[0].path, "R/claude/commands/c.md");
+  const ag = { name: "a", oc: { text: "---\ndescription: d\npermission: x\n---\n\nHaz algo\n" }, cx: null, cl: null };
+  const pa = planAgentSync(ag, "oc", ["cx", "cl"], "R");
+  assert.deepEqual(pa.ops.map((o) => o.path), ["R/codex/agents/a.toml", "R/claude/agents/a.md"]);
+  assert.equal(pa.critical, true);
+  const pc = planCreate({ type: "skill", name: "nueva", description: "Hace algo", body: "", targets: ["oc", "cx"] }, "R");
+  assert.deepEqual(pc.ops.map((o) => o.rel), ["opencode/skills/nueva/SKILL.md", "codex/skills/nueva/SKILL.md"]);
+  assert.match(pc.ops[0].text, /^---\nname: nueva\ndescription: Hace algo\n---/);
+});
+
+/* ---------- conversión entre harness: los cuatro huecos ---------- */
+
+test("convert: descripciones YAML en bloque (>-, |) se leen completas", () => {
+  const folded = "---\nname: a\ndescription: >-\n  Primera línea\n  segunda línea\ntools: Read\n---\n\nCuerpo\n";
+  assert.equal(metaOf(splitFrontmatter(folded).entries).description, "Primera línea segunda línea");
+  const literal = "---\nname: a\ndescription: |\n  Uno\n  Dos\n---\n\nCuerpo\n";
+  assert.equal(metaOf(splitFrontmatter(literal).entries).description, "Uno\nDos");
+  const a = agentFromMarkdown(folded, "a");
+  assert.equal(a.description, "Primera línea segunda línea");
+  const toml = agentToToml(a);
+  assert.equal(agentFromToml(toml, "x").description, "Primera línea segunda línea");
+});
+
+test("convert: reemplazar un agente .md conserva las claves propias del destino", () => {
+  const src = agentFromMarkdown("---\nname: r\ndescription: Nueva\n---\n\nInstrucciones nuevas\n", "r");
+  const existing = "---\nname: r\ndescription: Vieja\nmodel: sonnet\ncolor: blue\ntools: Read, Grep\n---\n\nViejo\n";
+  const out = agentToMarkdown(src, "cl", existing);
+  const meta = metaOf(splitFrontmatter(out).entries);
+  assert.equal(meta.description, "Nueva");
+  assert.equal(meta.model, "sonnet");
+  assert.equal(meta.color, "blue");
+  assert.equal(meta.tools, "Read, Grep");
+  assert.deepEqual(agentKeptKeys(existing, false), ["model", "color", "tools"]);
+  assert.match(out, /Instrucciones nuevas/);
+});
+
+test("convert: reemplazar un agente .toml conserva claves y tablas del destino, aunque las instrucciones tengan líneas con «[»", () => {
+  const existing = [
+    'name = "r"', 'description = "Vieja"', "developer_instructions = '''", "[ ] tarea pendiente", "[enlace](http://x)", "'''",
+    'model = "gpt-5"', 'sandbox_mode = "read-only"', "", "[mcp_servers.docs]", 'command = "docs"', "",
+  ].join("\n");
+  const parsed = tomlStatements(existing);
+  assert.deepEqual(parsed.statements.map((s) => s.key), ["name", "description", "developer_instructions", "model", "sandbox_mode"]);
+  assert.match(parsed.tail, /^\[mcp_servers\.docs\]/);
+  const out = agentToToml({ name: "r", description: "Nueva", instructions: "Hola", extras: [] }, existing);
+  const back = agentFromToml(out, "x");
+  assert.equal(back.description, "Nueva");
+  assert.equal(back.instructions, "Hola");
+  assert.ok(back.extras.includes("model") && back.extras.includes("sandbox_mode") && back.extras.includes("mcp_servers"));
+  assert.deepEqual(validateOutput("agent-toml", out), []);
+  assert.deepEqual(agentKeptKeys(existing, true).sort(), ["mcp_servers", "model", "sandbox_mode"]);
+});
+
+test("convert: skills con claves de Claude avisan al llevarlas a Codex", () => {
+  const skill = "---\nname: s\ndescription: d\nallowed-tools: Bash(git status:*)\n---\n\nUsa $ARGUMENTS y !`git status`\n";
+  const w = checkSkillCompat(skill, "cx");
+  assert.equal(w.length, 3);
+  assert.match(w[0], /allowed-tools/);
+  assert.deepEqual(checkSkillCompat(skill, "oc"), [], "OpenCode ignora lo que no conoce");
+  assert.deepEqual(checkSkillCompat("---\nname: s\ndescription: d\n---\n\nTexto\n", "cx"), []);
+});
+
+test("convert: validateOutput detecta archivos inválidos", () => {
+  assert.deepEqual(validateOutput("agent-md-cl", "---\nname: a\ndescription: d\n---\n\nCuerpo\n"), []);
+  assert.ok(validateOutput("agent-md-cl", "---\ndescription: d\n---\n\nCuerpo\n").some((p) => /name/.test(p)));
+  assert.ok(validateOutput("agent-md-cl", "---\nname: a:b\ndescription: d\n---\n\nCuerpo\n").some((p) => /«:»/.test(p)));
+  assert.ok(validateOutput("agent-md-oc", "---\ndescription: d\n\nsin cerrar").some((p) => /no se cierra/.test(p)));
+  assert.ok(validateOutput("agent-md-oc", "---\nname: a\n---\n\nCuerpo\n").some((p) => /description/.test(p)));
+  assert.ok(validateOutput("agent-toml", 'name = "a"\ndescription = "d"\n').some((p) => /developer_instructions/.test(p)));
+  assert.ok(validateOutput("agent-toml", "name = \"a\"\ndescription = \"d\"\ndeveloper_instructions = '''\nabierta\n").some((p) => /sin cerrar/.test(p)));
+  assert.deepEqual(validateOutput("command", "Solo cuerpo, sin frontmatter\n"), []);
+  assert.ok(validateOutput("command", "").length);
+});
+
+test("convert: criticalKeysIn detecta permisos y herramientas", () => {
+  assert.deepEqual(criticalKeysIn("agent-md-cl", "---\nname: a\ndescription: d\ntools: Read\nmodel: x\n---\n\nc\n"), ["tools"]);
+  assert.deepEqual(criticalKeysIn("agent-toml", 'name = "a"\nsandbox_mode = "x"\n\n[mcp_servers.s]\ncommand = "c"\n'), ["sandbox_mode", "mcp_servers"]);
+});
+
+test("plans: sincronizar un agente conserva el destino, avisa y bloquea si el resultado no es válido", () => {
+  const ag = {
+    name: "a",
+    oc: { text: "---\ndescription: Nueva\n---\n\nHaz algo\n" },
+    cl: { text: "---\nname: a\ndescription: Vieja\nmodel: sonnet\n---\n\nViejo\n" },
+    cx: null,
+  };
+  const p = planAgentSync(ag, "oc", ["cl"], "R");
+  assert.match(p.ops[0].text, /model: sonnet/);
+  assert.ok(p.notes.some((n) => /«model»/.test(n)));
+  assert.equal(p.blocked, undefined);
+  assert.equal(p.adapt.length, 1);
+  const bad = planAgentSync({ name: "b", oc: { text: "---\nmodel: x\n---\n\n\n" }, cx: null, cl: null }, "oc", ["cx"], "R");
+  assert.equal(bad.blocked, true);
+  assert.ok(bad.errors.length >= 2);
+});
+
+test("plans: sincronizar una skill hacia Codex avisa de claves no admitidas", () => {
+  const m = buildModel({ scan: fakeScan(), doctor: null, git: null });
+  const item = m.skills.find((x) => x.name === "diff");
+  const skillText = "---\nname: diff\ndescription: d\nallowed-tools: Bash(git:*)\n---\n\nCuerpo\n";
+  const plan = planSkillSync(item, "oc", "R", { skillText });
+  assert.ok(plan.warnings.some((w) => /allowed-tools/.test(w)));
+  assert.equal(plan.adapt[0].opIndex, plan.ops.findIndex((o) => o.rel === "diff/SKILL.md"));
+  assert.equal(planSkillSync(item, "oc", "R").adapt.length, 0, "sin texto no hay nada que adaptar");
+});
+
+test("ai: aiOptions traduce modelo y esfuerzo a opciones de sample", () => {
+  assert.deepEqual(aiOptions(), { modelTier: "default" });
+  assert.deepEqual(aiOptions({ model: "auto", effort: "" }), { modelTier: "default" });
+  assert.deepEqual(aiOptions({ model: "claude-haiku-5-5", effort: "low" }), { modelTier: "quick", model: "claude-haiku-5-5", effort: "low" });
+  assert.deepEqual(aiOptions({ model: "claude-sonnet-5-5", effort: "medium" }), { modelTier: "default", model: "claude-sonnet-5-5", effort: "medium" });
+  assert.deepEqual(aiOptions({ model: "claude-opus-5-5", effort: "high" }), { modelTier: "complex", model: "claude-opus-5-5", effort: "high" });
+  assert.deepEqual(aiOptions({ model: "claude-fable-5-2" }), { modelTier: "complex", model: "claude-fable-5-2" });
+  assert.deepEqual(aiOptions({ model: "inventado", effort: "extremo" }), { modelTier: "default" }, "valores desconocidos se ignoran");
+  assert.ok(MODELS.every((m) => ["quick", "default", "complex"].includes(m.tier)));
+});
+
+test("ai: parseJsonReply tolera vallas y texto alrededor", () => {
+  const obj = { text: "---\nname: a\n---\nx", notes: ["n"] };
+  assert.deepEqual(parseJsonReply(JSON.stringify(obj)), obj);
+  assert.deepEqual(parseJsonReply("```json\n" + JSON.stringify(obj) + "\n```"), obj);
+  assert.deepEqual(parseJsonReply("Aquí está:\n" + JSON.stringify(obj) + "\nListo."), obj);
+  assert.equal(parseJsonReply("sin json"), null);
+  assert.equal(parseJsonReply('{"text": "cortado'), null);
+  assert.equal(parseJsonReply(""), null);
+});

@@ -1,0 +1,110 @@
+// Git del clon. Todo se ejecuta con spawn y argumentos separados: sin shell, sin interpolar texto.
+import { norm } from "./util.js";
+
+export const HARNESS_REWRITTEN = ["claude/settings.json", "opencode/opencode.jsonc", "opencode/dcp.jsonc", "herdr/config.toml"];
+
+export function parseStatusZ(out) {
+  const parts = String(out).split("\0");
+  const head = (parts.shift() || "").replace(/^## /, "");
+  const hm = head.match(/^(?:No commits yet on |Initial commit on )?(.+?)(?:\.\.\.(\S+))?(?: \[(.*)\])?$/) || [];
+  const info = hm[3] || "";
+  const files = [];
+  for (let i = 0; i < parts.length; i++) {
+    const e = parts[i];
+    if (!e) continue;
+    const x = e[0];
+    const y = e[1];
+    const path = norm(e.slice(3));
+    const orig = x === "R" || x === "C" ? norm(parts[++i] || "") : null;
+    files.push({ x, y, path, orig, label: statusLabel(x, y) });
+  }
+  return {
+    branch: hm[1] || "desconocida",
+    upstream: hm[2] || "",
+    ahead: Number((info.match(/ahead (\d+)/) || [])[1] || 0),
+    behind: Number((info.match(/behind (\d+)/) || [])[1] || 0),
+    gone: /gone/.test(info),
+    files,
+  };
+}
+
+export function statusLabel(x, y) {
+  const c = `${x}${y}`;
+  if (c === "??") return "nuevo";
+  if (c.includes("D")) return "eliminado";
+  if (c.includes("R")) return "renombrado";
+  if (c.includes("A")) return "añadido";
+  if (c.includes("U")) return "en conflicto";
+  return "modificado";
+}
+
+export const parseOneline = (out) =>
+  String(out).split(/\r?\n/).filter(Boolean).map((l) => ({ hash: l.slice(0, l.indexOf(" ")), subject: l.slice(l.indexOf(" ") + 1) }));
+
+/** Mensaje Conventional Commits en español a partir de las rutas cambiadas. */
+export function suggestMessage(paths) {
+  if (!paths.length) return "";
+  const groups = { skills: new Set(), commands: new Set(), agents: new Set(), config: new Set(), other: new Set() };
+  for (const p of paths) {
+    let m;
+    if ((m = p.match(/^(?:opencode|codex)\/skills\/([^/]+)/))) groups.skills.add(m[1]);
+    else if ((m = p.match(/^(?:opencode|claude)\/commands\/([^/]+)\.md$/))) groups.commands.add(m[1]);
+    else if ((m = p.match(/^(?:opencode|codex|claude)\/agents\/([^/.]+)/))) groups.agents.add(m[1]);
+    else if (HARNESS_REWRITTEN.includes(p) || p === "AGENTS.md") groups.config.add(p.split("/").pop());
+    else groups.other.add(p);
+  }
+  const list = (s) => [...s].slice(0, 3).join(", ") + (s.size > 3 ? ` y ${s.size - 3} más` : "");
+  const only = (k) => Object.entries(groups).every(([g, s]) => g === k || !s.size);
+  if (only("skills")) return `feat(skills): sincroniza ${list(groups.skills)}`;
+  if (only("commands")) return `feat(commands): actualiza ${list(groups.commands)}`;
+  if (only("agents")) return `feat(agents): actualiza ${list(groups.agents)}`;
+  if (only("config")) return `chore(config): actualiza ${list(groups.config)}`;
+  return `chore(dotfiles): actualiza ${paths.length} archivos`;
+}
+
+const git = (host, repo, args, opts = {}) => host.exec("git", ["-c", "core.quotepath=false", ...args], { cwd: repo, ...opts });
+
+function check(r, what) {
+  if (r.code !== 0) {
+    const msg = (r.err || r.out || "").trim();
+    if (/Authentication|could not read Username|Permission denied|403/i.test(msg)) {
+      throw new Error(`${what}: GitHub rechazó las credenciales. Configura Git Credential Manager o una clave SSH en este equipo.\n${msg}`);
+    }
+    throw new Error(`${what}: ${msg || `código ${r.code}`}`);
+  }
+  return r;
+}
+
+export async function readStatus(host, repo) {
+  const st = parseStatusZ(check(await git(host, repo, ["status", "--porcelain=v1", "-b", "-z"]), "git status").out);
+  const [incoming, outgoing, recent] = await Promise.all([
+    st.upstream ? git(host, repo, ["log", "--oneline", "HEAD..@{u}"]) : null,
+    st.upstream ? git(host, repo, ["log", "--oneline", "@{u}..HEAD"]) : null,
+    git(host, repo, ["log", "--oneline", "-8"]),
+  ]);
+  return {
+    ...st,
+    incoming: incoming?.code === 0 ? parseOneline(incoming.out) : [],
+    outgoing: outgoing?.code === 0 ? parseOneline(outgoing.out) : [],
+    recent: recent.code === 0 ? parseOneline(recent.out) : [],
+  };
+}
+
+export async function fetchRemote(host, repo) {
+  check(await git(host, repo, ["fetch", "--prune"], { timeout: 45000 }), "git fetch");
+}
+
+export async function headVersion(host, repo, path) {
+  const r = await git(host, repo, ["show", `HEAD:${path}`]);
+  return r.code === 0 ? r.out : "";
+}
+
+/* Operaciones de escritura para ops.js (op.verb === "run"). */
+export const gitOp = (repo, args, label, input) => ({ verb: "run", file: "git", args: ["-c", "core.quotepath=false", ...args], cwd: repo, label, input, timeout: 60000 });
+export const pullOp = (repo) => gitOp(repo, ["pull", "--ff-only"], "git pull --ff-only");
+export const pushOp = (repo, st) => (st.upstream ? gitOp(repo, ["push"], "git push") : gitOp(repo, ["push", "-u", "origin", st.branch], `git push -u origin ${st.branch}`));
+export const commitOps = (repo, paths, message) => [
+  gitOp(repo, ["add", "-A", "--", ...paths], `git add (${paths.length} rutas)`),
+  gitOp(repo, ["commit", "-F", "-"], "git commit", message.endsWith("\n") ? message : `${message}\n`),
+];
+export const cloneOp = (remote, dest) => ({ verb: "run", file: "git", args: ["clone", remote, dest], label: `git clone ${remote}`, timeout: 300000 });

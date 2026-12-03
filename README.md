@@ -120,11 +120,23 @@ Para añadir un augmenter, crea `references/<nombre>.md` dentro de `prompt-augme
 
 Las skills `git-push-cloud` y `kill-session-processes` también tienen entradas directas para Codex (`$git-push-cloud`, `$kill-session-processes`) y Claude Code (`/git-push-cloud`, `/kill-session-processes`). En OpenCode siguen disponibles mediante `/push-cloud` y `/kill-servers`. Publicar commits o terminar procesos exige las confirmaciones descritas en cada skill; ninguna de esas acciones ocurre durante la sincronización o instalación.
 
+## App Dotfiles Manager
+
+`tools/dotfiles-manager/` contiene una app de escritorio de Claude que reúne en una ventana lo que hacen `install.ps1`, `sync-agents` y git:
+
+- **Inicio**: estado de los tres tramos (GitHub → clon → este equipo) y lista de lo que requiere atención.
+- **Skills, Comandos, Agentes, Configuración**: cada elemento frente a OpenCode, Codex y Claude Code, con diff lado a lado y botones para sincronizar en la dirección elegida, crear, editar y crear lo que falta.
+- **Enlaces**: `install.ps1 -Doctor`, enlazar o quitar enlaces (siempre tras ver el `-DryRun`) y adoptar al repo las skills que aparecen en un equipo fuera de él.
+- **Git**: comprobar GitHub, traer cambios, crear commits y publicarlos.
+- **Equipo nuevo**: asistente que clona el repo, comprueba `git`, `pwsh` y el Modo Desarrollador, y enlaza.
+
+Toda escritura muestra antes un plan con sus diffs; lo reemplazado va a la papelera y cada paso queda en Actividad. Se instala desde el artefacto en Claude Desktop con «Instalar como app» y necesita el permiso de acceso completo. La fuente y su especificación (`SPEC.md`) están en `tools/dotfiles-manager/`; las pruebas de la lógica se ejecutan con `node --test` dentro de `tools/dotfiles-manager/`. Servida en `localhost` sin Claude, la app abre un modo demo con datos simulados.
+
 ## Límites
 
 - El instalador no ejecuta `align-dotfiles-harnesses`, builds ni pruebas.
 - Claude Code **CLI local** carga `~/.claude/skills/`; las sesiones cloud de Claude no cargan las skills personales de esa carpeta.
 - Los agentes con campos o capacidades sin equivalente entre arneses requieren una decisión explícita; `align-dotfiles-harnesses` no inventa equivalencias de permisos o modelos.
-- Los symlinks requieren Modo Desarrollador en Windows o permisos para crearlos. OpenCode y Codex pueden necesitar reiniciar la sesión para descubrir cambios de configuración; Claude Code permite `/reload-skills` si el directorio de skills se creó después de iniciar la sesión.
+- Los symlinks requieren Modo Desarrollador en Windows o permisos para crearlos. En Linux, `install.ps1` necesita PowerShell 7 (`pwsh`) y enlaza herdr en `~/.config/herdr` (o `$XDG_CONFIG_HOME/herdr`); el hook de herdr en `claude/settings.json` invoca `powershell` y solo funciona en Windows. OpenCode y Codex pueden necesitar reiniciar la sesión para descubrir cambios de configuración; Claude Code permite `/reload-skills` si el directorio de skills se creó después de iniciar la sesión.
 
 Sin licencia definida.

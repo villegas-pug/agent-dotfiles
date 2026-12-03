@@ -1,0 +1,9 @@
+{
+  "name": "dotfiles-manager",
+  "private": true,
+  "description": "App de escritorio de Claude para sincronizar agent-dotfiles. Sin dependencias.",
+  "type": "module",
+  "scripts": {
+    "test": "node --test"
+  }
+}

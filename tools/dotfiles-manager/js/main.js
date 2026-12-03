@@ -1,0 +1,547 @@
+// Controlador: estado, acciones y render. Toda escritura pasa por un plan confirmado (ops.js).
+import { createDesktopHost } from "./host.js";
+import { scanRepo, scanExternals, walk } from "./scan.js";
+import { buildModel, missingCreatable } from "./rules.js";
+import { doctor, dryRun, explainInstallError, pwshArgs } from "./links.js";
+import { readStatus, fetchRemote, headVersion, suggestMessage, pullOp, pushOp, commitOps, cloneOp } from "./git.js";
+import { execute } from "./ops.js";
+import {
+  planSkillSync, planCommandSync, planAgentSync, planEdit, planCreate, planCreateMissing, planAdopt, planInstall,
+} from "./plans.js";
+import { join, norm, relTo, plural } from "./util.js";
+import { h, icon, timeAgo } from "./ui/dom.js";
+import { openSheet, toast, closeSheet, btn } from "./ui/components.js";
+import { homeView, listView, linksView, gitView, activityView } from "./ui/views.js";
+import { drawerView } from "./ui/detail.js";
+import { adaptBox } from "./ui/adapt.js";
+import { installScreen, permissionScreen, onboardScreen } from "./ui/setup.js";
+
+const DEFAULT_REMOTE = "https://github.com/villegas-pug/agent-dotfiles.git";
+const ROUTES = ["inicio", "skills", "comandos", "agentes", "config", "enlaces", "git", "actividad"];
+const app = document.getElementById("app");
+const drawerRoot = document.getElementById("drawer-root");
+
+const store = {
+  get(k) { try { return localStorage.getItem(k); } catch { return null; } },
+  set(k, v) { try { localStorage.setItem(k, v); } catch { /* sin almacenamiento */ } },
+};
+
+const S = {
+  host: null, platform: "", home: "", repo: "", route: "inicio",
+  scan: null, cfg: {}, doctor: null, doctorError: null, git: null, gitError: null, externals: [], model: null,
+  loading: false, fetching: false, fetchError: null, fetchedAt: 0, scannedAt: 0, error: null,
+  filter: {}, query: "", drawer: null, activity: [], actSel: 0,
+  page: {}, pageSize: {}, gitTab: null,
+  gitSel: new Set(), gitKnown: new Set(), gitMsg: "", gitMsgTouched: false, gitPreview: null,
+};
+
+const settle = (p) => p.then((v) => [v, null], (e) => [null, String(e?.message || e)]);
+
+/* ================= datos ================= */
+async function refresh() {
+  S.loading = true;
+  render();
+  try {
+    const [[repoData, scanErr], [doc, docErr], [git, gitErr]] = await Promise.all([
+      settle(scanRepo(S.host, S.repo)), settle(doctor(S.host, S.repo)), settle(readStatus(S.host, S.repo)),
+    ]);
+    if (scanErr) throw new Error(scanErr);
+    S.scan = repoData.scan;
+    S.cfg = repoData.cfg;
+    S.doctor = doc; S.doctorError = docErr;
+    S.git = git; S.gitError = gitErr;
+    S.externals = await scanExternals(S.host, S.home, new Set([...S.scan.oc.keys(), ...S.scan.cx.keys()])).catch(() => []);
+    rebuild();
+    S.scannedAt = Date.now();
+    S.error = null;
+  } catch (e) {
+    S.error = `No se pudo leer el clon: ${String(e.message || e)}`;
+  } finally {
+    S.loading = false;
+    render();
+  }
+}
+
+function rebuild() {
+  S.model = buildModel({ scan: S.scan, doctor: S.doctor, git: S.git, cfg: S.cfg, externals: S.externals });
+  syncGitSelection();
+  const n = S.model.attention.length + (S.git?.behind ? 1 : 0) + S.model.unlinked.length;
+  S.host.setBadge(n ? String(n) : "");
+}
+
+function syncGitSelection() {
+  const files = S.git?.files || [];
+  const paths = new Set(files.map((f) => f.path));
+  for (const p of [...S.gitSel]) if (!paths.has(p)) S.gitSel.delete(p);
+  for (const p of paths) if (!S.gitKnown.has(p)) S.gitSel.add(p);
+  S.gitKnown = paths;
+  if (!S.gitMsgTouched) S.gitMsg = suggestMessage([...S.gitSel]);
+  if (S.gitPreview && !paths.has(S.gitPreview.path)) S.gitPreview = null;
+}
+
+async function fetchNow({ quiet = false } = {}) {
+  if (S.fetching || !S.repo) return;
+  S.fetching = true;
+  render();
+  const [, err] = await settle(fetchRemote(S.host, S.repo));
+  S.fetchError = err;
+  if (!err) S.fetchedAt = Date.now();
+  const [git, gitErr] = await settle(readStatus(S.host, S.repo));
+  S.git = git; S.gitError = gitErr;
+  S.fetching = false;
+  if (S.model) rebuild();
+  render();
+  if (err && !quiet) toast("No se pudo contactar con GitHub. Revisa la conexión o las credenciales.", "bad");
+}
+
+/* ================= planes y actividad ================= */
+function logStart(title) {
+  const entry = { time: Date.now(), title, status: "running", steps: [] };
+  S.activity.unshift(entry);
+  return entry;
+}
+
+const previewLoader = (op) => async () => ({ before: (await S.host.readText(op.path)) ?? "", after: op.from ? (await S.host.readText(op.from)) ?? "" : op.text });
+
+function runPlan(plan, opts = {}) {
+  const { extra = null, confirmText = null, after = null, success = null } = opts;
+  // «Adaptar con Claude» modifica el plan y reabre la hoja para que el diff y la confirmación reflejen el cambio.
+  const aiBox = adaptBox(plan, () => { closeSheet(); runPlan(plan, opts); });
+  openSheet(plan, {
+    extra: [extra, aiBox], confirmText,
+    loadPreview: (op) => previewLoader(op)(),
+    onApply: async () => {
+      const entry = logStart(plan.title);
+      try {
+        const results = await execute(S.host, plan, (op, status, detail) => {
+          const label = op.rel || op.label || relTo(S.repo, op.path);
+          if (status === "start") entry.steps.push({ label: `${op.verb} ${label}`, status: "running" });
+          else {
+            const step = entry.steps[entry.steps.length - 1];
+            step.status = status;
+            if (status === "error") step.detail = String(detail?.message || detail);
+          }
+        });
+        entry.status = "ok";
+        await refresh();
+        await after?.(results);
+        toast(success || `${plan.title}: hecho.`, "ok", { label: "Ver actividad", run: () => go("actividad") });
+      } catch (e) {
+        entry.status = "error";
+        render();
+        throw e;
+      }
+    },
+  });
+}
+
+/* ================= acciones ================= */
+function go(route) {
+  S.route = ROUTES.includes(route) ? route : "inicio";
+  if (location.hash !== `#${S.route}`) history.replaceState(null, "", `#${S.route}`);
+  render();
+  document.getElementById("content")?.focus({ preventScroll: true });
+}
+
+function openDetail(item, extra = {}) {
+  S.drawer = { kind: item.kind, name: item.name, tab: "diff", drafts: {}, ...extra };
+  renderDrawer();
+}
+
+const A = {
+  go,
+  refresh: () => refresh().then(() => fetchNow({ quiet: true })),
+  fetch: () => fetchNow(),
+  setFilter(kind, v) { S.filter[kind] = v; S.page[`list-${kind}`] = 0; render(); },
+  setQuery(v) { S.query = v; for (const k of Object.keys(S.page)) if (k.startsWith("list-")) S.page[k] = 0; renderContent(); },
+  setPage(key, p) { S.page[key] = Math.max(0, p); renderContent(); },
+  setGitTab(tab) { S.gitTab = tab; renderContent(); },
+  selectActivity(i) { S.actSel = i; renderContent(); },
+  openDetail,
+  closeDetail() { S.drawer = null; renderDrawer(); },
+  setDrawer(patch) { Object.assign(S.drawer, patch); renderDrawer(); },
+  renderDrawer: () => renderDrawer(),
+  readText: (p) => S.host.readText(p),
+  openPath: (p) => S.host.openPath(p).catch((e) => toast(String(e.message || e), "bad")),
+  showInFolder: (p) => S.host.showInFolder(p).catch((e) => toast(String(e.message || e), "bad")),
+
+  async syncSkill(item, from) {
+    // El texto de SKILL.md de origen sirve para avisar de claves que el destino no admite y para validarlo.
+    const [skillText] = await settle(S.host.readText(join(item[from].path, "SKILL.md")));
+    runPlan(planSkillSync(item, from, S.repo, { skillText: skillText ?? null }));
+  },
+  syncCommand(item, from, opts = {}) {
+    const plan = planCommandSync(item, from, S.repo, opts);
+    if (plan.sideEffects && from === "oc" && !opts.disableModelInvocation) plan.notes.push("El comando tiene efectos secundarios (commit, push o borrado): considera marcar «Solo invocación manual» antes de aplicar.");
+    runPlan(plan);
+  },
+  syncAgent(item, from, targets) {
+    if (!targets?.length) return toast("Elige al menos un harness de destino.", "bad");
+    runPlan(planAgentSync(item, from, targets, S.repo));
+  },
+  createMissing() {
+    const items = missingCreatable(S.model);
+    if (!items.length) return toast("No falta nada por crear.", "ok");
+    runPlan(planCreateMissing(items, S.repo));
+  },
+  saveEdit(path, rel, text, original) {
+    if (text === original) return toast("No hay cambios que guardar.", "ok");
+    runPlan(planEdit(path, rel, text), { success: `${rel} guardado.`, after: () => { if (S.drawer) delete S.drawer.drafts[path]; renderDrawer(); } });
+  },
+  openCreate(type) {
+    const targets = { skill: ["oc", "cx"], command: ["oc", "cl"], agent: ["oc", "cx", "cl"] }[type];
+    S.drawer = { kind: "create", form: { type, name: "", description: "", body: "", targets: [...targets] }, drafts: {} };
+    renderDrawer();
+    setTimeout(() => document.getElementById("f-name")?.focus(), 0);
+  },
+  create(form) {
+    const plan = planCreate(form, S.repo);
+    runPlan(plan, {
+      success: `${form.name} creado.`,
+      after: () => {
+        const kind = form.type;
+        const item = S.model?.[{ skill: "skills", command: "commands", agent: "agents" }[kind]].find((x) => x.name === form.name);
+        if (item) openDetail(item); else A.closeDetail();
+        if (kind === "skill" && form.targets.includes("oc")) setTimeout(() => toast("Enlázala para que Claude Code la vea.", "info", { label: "Enlazar", run: A.link }), 400);
+      },
+    });
+  },
+
+  async link() {
+    const entry = toastBusy("Simulando install.ps1…");
+    try {
+      const dry = await dryRun(S.host, S.repo);
+      entry.remove();
+      const plan = planInstall(S.repo, dry);
+      runPlan(plan, { confirmText: dry.lines.length ? `Enlazar ${plural(dry.lines.length, "ruta", "rutas")}` : "Ejecutar install.ps1", success: "Enlaces actualizados." });
+    } catch (e) { entry.remove(); toast(String(e.message || e), "bad"); }
+  },
+  async unlink() {
+    const entry = toastBusy("Simulando la desinstalación…");
+    try {
+      const dry = await dryRun(S.host, S.repo, { uninstall: true });
+      entry.remove();
+      runPlan(planInstall(S.repo, dry, { uninstall: true }), { confirmText: "Quitar enlaces", success: "Enlaces quitados." });
+    } catch (e) { entry.remove(); toast(String(e.message || e), "bad"); }
+  },
+  async adopt(ext) {
+    try {
+      const files = (await walk(S.host, ext.realPath)).map((f) => f.rel);
+      if (!files.length) return toast(`${ext.display} está vacía.`, "bad");
+      runPlan(planAdopt(ext, files, S.repo), { success: `${ext.name} adoptada. Guárdala con un commit para llevarla a otros equipos.` });
+    } catch (e) { toast(String(e.message || e), "bad"); }
+  },
+
+  gitToggle(path, on) { if (on) S.gitSel.add(path); else S.gitSel.delete(path); if (!S.gitMsgTouched) S.gitMsg = suggestMessage([...S.gitSel]); render(); },
+  gitSelectAll(on) { S.gitSel = new Set(on ? S.git.files.map((f) => f.path) : []); if (!S.gitMsgTouched) S.gitMsg = suggestMessage([...S.gitSel]); render(); },
+  gitMessage(v) { S.gitMsg = v; S.gitMsgTouched = true; },
+  async gitShow(f) {
+    if (S.gitPreview?.path === f.path) { S.gitPreview = null; return render(); }
+    S.gitPreview = { path: f.path, loading: true };
+    render();
+    const before = f.label === "nuevo" ? "" : await headVersion(S.host, S.repo, f.orig || f.path);
+    const after = f.label === "eliminado" ? "" : (await S.host.readText(join(S.repo, f.path))) ?? "";
+    S.gitPreview = { path: f.path, before, after };
+    render();
+  },
+  pull() {
+    const g = S.git;
+    runPlan({ title: `Traer ${plural(g.behind, "commit", "commits")} de GitHub`, ops: [pullOp(S.repo)], warnings: g.files.length ? ["Tienes cambios sin guardar: si tocan los mismos archivos, git detendrá la operación sin perder nada."] : [], notes: g.incoming.map((c) => `${c.hash} ${c.subject}`) },
+      { confirmText: "Traer cambios", success: "Clon actualizado desde GitHub.", after: () => { if (S.model.unlinked.length) toast("Hay elementos nuevos sin enlazar en este equipo.", "info", { label: "Enlazar", run: A.link }); } });
+  },
+  push() {
+    const g = S.git;
+    runPlan({ title: g.upstream ? `Publicar ${plural(g.ahead, "commit", "commits")} en GitHub` : `Publicar la rama ${g.branch}`, ops: [pushOp(S.repo, g)], warnings: [], notes: g.outgoing.map((c) => `${c.hash} ${c.subject}`) },
+      { confirmText: "Publicar", success: "Cambios publicados en GitHub.", after: () => fetchNow({ quiet: true }) });
+  },
+  commit() {
+    const files = S.git.files.filter((f) => S.gitSel.has(f.path));
+    const paths = [...new Set(files.flatMap((f) => (f.orig ? [f.path, f.orig] : [f.path])))];
+    const msg = S.gitMsg.trim();
+    runPlan({ title: "Crear commit", ops: commitOps(S.repo, paths, msg), warnings: [], notes: [`Mensaje: ${msg}`, ...files.map((f) => `${f.label}: ${f.path}`)] },
+      { confirmText: `Crear commit (${plural(files.length, "archivo", "archivos")})`, success: "Commit creado. Publícalo para llevarlo a tus otros equipos.", after: () => { S.gitMsgTouched = false; S.gitMsg = ""; syncGitSelection(); render(); } });
+  },
+};
+
+function toastBusy(text) {
+  const el = h("div", { class: "toast info", role: "status" }, h("span", { class: "spinner" }), h("span", null, text));
+  document.getElementById("toast-root").append(el);
+  return el;
+}
+
+/* ================= render ================= */
+const NAV = [
+  ["inicio", "Inicio", "home"], ["skills", "Skills", "skill"], ["comandos", "Comandos", "command"], ["agentes", "Agentes", "agent"],
+  ["config", "Configuración", "config"], ["enlaces", "Enlaces", "link"], ["git", "Git", "git"], ["actividad", "Actividad", "activity"],
+];
+
+function navCount(id) {
+  const m = S.model;
+  if (!m) return 0;
+  return {
+    skills: m.counts.skills.pending, comandos: m.counts.commands.pending, agentes: m.counts.agents.pending, config: m.counts.config.pending,
+    enlaces: m.unlinked.length, git: (S.git?.behind || 0) + (S.git?.files.length || 0),
+  }[id] || 0;
+}
+
+function contentView() {
+  if (!S.model) {
+    return S.error
+      ? h("div", { class: "page" }, h("div", { class: "notice bad" }, S.error), btn("Elegir otra carpeta", startOnboarding))
+      : h("div", { class: "page" }, h("div", { class: "pipeline skeleton-pipeline" }, [1, 2, 3].map(() => h("div", { class: "stage skeleton-block" }))));
+  }
+  switch (S.route) {
+    case "skills": return listView("skill", S, A);
+    case "comandos": return listView("command", S, A);
+    case "agentes": return listView("agent", S, A);
+    case "config": return listView("config", S, A);
+    case "enlaces": return linksView(S, A);
+    case "git": return gitView(S, A);
+    case "actividad": return activityView(S, A);
+    default: return homeView(S, A);
+  }
+}
+
+function renderContent() {
+  const content = document.getElementById("content");
+  if (!content) return render();
+  const searchFocused = document.activeElement?.id === "search";
+  const pos = searchFocused ? document.activeElement.selectionStart : null;
+  content.replaceChildren(contentView());
+  if (searchFocused) {
+    const s = document.getElementById("search");
+    s?.focus();
+    if (pos != null) s?.setSelectionRange(pos, pos);
+  }
+  scheduleFit();
+}
+
+/* Ajusta cada lista paginada a las filas que caben en su alto, sin scroll vertical. */
+let fitFrame = 0;
+function scheduleFit() {
+  cancelAnimationFrame(fitFrame);
+  fitFrame = requestAnimationFrame(() => fitPagers(0));
+}
+
+function fitPagers(depth) {
+  let changed = false;
+  for (const el of document.querySelectorAll("#content .paged[data-key]")) {
+    const body = el.querySelector(".paged-body");
+    const rowH = Number(el.dataset.rowh) || 40;
+    // Solo se mide cuando el alto lo fija el layout (overflow hidden); si depende del contenido, medirlo
+    // haría que el tamaño de página cambie con cada página (p. ej. la última, más corta).
+    if (!body || !body.clientHeight || getComputedStyle(body).overflowY !== "hidden") continue;
+    const key = el.dataset.key;
+    const n = Math.max(1, Math.floor(body.clientHeight / rowH));
+    const old = S.pageSize[key];
+    if (old !== n) {
+      // Conserva el primer elemento visible al cambiar el tamaño de página.
+      if (old && S.page[key]) S.page[key] = Math.floor((S.page[key] * old) / n);
+      S.pageSize[key] = n;
+      changed = true;
+    }
+  }
+  // La barra de páginas puede aparecer o desaparecer al cambiar el tamaño: converge en pocas pasadas.
+  if (changed && depth < 3) { renderContent(); cancelAnimationFrame(fitFrame); fitFrame = requestAnimationFrame(() => fitPagers(depth + 1)); }
+}
+
+function render() {
+  if (!S.repo) return;
+  const g = S.git;
+  const syncChip = !g ? h("span", { class: "sync-chip bad" }, "git no disponible")
+    : g.behind ? h("button", { class: "sync-chip warn", type: "button", onclick: () => go("git") }, icon("down", 13), `${g.behind} por traer`)
+      : g.ahead ? h("button", { class: "sync-chip info", type: "button", onclick: () => go("git") }, icon("up", 13), `${g.ahead} por publicar`)
+        : h("span", { class: "sync-chip ok" }, icon("check", 13), "al día");
+
+  const sidebar = h("nav", { class: "sidebar", "aria-label": "Secciones" },
+    h("div", { class: "brand" }, h("span", { class: "logo", "aria-hidden": "true" }), h("span", null, "Dotfiles Manager")),
+    h("ul", null, NAV.map(([id, label, ic]) => {
+      const n = navCount(id);
+      return h("li", null, h("a", { href: `#${id}`, class: S.route === id ? "on" : "", "aria-current": S.route === id ? "page" : null },
+        icon(ic, 17), h("span", null, label), n ? h("span", { class: "count" }, String(n)) : null));
+    })),
+    h("div", { class: "sidebar-foot" },
+      h("span", { class: "muted small" }, "Clon"),
+      h("button", { class: "repo-btn mono", type: "button", title: `${S.repo}\nCambiar carpeta`, onclick: startOnboarding }, S.repo.replace(S.home, "~")),
+      S.host.kind === "mock" ? h("span", { class: "demo-badge" }, "Modo demo: datos simulados") : null));
+
+  const topbar = h("header", { class: "topbar" },
+    h("div", { class: "crumbs" }, h("span", { class: "mono" }, g?.branch || "—"), syncChip,
+      h("span", { class: "muted small" }, S.loading ? "Leyendo el clon…" : `actualizado ${timeAgo(S.scannedAt)}`)),
+    h("span", { class: "grow" }),
+    btn("Actualizar", A.refresh, { busy: S.loading || S.fetching, iconName: "refresh", title: "Volver a leer el clon y comprobar GitHub (Ctrl+R)" }));
+
+  app.replaceChildren(h("div", { class: "layout" }, sidebar,
+    h("div", { class: "main" }, topbar, h("main", { id: "content", tabindex: "-1" }, contentView()))));
+  renderDrawer();
+  scheduleFit();
+}
+
+function renderDrawer() {
+  if (!S.drawer || !S.model && S.drawer.kind !== "create") { drawerRoot.replaceChildren(); return; }
+  const scroll = drawerRoot.querySelector(".drawer-body")?.scrollTop || 0;
+  drawerRoot.replaceChildren(h("div", { class: "scrim light", onclick: A.closeDetail }), drawerView(S.drawer, S, A));
+  const body = drawerRoot.querySelector(".drawer-body");
+  if (body) body.scrollTop = scroll;
+}
+
+/* ================= arranque ================= */
+const O = { step: "choose", mode: "existing", path: "", remote: DEFAULT_REMOTE, dest: "", checks: null, busy: false, error: null, dry: null, platform: "" };
+
+async function validateRepo(p) {
+  if (!p) return "Escribe la ruta del clon.";
+  for (const rel of ["install.ps1", "opencode/skills", "codex/skills"]) {
+    if (!(await S.host.exists(join(p, rel)))) return `No encuentro ${rel} en ${p}. ¿Es la carpeta correcta?`;
+  }
+  return null;
+}
+
+function enterApp(repo) {
+  S.repo = norm(repo).replace(/\/+$/, "");
+  store.set("dfm.repo", S.repo);
+  go(location.hash.slice(1) || "inicio");
+  refresh().then(() => fetchNow({ quiet: true }));
+}
+
+function renderOnboard() { app.replaceChildren(onboardScreen(O, OA)); }
+
+async function runChecks() {
+  const ex = (f, a) => S.host.exec(f, a, { timeout: 20000 });
+  const [gitV, pwshV] = await Promise.all([ex("git", ["--version"]), ex("pwsh", ["-NoProfile", "-Command", "$PSVersionTable.PSVersion.Major"])]);
+  const major = Number(pwshV.out.trim());
+  O.checks = {
+    git: { ok: gitV.code === 0, detail: gitV.code === 0 ? gitV.out.trim() : "Instala git y reinicia la app." },
+    pwsh: { ok: pwshV.code === 0 && major >= 7, detail: pwshV.code === 0 ? `versión ${major}` : "Instala PowerShell 7." },
+  };
+  if (S.platform === "win32") {
+    const dm = await ex("pwsh", ["-NoProfile", "-Command", "(Get-ItemProperty -LiteralPath 'HKLM:\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\AppModelUnlock' -ErrorAction SilentlyContinue).AllowDevelopmentWithoutDevLicense"]);
+    O.checks.devmode = { ok: dm.out.trim() === "1", detail: dm.out.trim() === "1" ? "activo" : "Actívalo en Configuración > Sistema > Para programadores." };
+  }
+  renderOnboard();
+}
+
+const OA = {
+  async useExisting() {
+    O.mode = "existing"; O.busy = true; O.error = null; renderOnboard();
+    const p = norm(O.path.trim());
+    const err = await validateRepo(p);
+    O.busy = false;
+    if (err) { O.error = err; return renderOnboard(); }
+    enterApp(p);
+  },
+  async clone() {
+    O.mode = "clone"; O.error = null;
+    const dest = norm(O.dest.trim());
+    if (!dest || !O.remote.trim()) { O.error = "Indica el repositorio y la carpeta de destino."; return renderOnboard(); }
+    if (await S.host.exists(join(dest, "install.ps1"))) { O.path = dest; return OA.useExisting(); }
+    O.busy = true; renderOnboard();
+    const entry = logStart(`Clonar ${O.remote}`);
+    try {
+      await execute(S.host, { ops: [cloneOp(O.remote.trim(), dest)] }, (op, st, d) => { entry.steps.push({ label: op.label, status: st, detail: st === "error" ? String(d?.message || d) : "" }); });
+      entry.status = "ok";
+      S.repo = dest;
+      store.set("dfm.repo", dest);
+      O.step = "link"; O.busy = false; O.dry = null; renderOnboard();
+      O.dry = await dryRun(S.host, dest);
+    } catch (e) {
+      entry.status = "error";
+      O.error = /already exists|ya existe/i.test(e.message) ? `La carpeta ${dest} ya existe y no está vacía. Elige otra o usa «Ya tengo un clon».` : explainInstallError(e.message);
+      O.busy = false;
+    }
+    renderOnboard();
+  },
+  async install() {
+    O.busy = true; O.error = null; renderOnboard();
+    const entry = logStart("Enlazar este equipo");
+    try {
+      await execute(S.host, { ops: [{ verb: "run", file: "pwsh", args: pwshArgs(S.repo), cwd: S.repo, label: "install.ps1", timeout: 120000 }] }, (op, st, d) => { entry.steps.push({ label: op.label, status: st, detail: st === "error" ? String(d?.message || d) : "" }); });
+      entry.status = "ok";
+      OA.finish();
+    } catch (e) {
+      entry.status = "error";
+      O.error = explainInstallError(e.message);
+      O.busy = false;
+      renderOnboard();
+    }
+  },
+  finish() { O.busy = false; enterApp(S.repo); },
+};
+
+async function startOnboarding(message = null) {
+  S.drawer = null;
+  renderDrawer();
+  closeSheet();
+  O.step = "choose"; O.busy = false; O.error = typeof message === "string" ? message : null; O.platform = S.platform;
+  O.path = S.repo || store.get("dfm.repo") || (S.platform === "win32" ? "F:/work-space/agent-dotfiles" : `${S.home}/work-space/agent-dotfiles`);
+  O.dest = O.dest || `${S.home}/work-space/agent-dotfiles`;
+  S.repo = "";
+  renderOnboard();
+  runChecks().catch(() => {});
+}
+
+function drawIcon() {
+  const c = document.createElement("canvas");
+  c.width = c.height = 256;
+  const g = c.getContext("2d");
+  g.fillStyle = "#17201d";
+  g.beginPath();
+  if (g.roundRect) g.roundRect(8, 8, 240, 240, 56); else g.rect(8, 8, 240, 240);
+  g.fill();
+  g.strokeStyle = "#e9eeeb";
+  g.lineWidth = 10;
+  g.lineCap = "round";
+  g.beginPath(); g.moveTo(128, 72); g.lineTo(70, 176); g.lineTo(186, 176); g.closePath(); g.stroke();
+  for (const [x, y, col] of [[128, 72, "#14a394"], [70, 176, "#7c5cf0"], [186, 176, "#e06a4a"]]) {
+    g.fillStyle = col; g.beginPath(); g.arc(x, y, 28, 0, Math.PI * 2); g.fill();
+  }
+  return c.toDataURL("image/png");
+}
+
+async function startWithHost(host) {
+  S.host = host;
+  S.platform = host.platform;
+  host.setIcon(drawIcon());
+  const perm = await host.permission();
+  if (perm !== "granted") {
+    app.replaceChildren(permissionScreen(perm, async () => {
+      try { if (perm === "denied") await host.managePermissions(); else await host.requestPermission(); } catch { /* el estado se vuelve a leer */ }
+      startWithHost(host);
+    }));
+    return;
+  }
+  S.home = norm(await host.homedir());
+  const saved = store.get("dfm.repo") || host.defaultRepo;
+  if (saved && !(await validateRepo(saved))) return enterApp(saved);
+  if (!saved && S.platform === "win32" && !(await validateRepo("F:/work-space/agent-dotfiles"))) return enterApp("F:/work-space/agent-dotfiles");
+  startOnboarding(saved ? `El clon guardado (${saved}) ya no es válido en este equipo.` : null);
+}
+
+window.addEventListener("hashchange", () => { if (S.repo) go(location.hash.slice(1)); });
+window.addEventListener("resize", () => { if (S.repo && S.model) scheduleFit(); });
+document.addEventListener("keydown", (e) => {
+  if (!S.repo) return;
+  if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "r") { e.preventDefault(); A.refresh(); }
+  else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") {
+    e.preventDefault();
+    if (!["skills", "comandos", "agentes", "config"].includes(S.route)) go("skills");
+    document.getElementById("search")?.focus();
+  } else if (e.key === "Escape" && S.drawer && !document.querySelector("#sheet-root .sheet")) A.closeDetail();
+});
+document.addEventListener("visibilitychange", () => {
+  if (document.visibilityState === "visible" && S.repo && !S.loading && Date.now() - S.scannedAt > 60000) A.refresh();
+});
+
+/* Arranque: escritorio real, demo en localhost o invitación a instalar. */
+const desktop = typeof claude === "undefined" ? null : await claude.use("desktop");
+if (desktop?.fs) {
+  startWithHost(createDesktopHost(desktop, await desktop.os.platform()));
+} else if (/^(localhost|127\.0\.0\.1)$/.test(location.hostname)) {
+  const { createMockHost } = await import("./host-mock.js");
+  startWithHost(createMockHost());
+} else {
+  const state = await desktop?.install?.state().catch(() => "unavailable");
+  app.replaceChildren(installScreen(state, async () => {
+    const open = state === "installed" && desktop.install.open;
+    await (open ? desktop.install.open() : desktop.install.request()).catch(() => {});
+  }));
+}
