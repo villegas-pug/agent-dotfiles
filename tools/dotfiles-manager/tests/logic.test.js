@@ -13,6 +13,7 @@ import { buildModel, wrapperOf, missingCreatable } from "../js/rules.js";
 import { planSkillSync, planCommandSync, planAgentSync, planCreate } from "../js/plans.js";
 import { summarize } from "../js/ops.js";
 import { aiOptions, parseJsonReply, MODELS } from "../js/ai.js";
+import { checkStep, buildRescuePlan, buildRescuePrompt, isDiverged, MAX_STEPS } from "../js/rescue.js";
 
 test("util: join, relTo y worst", () => {
   assert.equal(join("F:/repo/", "opencode/skills", "x"), "F:/repo/opencode/skills/x");
@@ -288,4 +289,62 @@ test("git: todo se trabaja y se publica en main, sin crear ramas", () => {
   // Aunque la rama activa sea otra, el push apunta siempre a origin main.
   assert.deepEqual(pushOp("R", { branch: "feat/x", upstream: "origin/feat/x" }).args.slice(-3), ["-u", "origin", "main"]);
   assert.equal(pushOp("R").label, "git push origin main");
+});
+
+test("rescue: checkStep acepta la lista cerrada y rechaza el resto", () => {
+  const git = (...args) => checkStep({ kind: "git", args });
+  assert.equal(git("pull", "--rebase").risk, "safe");
+  assert.equal(git("rebase", "origin/main").risk, "safe");
+  assert.equal(git("switch", "main").risk, "safe");
+  assert.equal(git("reset", "--hard", "origin/main").risk, "destructive");
+  assert.equal(git("log", "--oneline", "origin/main..HEAD").risk, "read");
+  for (const bad of [
+    ["branch", "-D", "main"], ["checkout", "-b", "x"], ["switch", "-c", "x"], ["switch", "otra"], ["tag", "v1"],
+    ["push", "--force"], ["commit", "-m", "x"], ["clean", "-fdx"], ["config", "core.x", "y"], ["-c", "x=y", "status"],
+    ["reset", "--hard", "HEAD~3"], ["rebase", "--exec", "calc"], ["pull", "--rebase", "evil"], ["log", "$(calc)"], ["status", "; calc"],
+  ]) assert.equal(git(...bad).ok, false, bad.join(" "));
+  assert.equal(checkStep({ kind: "git", args: "rebase" }).ok, false);
+  assert.equal(checkStep({ kind: "shell", args: ["ls"] }).ok, false);
+  assert.equal(checkStep({ kind: "push" }).ok, true);
+  assert.equal(checkStep({ kind: "install" }).risk, "safe");
+  assert.equal(checkStep({ kind: "install-pwsh" }, { platform: "win32" }).risk, "install");
+  assert.equal(checkStep({ kind: "install-pwsh" }, { platform: "linux" }).ok, false);
+  const inst = buildRescuePlan({ steps: [{ kind: "install-pwsh", args: ["evil"] }] }, {}, "R", "win32");
+  assert.deepEqual(inst.ops[0].args.slice(0, 4), ["install", "--id", "Microsoft.PowerShell", "-e"]);
+  assert.ok(!inst.ops[0].args.includes("evil"));
+});
+
+test("rescue: buildRescuePlan omite lecturas, marca lo destructivo y lista lo que se pierde", () => {
+  const snapshot = { local: [{ hash: "abc1234", subject: "feat: x" }], cherry: "+ abc1234 feat: x", dirty: [{ status: "M", path: "a.md" }, { status: "??", path: "n.md" }] };
+  const reply = {
+    diagnosis: "divergió",
+    steps: [
+      { kind: "git", args: ["fetch", "--prune"], why: "actualizar" },
+      { kind: "git", args: ["reset", "--hard", "origin/main"], why: "alinear" },
+      { kind: "git", args: ["branch", "-D", "x"], why: "mal" },
+    ],
+  };
+  const plan = buildRescuePlan(reply, snapshot, "R");
+  assert.equal(plan.ops.length, 1);
+  assert.deepEqual(plan.ops[0].args.slice(-3), ["reset", "--hard", "origin/main"]);
+  assert.ok(plan.ops[0].args.includes("core.editor=true"));
+  assert.equal(plan.critical, true);
+  assert.ok(plan.ackText);
+  assert.ok(plan.warnings.some((w) => /abc1234/.test(w)) && plan.warnings.some((w) => /a\.md/.test(w)) && !plan.warnings.some((w) => /n\.md/.test(w)));
+  assert.equal(plan.steps.filter((s) => !s.ok).length, 1);
+  const safe = buildRescuePlan({ steps: [{ kind: "git", args: ["rebase", "origin/main"] }] }, snapshot, "R");
+  assert.equal(safe.critical, false);
+  const many = buildRescuePlan({ steps: Array.from({ length: MAX_STEPS + 3 }, () => ({ kind: "git", args: ["pull", "--rebase"] })) }, snapshot, "R");
+  assert.equal(many.steps.length, MAX_STEPS);
+  assert.deepEqual(buildRescuePlan(null, null, "R").ops, []);
+});
+
+test("rescue: isDiverged y el prompt trata el contexto como datos y acota su tamaño", () => {
+  assert.equal(isDiverged({ ahead: 2, behind: 3 }), true);
+  assert.equal(isDiverged({ ahead: 0, behind: 3 }), false);
+  assert.equal(isDiverged(null), false);
+  const prompt = buildRescuePrompt({ failure: { title: "t", error: "x".repeat(10000) }, snapshot: { status: "y".repeat(10000), local: [], remote: [], dirty: [] }, platform: "win32" });
+  assert.match(prompt, /DATOS/);
+  assert.match(prompt, /solo en la rama main/);
+  assert.ok(prompt.length < 12000);
 });

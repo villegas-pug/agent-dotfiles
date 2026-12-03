@@ -2,24 +2,8 @@
 // y el plan tiene pérdidas o avisos de compatibilidad. Nada se escribe sin pulsar «Aplicar».
 import { h, append } from "./dom.js";
 import { btn, notice } from "./components.js";
-import { getSampler, adaptWithClaude, errorCopy, availableModels, MODELS, EFFORTS } from "../ai.js";
-
-const TIER_LABEL = { quick: "rápido", default: "equilibrado", complex: "avanzado" };
-
-// La elección se recuerda mientras la app está abierta (sin almacenamiento persistente).
-const choice = { model: "auto", effort: "" };
-
-const modelLabel = (id) => MODELS.find((m) => m.id === id)?.label || id;
-
-/** Línea que dice qué respondió realmente y avisa si no se pudo usar el modelo pedido. */
-function appliedInfo(applied) {
-  const asked = MODELS.find((m) => m.id === choice.model) || MODELS[0];
-  const effort = EFFORTS.find((e) => e.id === choice.effort);
-  const who = applied.model ? modelLabel(applied.model) : `nivel ${TIER_LABEL[applied.tier] || applied.tier || "desconocido"}`;
-  const text = `Respondió: ${who}${effort?.id ? ` · esfuerzo ${effort.label.toLowerCase()}` : ""}.`;
-  const fallback = asked.id !== "auto" && applied.model !== asked.id;
-  return { text, fallback: fallback ? `No se pudo usar ${asked.label} con tu cuenta; la plataforma usó el nivel ${TIER_LABEL[applied.tier] || "equivalente"} en su lugar.` : "" };
-}
+import { getSampler, adaptWithClaude, errorCopy, availableModels, describeApplied, aiChoice as choice, MODELS } from "../ai.js";
+import { aiPicker } from "./ai-picker.js";
 
 /** rerender(): vuelve a abrir la hoja con el plan ya modificado. */
 export function adaptBox(plan, rerender) {
@@ -64,7 +48,7 @@ export function adaptBox(plan, rerender) {
       plan.blocked = false; // cada resultado ya pasó validateOutput
       plan.errors = [];
       plan.adaptNotes = notes;
-      plan.adaptInfo = appliedInfo(results[results.length - 1].applied);
+      plan.adaptInfo = describeApplied(results[results.length - 1].applied);
       plan.warnings = [
         ...notes,
         ...(critical.length ? [`Claude propone claves de permisos o herramientas (${[...new Set(critical)].map((k) => `«${k}»`).join(", ")}): revísalas con cuidado antes de aplicar.`] : []),
@@ -78,15 +62,8 @@ export function adaptBox(plan, rerender) {
     } finally { ctl = null; }
   };
 
-  const select = (id, label, options, value, onChange, disabled) =>
-    h("label", { class: "field-inline", for: id },
-      h("span", { class: "muted small" }, label),
-      h("select", { id, disabled, onchange: (e) => onChange(e.target.value) },
-        options.map((o) => h("option", { value: o.id, selected: o.id === value ? true : null }, o.label))));
-
   function draw(sample, busy) {
     const count = plan.adapt.length;
-    const asked = models.find((m) => m.id === choice.model) || models[0];
     box.replaceChildren();
     append(box, [
       h("strong", null, "Adaptar con Claude"),
@@ -95,10 +72,7 @@ export function adaptBox(plan, rerender) {
         : h("p", { class: "muted small" }, `Claude puede intentar traducir lo que la conversión base descarta. Se enviará a Claude el contenido de ${count === 1 ? "1 archivo" : `${count} archivos`} (origen y, si existe, destino actual); consumirá tu uso de Claude.`),
       plan.adapted && plan.adaptInfo ? h("p", { class: "small" }, plan.adaptInfo.text) : null,
       plan.adapted && plan.adaptInfo?.fallback ? notice("warn", plan.adaptInfo.fallback) : null,
-      plan.adapted ? null : h("div", { class: "row gap wrap" },
-        select("ai-model", "Modelo", models, choice.model, (v) => { choice.model = v; draw(sample, false); }, busy),
-        select("ai-effort", "Esfuerzo", EFFORTS, choice.effort, (v) => { choice.effort = v; draw(sample, false); }, busy)),
-      plan.adapted ? null : h("p", { class: "muted small" }, asked.hint),
+      plan.adapted ? null : aiPicker({ models, disabled: busy, onChange: () => draw(sample, false) }),
       error ? notice("bad", error) : null,
       h("div", { class: "row gap" },
         plan.adapted

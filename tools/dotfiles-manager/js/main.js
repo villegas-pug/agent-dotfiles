@@ -3,7 +3,8 @@ import { createDesktopHost } from "./host.js";
 import { scanRepo, scanExternals, walk } from "./scan.js";
 import { buildModel, missingCreatable } from "./rules.js";
 import { doctor, dryRun, explainInstallError, pwshArgs } from "./links.js";
-import { readStatus, fetchRemote, headVersion, suggestMessage, pullOp, pushOp, commitOps, cloneOp, branchPolicy, WORK_BRANCH } from "./git.js";
+import { readStatus, fetchRemote, headVersion, suggestMessage, pullOp, pushOp, commitOps, cloneOp, branchPolicy, collectSnapshot, WORK_BRANCH } from "./git.js";
+import { isDiverged, divergedFailure, planFailure, installFailure } from "./rescue.js";
 import { execute } from "./ops.js";
 import {
   planSkillSync, planCommandSync, planAgentSync, planEdit, planCreate, planCreateMissing, planAdopt, planInstall,
@@ -14,6 +15,7 @@ import { openSheet, toast, closeSheet, btn, chip } from "./ui/components.js";
 import { homeView, listView, linksView, gitView, activityView } from "./ui/views.js";
 import { drawerView } from "./ui/detail.js";
 import { adaptBox } from "./ui/adapt.js";
+import { openRescue } from "./ui/rescue.js";
 import { installScreen, permissionScreen, onboardScreen } from "./ui/setup.js";
 
 const DEFAULT_REMOTE = "https://github.com/villegas-pug/agent-dotfiles.git";
@@ -109,6 +111,7 @@ function runPlan(plan, opts = {}) {
   const aiBox = adaptBox(plan, () => { closeSheet(); runPlan(plan, opts); });
   openSheet(plan, {
     extra: [extra, aiBox], confirmText,
+    onRescue: (error, failed) => A.rescue(planFailure(error, failed)),
     loadPreview: (op) => previewLoader(op)(),
     onApply: async () => {
       const entry = logStart(plan.title);
@@ -207,6 +210,15 @@ const A = {
     });
   },
 
+  /** Abre «Pedir ayuda a Claude» para un fallo { source, title, error, command? }. */
+  rescue(failure) {
+    openRescue({
+      failure, repo: S.repo, platform: S.platform,
+      collect: () => collectSnapshot(S.host, S.repo),
+      apply: (plan) => runPlan(plan, { confirmText: `Aplicar ${plural(plan.ops.length, "paso", "pasos")}`, success: "Pasos de Claude aplicados.", after: () => fetchNow({ quiet: true }) }),
+    });
+  },
+
   async link() {
     const entry = toastBusy("Simulando install.ps1…");
     try {
@@ -214,7 +226,7 @@ const A = {
       entry.remove();
       const plan = planInstall(S.repo, dry);
       runPlan(plan, { confirmText: dry.lines.length ? `Enlazar ${plural(dry.lines.length, "ruta", "rutas")}` : "Ejecutar install.ps1", success: "Enlaces actualizados." });
-    } catch (e) { entry.remove(); toast(String(e.message || e), "bad"); }
+    } catch (e) { entry.remove(); installError(e); }
   },
   async unlink() {
     const entry = toastBusy("Simulando la desinstalación…");
@@ -222,7 +234,7 @@ const A = {
       const dry = await dryRun(S.host, S.repo, { uninstall: true });
       entry.remove();
       runPlan(planInstall(S.repo, dry, { uninstall: true }), { confirmText: "Quitar enlaces", success: "Enlaces quitados." });
-    } catch (e) { entry.remove(); toast(String(e.message || e), "bad"); }
+    } catch (e) { entry.remove(); installError(e); }
   },
   async adopt(ext) {
     try {
@@ -246,6 +258,8 @@ const A = {
   },
   pull() {
     const g = S.git;
+    // Un pull rápido no puede avanzar si ambos lados tienen commits distintos: se explica y se ofrece ayuda.
+    if (isDiverged(g)) return A.rescue(divergedFailure(g));
     runPlan({ title: `Traer ${plural(g.behind, "commit", "commits")} de GitHub`, ops: [pullOp(S.repo)], warnings: g.files.length ? ["Tienes cambios sin guardar: si tocan los mismos archivos, git detendrá la operación sin perder nada."] : [], notes: g.incoming.map((c) => `${c.hash} ${c.subject}`) },
       { confirmText: "Traer cambios", success: "Clon actualizado desde GitHub.", after: () => { if (S.model.unlinked.length) toast("Hay elementos nuevos sin enlazar en este equipo.", "info", { label: "Enlazar", run: A.link }); } });
   },
@@ -266,6 +280,8 @@ const A = {
       { confirmText: `Crear commit (${plural(files.length, "archivo", "archivos")})`, success: "Commit creado. Publícalo para llevarlo a tus otros equipos.", after: () => { S.gitMsgTouched = false; S.gitMsg = ""; syncGitSelection(); render(); } });
   },
 };
+
+const installError = (e) => toast(String(e.message || e), "bad", { label: "Pedir ayuda a Claude", run: () => A.rescue(installFailure(e.message || e)) });
 
 function toastBusy(text) {
   const el = h("div", { class: "toast info", role: "status" }, h("span", { class: "spinner" }), h("span", null, text));

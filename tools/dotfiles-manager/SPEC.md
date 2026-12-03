@@ -63,6 +63,15 @@ Las descripciones YAML en bloque (`>`, `>-`, `|`) se leen completas.
 - El usuario elige **modelo** (Automático, Haiku 5.5, Sonnet 5.5, Opus 5.5, Fable 5.2) y **esfuerzo** (predeterminado, bajo, medio, alto). Se pasan a `sample` como `model`, `modelTier` (respaldo) y `effort`; la app muestra qué modelo respondió y avisa si la plataforma usó otro nivel. La elección se recuerda solo mientras la app está abierta.
 - El resultado sustituye al texto del plan y se revisa en el diff; «Volver a la conversión base» lo deshace antes de aplicar.
 
+### Ayuda de Claude ante bloqueos (`js/rescue.js`, `js/ui/rescue.js`)
+
+- Aparece como «Pedir ayuda a Claude» cuando la app se bloquea: clon divergido de GitHub (`ahead` y `behind` > 0), clon fuera de `main` o en HEAD desacoplado, git no disponible, fallo de `install.ps1` y cualquier plan que falle al aplicarse.
+- La app toma antes una instantánea de **solo lectura** (`collectSnapshot`: estado, commits de cada lado, cherry, reflog y nombres de archivos modificados, nunca su contenido) y la envía con el error. El panel lo avisa antes de la primera llamada. Mismo selector de modelo y esfuerzo que «Adaptar con Claude».
+- Claude devuelve `{diagnosis, steps, notes}`. **No ejecuta nada**: cada paso pasa por `checkStep`, una lista cerrada (pull `--ff-only`/`--rebase`, rebase `origin/main`, merge `--ff-only`, stash, `switch main`, `reset --hard origin/main`, push a main, `install.ps1`, y en Windows `winget install Microsoft.PowerShell` con argumentos fijos). El riesgo lo calcula el código; lo no permitido se muestra como «descartado». Máximo 6 pasos.
+- Los pasos válidos abren la hoja de confirmación habitual (`runPlan`). `reset --hard` marca el plan como crítico: exige la casilla y la app lista los commits y archivos que se perderían (calculado por la app, no por Claude).
+- Los comandos de git se ejecutan con `spawn` sin shell y `core.editor=true`, para que un rebase no abra un editor.
+- Mientras Claude analiza o la hoja aplica pasos, la hoja queda **bloqueada** (`setSheetBusy`): barra de progreso, aviso con spinner, cabecera y pie inertes, y Escape, el velo y la «×» no la cierran. Solo se libera al terminar, al fallar o con «Cancelar» durante el análisis.
+
 ## Estados
 
 | Estado | Gravedad |
@@ -82,7 +91,7 @@ La gravedad de una fila es la peor entre contenido y enlace.
 4. La app solo hace commit o push cuando el usuario pulsa el botón correspondiente tras ver el plan.
 5. Cada aplicación queda en el **Registro de actividad** con sus pasos.
 6. `full-access` exige que el artefacto sea privado y de la organización.
-7. **Solo `main`**: el repositorio se trabaja y se publica únicamente en `main`. La app nunca crea ni cambia de rama; si el clon está en otra rama o en HEAD desacoplado, avisa y desactiva «Crear commit» y «Publicar». El push es siempre `git push -u origin main` (`js/git.js`: `branchPolicy`, `pushOp`).
+7. **Solo `main`**: el repositorio se trabaja y se publica únicamente en `main`. La app nunca crea ramas; si el clon está en otra rama o en HEAD desacoplado, avisa y desactiva «Crear commit» y «Publicar». Solo puede volver a `main` con `git switch main` como paso propuesto por la ayuda de Claude y confirmado por la persona. El push es siempre `git push -u origin main` (`js/git.js`: `branchPolicy`, `pushOp`).
 
 ## Arquitectura
 
@@ -95,6 +104,7 @@ La gravedad de una fila es la peor entre contenido y enlace.
 | `js/rules.js` | Modelo de equivalencias |
 | `js/convert.js`, `js/plans.js` | Conversiones, validación y constructores de planes |
 | `js/ai.js`, `js/ui/adapt.js` | Adaptación opcional con Claude (`sample`) |
+| `js/rescue.js`, `js/ui/rescue.js`, `js/ui/ai-picker.js` | Ayuda de Claude ante bloqueos: validador de pasos, plan y panel |
 | `js/ops.js` | Ejecutor de planes |
 | `js/git.js`, `js/links.js` | Git e `install.ps1` |
 | `js/diff.js` | Diff de líneas, lado a lado |

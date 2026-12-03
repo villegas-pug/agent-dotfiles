@@ -72,7 +72,9 @@ export function createMockHost() {
   const head = new Map(files);
   const links = new Map([[`${HOME}/.claude/skills/herdr`, `${HOME}/.agents/skills/herdr`]]);
   const linked = new Set(Object.keys(SKILLS));
-  const git = { behind: 2, ahead: 0, dirty: new Map([["claude/settings.json", " M"]]) };
+  // Con ?diverge en la URL el demo simula un clon con historial divergente (para probar la ayuda de Claude).
+  const diverge = /[?&]diverge\b/.test(globalThis.location?.search || "");
+  const git = { behind: diverge ? 3 : 2, ahead: diverge ? 2 : 0, dirty: new Map([["claude/settings.json", " M"]]) };
   const incoming = ["9c1e2f0 feat(skills): agrega frontend-backend-db-map a Codex", "7b3a911 docs: aclara el flujo de install.ps1"];
   const recent = ["af6f841 chore(dotfiles): añade configuración portable de herdr", "851bc41 docs(skills): make notebook helper path portable", "b3fadec feat(skills): agregar frontend-backend-db-map a OpenCode"];
 
@@ -142,7 +144,7 @@ export function createMockHost() {
     async showInFolder() {},
     async exec(file, args = [], opts = {}) {
       await delay(400);
-      const a = args.filter((x) => !["-c", "core.quotepath=false"].includes(x));
+      const a = args.filter((x) => !["-c", "core.quotepath=false", "core.editor=true"].includes(x));
       const ok = (out = "") => ({ out, err: "", code: 0 });
       if (file === "pwsh") {
         if (a.includes("-Doctor")) return ok(doctorOut());
@@ -159,16 +161,27 @@ export function createMockHost() {
         if (cmd === "status") {
           const info = [git.ahead && `ahead ${git.ahead}`, git.behind && `behind ${git.behind}`].filter(Boolean).join(", ");
           const headLine = `## main...origin/main${info ? ` [${info}]` : ""}`;
+          if (!a.includes("-z")) return ok([...(a.includes("-sb") ? [headLine] : []), ...[...git.dirty].map(([p, c]) => `${c} ${p}`)].join("\n"));
           return ok([headLine, ...[...git.dirty].map(([p, c]) => `${c} ${p}`)].join("\0") + "\0");
         }
         if (cmd === "log") {
-          if (a.includes("HEAD..@{u}")) return ok(incoming.slice(0, git.behind).join("\n"));
-          if (a.includes("@{u}..HEAD")) return ok(recent.slice(0, git.ahead).join("\n"));
+          if (a.includes("HEAD..@{u}") || a.includes("HEAD..origin/main")) return ok(incoming.slice(0, git.behind).join("\n"));
+          if (a.includes("@{u}..HEAD") || a.includes("origin/main..HEAD")) return ok(recent.slice(0, git.ahead).join("\n"));
           return ok(recent.join("\n"));
         }
+        if (cmd === "branch" && a[1] === "--show-current") return ok("main\n");
+        if (cmd === "cherry") return ok(recent.slice(0, git.ahead).map((l, i) => `${i ? "+" : "-"} ${l}`).join("\n"));
+        if (cmd === "reflog") return ok(recent.slice(0, 3).map((l, i) => `${l.split(" ")[0]} HEAD@{${i}}: commit: ${l.split(" ").slice(1).join(" ")}`).join("\n"));
+        if (cmd === "rebase") { git.behind = 0; return ok("Successfully rebased and updated refs/heads/main."); }
+        if (cmd === "reset") { git.behind = 0; git.ahead = 0; git.dirty.clear(); return ok("HEAD is now at 9769dfb"); }
+        if (cmd === "merge" || cmd === "switch" || cmd === "stash") return ok("");
         if (cmd === "show") return ok(head.get(`${REPO}/${a[1].replace(/^HEAD:/, "")}`) ?? "");
         if (cmd === "fetch") return ok("");
-        if (cmd === "pull") { git.behind = 0; return ok("Fast-forward"); }
+        if (cmd === "pull") {
+          if (git.ahead && git.behind) return { out: "", err: "hint: Diverging branches can't be fast-forwarded, you need to either:\nhint:\nhint:   git merge --no-ff\nhint:\nhint: or:\nhint:\nhint:   git rebase\nfatal: Not possible to fast-forward, aborting.", code: 128 };
+          git.behind = 0;
+          return ok("Fast-forward");
+        }
         if (cmd === "add") return ok("");
         if (cmd === "commit") {
           recent.unshift(`${Math.random().toString(16).slice(2, 9)} ${String(opts.input || "").split("\n")[0]}`);

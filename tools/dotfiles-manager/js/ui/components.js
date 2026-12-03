@@ -1,5 +1,5 @@
 // Componentes reutilizables: chips, marcadores de harness, botones, diff, toasts y hoja de confirmación.
-import { h, icon } from "./dom.js";
+import { h, icon, append } from "./dom.js";
 import { diffLines, sideBySide, collapse, diffStats } from "../diff.js";
 import { summarize, VERB_LABEL } from "../ops.js";
 
@@ -136,8 +136,30 @@ export function toast(text, kind = "ok", action = null) {
 /* ---------- hoja de confirmación de planes ---------- */
 
 let sheetCleanup = null;
+let sheetBusy = false;
 
-export function closeSheet() {
+/**
+ * Marca la hoja abierta como «trabajando»: muestra barra y aviso de progreso, deshabilita cabecera y pie,
+ * y hace que Escape, el velo y el botón de cerrar no la cierren hasta que termine (closeSheet({ force })).
+ */
+export function setSheetBusy(on, text = "") {
+  sheetBusy = on;
+  const panel = document.querySelector("#sheet-root .sheet");
+  if (!panel) return;
+  panel.classList.toggle("busy", on);
+  panel.setAttribute("aria-busy", String(on));
+  panel.querySelectorAll(":scope > .sheet-progress, :scope > .sheet-status").forEach((el) => el.remove());
+  for (const el of panel.querySelectorAll(":scope > footer, :scope > header .icon-btn")) el.inert = on;
+  if (!on) return;
+  panel.prepend(h("div", { class: "sheet-progress", "aria-hidden": "true" }));
+  panel.insertBefore(h("div", { class: "sheet-status", role: "status" }, h("span", { class: "spinner", "aria-hidden": "true" }), h("span", null, text)),
+    panel.querySelector(":scope > footer"));
+}
+
+/** Cierra la hoja. Mientras hay trabajo en curso no hace nada, salvo con { force: true }. */
+export function closeSheet({ force = false } = {}) {
+  if (sheetBusy && !force) return;
+  sheetBusy = false;
   const root = document.getElementById("sheet-root");
   root.replaceChildren();
   sheetCleanup?.();
@@ -148,7 +170,7 @@ export function closeSheet() {
  * plan: { title, ops, warnings, notes, critical, preview }
  * opts: { loadPreview(op) -> {before, after}, onApply() -> Promise, extra: Node, confirmText }
  */
-export function openSheet(plan, { loadPreview, onApply, extra = null, confirmText = null } = {}) {
+export function openSheet(plan, { loadPreview, onApply, extra = null, confirmText = null, onRescue = null } = {}) {
   const root = document.getElementById("sheet-root");
   const sum = summarize(plan);
   const errorBox = h("div");
@@ -161,14 +183,20 @@ export function openSheet(plan, { loadPreview, onApply, extra = null, confirmTex
     apply.setAttribute("aria-busy", "true");
     apply.prepend(h("span", { class: "spinner", "aria-hidden": "true" }));
     errorBox.replaceChildren();
+    setSheetBusy(true, "Aplicando los cambios… No cierres esta ventana hasta que termine.");
     try {
       await onApply();
-      closeSheet();
+      closeSheet({ force: true });
     } catch (e) {
+      setSheetBusy(false);
       apply.removeAttribute("aria-busy");
       apply.querySelector(".spinner")?.remove();
       apply.disabled = false;
-      errorBox.replaceChildren(notice("bad", e.op ? `Falló en «${e.op.rel || e.op.label}» (${e.done} de ${sum.total} aplicados): ` : "No se pudo aplicar: ", h("code", { class: "pre" }, String(e.message || e))));
+      errorBox.replaceChildren();
+      append(errorBox, [
+        notice("bad", e.op ? `Falló en «${e.op.rel || e.op.label}» (${e.done} de ${sum.total} aplicados): ` : "No se pudo aplicar: ", h("code", { class: "pre" }, String(e.message || e))),
+        onRescue ? btn("Pedir ayuda a Claude", () => { closeSheet(); onRescue(e, plan); }, { small: true, iconName: "sync" }) : null]);
+      apply.focus();
     }
   });
 
@@ -205,14 +233,22 @@ export function openSheet(plan, { loadPreview, onApply, extra = null, confirmTex
         plan.preview.map((l) => h("div", { class: "dry-line" }, chip(l.verb.startsWith("would") ? "warn" : "ok", l.label), h("span", { class: "op-path" }, l.target)))) : null,
       extra,
       plan.critical ? h("label", { class: "ack" }, h("input", { type: "checkbox", id: "ack-critical", onchange: (e) => { ack = e.target.checked; apply.disabled = !ack || blocked; } }),
-        "Entiendo que cambian o se pierden controles de permisos o herramientas y revisaré el resultado.") : null,
+        plan.ackText || "Entiendo que cambian o se pierden controles de permisos o herramientas y revisaré el resultado.") : null,
       sum.total ? h("div", { class: "ops" }, plan.ops.map(opRow)) : notice("info", "No hay nada que aplicar."),
       errorBox),
     h("footer", null, btn("Cancelar", closeSheet), apply));
 
+  mountSheet(panel, apply);
+}
+
+/** Muestra un panel modal con velo, cierre con Escape y foco inicial. Lo usan la hoja de planes y la ayuda de Claude. */
+export function mountSheet(panel, focusEl = null) {
+  const root = document.getElementById("sheet-root");
+  sheetCleanup?.();
+  sheetBusy = false;
   root.replaceChildren(h("div", { class: "scrim", onclick: closeSheet }), panel);
   const onKey = (e) => { if (e.key === "Escape") closeSheet(); };
   document.addEventListener("keydown", onKey);
   sheetCleanup = () => document.removeEventListener("keydown", onKey);
-  apply.focus();
+  focusEl?.focus();
 }

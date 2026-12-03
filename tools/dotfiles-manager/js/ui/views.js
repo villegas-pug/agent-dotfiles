@@ -4,6 +4,7 @@ import { h, icon, timeAgo } from "./dom.js";
 import { chip, mark, btn, segmented, empty, skeleton, notice, diffView, harnessLabel, harnessHead, harnessOfPath, pager, HARNESS_NAME } from "./components.js";
 import { LINK_LABEL, linkSeverity } from "../links.js";
 import { HARNESS_REWRITTEN, branchPolicy, WORK_BRANCH } from "../git.js";
+import { isDiverged, divergedFailure, branchFailure, gitStateFailure, installFailure } from "../rescue.js";
 import { needsAttention, plural } from "../util.js";
 import { missingCreatable } from "../rules.js";
 
@@ -54,7 +55,8 @@ export function homeView(S, A) {
   const m = S.model;
   const g = S.git;
   let gh;
-  if (!g) gh = { sev: "bad", headline: "Git no disponible", sub: S.gitError, action: btn("Ver detalles", () => A.go("git"), { small: true }) };
+  if (!g) gh = { sev: "bad", headline: "Git no disponible", sub: S.gitError, action: btn("Pedir ayuda a Claude", () => A.rescue(gitStateFailure(S.gitError)), { small: true, iconName: "sync" }) };
+  else if (isDiverged(g)) gh = { sev: "bad", headline: "El clon y GitHub divergieron", sub: `${plural(g.ahead, "commit propio", "commits propios")} y ${plural(g.behind, "commit distinto", "commits distintos")} en GitHub.`, action: btn("Pedir ayuda a Claude", () => A.rescue(divergedFailure(g)), { variant: "primary", iconName: "sync" }) };
   else if (g.behind) gh = { sev: "warn", headline: `${plural(g.behind, "commit", "commits")} por traer`, sub: g.incoming[0]?.subject, action: btn(`Traer cambios`, A.pull, { variant: "primary", iconName: "down" }) };
   else if (g.ahead) gh = { sev: "info", headline: `${plural(g.ahead, "commit", "commits")} sin publicar`, sub: g.outgoing[0]?.subject, action: btn("Publicar", A.push, { variant: "primary", iconName: "up" }) };
   else if (g.files.length) gh = { sev: "info", headline: `${plural(g.files.length, "cambio", "cambios")} sin guardar`, sub: "Revísalos y crea un commit para llevarlos a otros equipos.", action: btn("Revisar y guardar", () => A.go("git"), { variant: "primary", iconName: "git" }) };
@@ -71,7 +73,7 @@ export function homeView(S, A) {
 
   const unlinked = m.unlinked.length;
   const eq = S.doctorError
-    ? { sev: "bad", headline: "No se pudo auditar", sub: S.doctorError, action: btn("Ver enlaces", () => A.go("enlaces"), { small: true }) }
+    ? { sev: "bad", headline: "No se pudo auditar", sub: S.doctorError, action: btn("Pedir ayuda a Claude", () => A.rescue(installFailure(S.doctorError)), { small: true, iconName: "sync" }) }
     : unlinked
       ? { sev: "warn", headline: `${plural(unlinked, "enlace pendiente", "enlaces pendientes")}`, sub: "Algunos elementos del clon todavía no llegan a los harness de este equipo.", action: btn("Enlazar", A.link, { variant: "primary", iconName: "link" }) }
       : m.adoptable.length
@@ -201,7 +203,7 @@ export function linksView(S, A) {
       h("div", { class: "head-actions" },
         btn("Quitar enlaces", A.unlink, { iconName: "close" }),
         btn(bad.length ? `Enlazar ${bad.length} pendientes` : "Volver a enlazar", A.link, { variant: "primary", iconName: "link" }))),
-    S.doctorError ? notice("bad", S.doctorError) : null,
+    S.doctorError ? notice("bad", S.doctorError, btn("Pedir ayuda a Claude", () => A.rescue(installFailure(S.doctorError)), { small: true, iconName: "sync" })) : null,
     h("div", { class: "cols" },
       h("section", { class: "panel grow-panel" },
         h("div", { class: "panel-head" }, h("h2", null, "Auditoría (-Doctor)"), chip(bad.length ? "warn" : "ok", `${rows.length - bad.length} de ${rows.length} enlazados`)),
@@ -235,7 +237,7 @@ const commitRow = (c) => h("div", { class: "crow", role: "listitem" }, h("span",
 
 export function gitView(S, A) {
   const g = S.git;
-  if (!g) return h("div", { class: "page fit" }, h("h1", null, "Git"), notice("bad", S.gitError || "No se pudo leer el estado de git."));
+  if (!g) return h("div", { class: "page fit" }, h("h1", null, "Git"), notice("bad", S.gitError || "No se pudo leer el estado de git.", btn("Pedir ayuda a Claude", () => A.rescue(gitStateFailure(S.gitError)), { small: true, iconName: "sync" })));
   const policy = branchPolicy(g);
   const sel = S.gitSel;
   const allOn = g.files.length && g.files.every((f) => sel.has(f.path));
@@ -283,7 +285,8 @@ export function gitView(S, A) {
         btn("Comprobar GitHub", A.fetch, { iconName: "refresh", busy: S.fetching }),
         btn(g.behind ? `Traer ${g.behind}` : "Traer", A.pull, { iconName: "down", disabled: !g.behind }),
         btn(g.ahead ? `Publicar ${g.ahead}` : "Publicar", A.push, { variant: "primary", iconName: "up", disabled: !policy.ok || (!g.ahead && g.upstream !== ""), title: policy.ok ? `Publica en origin/${WORK_BRANCH}` : policy.message }))),
-    policy.ok ? null : notice("bad", policy.message),
+    policy.ok ? null : notice("bad", policy.message, btn("Pedir ayuda a Claude", () => A.rescue(branchFailure(g)), { small: true, iconName: "sync" })),
+    isDiverged(g) ? notice("bad", `El clon y GitHub divergieron: tienes ${plural(g.ahead, "commit propio", "commits propios")} y GitHub ${plural(g.behind, "commit distinto", "commits distintos")}. «Traer» no puede avanzar en línea recta.`, btn("Pedir ayuda a Claude", () => A.rescue(divergedFailure(g)), { small: true, iconName: "sync" })) : null,
     S.fetchError ? notice("warn", `No se pudo contactar con GitHub: ${S.fetchError}`) : null,
     h("div", { class: "cols" }, left, right));
 }

@@ -2,6 +2,7 @@
 // El conversor determinista sigue siendo la base: esto solo se usa cuando el usuario lo pide
 // y su resultado siempre pasa por validateOutput antes de ofrecerse.
 import { validateOutput, criticalKeysIn } from "./convert.js";
+import { buildRescuePrompt } from "./rescue.js";
 
 /** Reglas de formato de cada destino (extracto de opencode/skills/harness-sync/references/formats.md). */
 const FORMAT_RULES = {
@@ -68,7 +69,7 @@ export async function availableModels(sample) {
   } catch { return MODELS; }
 }
 
-export const errorCopy =(e) => e?.message && !e.code ? e.message : ERROR_COPY[e?.code] ?? "No se pudo completar la adaptación. Inténtalo de nuevo.";
+export const errorCopy =(e) => e?.message && !e.code ? e.message : ERROR_COPY[e?.code] ?? "No se pudo completar la consulta a Claude. Inténtalo de nuevo.";
 
 /** Devuelve la función `sample` o null si este entorno no puede usar Claude (el botón se oculta). */
 export async function getSampler() {
@@ -78,6 +79,47 @@ export async function getSampler() {
     const sample = await c.use("sample");
     return typeof sample === "function" && typeof sample.json === "function" ? sample : null;
   } catch { return null; }
+}
+
+/** Elección de modelo y esfuerzo, compartida por «Adaptar con Claude» y la ayuda ante bloqueos. */
+export const aiChoice = { model: "auto", effort: "" };
+
+const TIER_LABEL = { quick: "rápido", default: "equilibrado", complex: "avanzado" };
+const modelLabel = (id) => MODELS.find((m) => m.id === id)?.label || id;
+
+/** Qué respondió realmente y, si no se pudo usar el modelo pedido, un aviso. */
+export function describeApplied(applied, choice = aiChoice) {
+  const asked = MODELS.find((m) => m.id === choice.model) || MODELS[0];
+  const effort = EFFORTS.find((e) => e.id === choice.effort);
+  const who = applied.model ? modelLabel(applied.model) : `nivel ${TIER_LABEL[applied.tier] || applied.tier || "desconocido"}`;
+  const fallback = asked.id !== "auto" && applied.model !== asked.id;
+  return {
+    text: `Respondió: ${who}${effort?.id ? ` · esfuerzo ${effort.label.toLowerCase()}` : ""}.`,
+    fallback: fallback ? `No se pudo usar ${asked.label} con tu cuenta; la plataforma usó el nivel ${TIER_LABEL[applied.tier] || "equivalente"} en su lugar.` : "",
+  };
+}
+
+/**
+ * Pregunta a Claude y lee un JSON de la respuesta. cache: false fuerza una consulta nueva (estado que cambia).
+ * Devuelve { out, applied }. Usa sample() y no sample.json() porque solo sample() informa de qué modelo respondió.
+ */
+export async function askClaudeJson(sample, prompt, { signal, choice, cache } = {}) {
+  const res = await sample(prompt, { ...aiOptions(choice), signal, ...(cache === false ? { cache: false } : {}) });
+  if (res.truncated) throw new Error("La respuesta de Claude se cortó antes de terminar. Prueba con otro modelo o un esfuerzo menor.");
+  const out = parseJsonReply(res.text);
+  if (!out) throw new Error("Claude no devolvió un resultado en el formato esperado. Puedes intentarlo de nuevo.");
+  return { out, applied: { model: res.modelApplied ?? null, tier: res.modelTierApplied ?? null } };
+}
+
+/** Diagnóstico ante un bloqueo: { diagnosis, steps, notes, applied }. Los pasos aún no están validados (ver rescue.js). */
+export async function diagnose(sample, context, { signal, choice } = {}) {
+  const { out, applied } = await askClaudeJson(sample, buildRescuePrompt(context), { signal, choice, cache: false });
+  return {
+    diagnosis: typeof out.diagnosis === "string" ? out.diagnosis : "",
+    steps: Array.isArray(out.steps) ? out.steps : [],
+    notes: Array.isArray(out.notes) ? out.notes : [],
+    applied,
+  };
 }
 
 function buildPrompt({ kind, fromLabel, toLabel, source, existing }) {
@@ -108,11 +150,7 @@ function buildPrompt({ kind, fromLabel, toLabel, source, existing }) {
  * Usa sample() y no sample.json() porque solo sample() informa de qué modelo respondió.
  */
 export async function adaptWithClaude(sample, item, { signal, choice } = {}) {
-  const res = await sample(buildPrompt(item), { ...aiOptions(choice), signal });
-  if (res.truncated) throw new Error("La respuesta de Claude se cortó antes de terminar. Prueba con otro modelo o un esfuerzo menor.");
-  const out = parseJsonReply(res.text);
-  if (!out) throw new Error("Claude no devolvió un resultado en el formato esperado. Puedes intentarlo de nuevo.");
-  const applied = { model: res.modelApplied ?? null, tier: res.modelTierApplied ?? null };
+  const { out, applied } = await askClaudeJson(sample, buildPrompt(item), { signal, choice });
   const text = typeof out?.text === "string" ? out.text.replace(/\r\n/g, "\n") : "";
   const notes = Array.isArray(out?.notes) ? out.notes.filter((n) => typeof n === "string" && n.trim()).slice(0, 12) : [];
   if (!text.trim()) throw new Error("Claude no devolvió el archivo adaptado.");

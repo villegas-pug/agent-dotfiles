@@ -37,7 +37,8 @@
     "skill": {
       "*": "allow",
       "kill-session-processes": "ask",
-      "git-push-cloud": "ask"
+      "git-push-cloud": "ask",
+      "start-dev-servers": "ask"
     }
   }
 }

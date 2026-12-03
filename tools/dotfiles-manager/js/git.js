@@ -90,6 +90,35 @@ export async function readStatus(host, repo) {
   };
 }
 
+/**
+ * Instantánea de solo lectura para la ayuda de Claude: estado, commits de cada lado respecto a origin/main,
+ * equivalencias (cherry), reflog y NOMBRES de archivos modificados (nunca su contenido).
+ */
+export async function collectSnapshot(host, repo) {
+  const run = async (args) => {
+    const r = await git(host, repo, args, { timeout: 20000 });
+    return { ok: r.code === 0, text: (r.code === 0 ? r.out : r.err || r.out || `código ${r.code}`).trim() };
+  };
+  const [status, branch, local, remote, cherry, reflog, names] = await Promise.all([
+    run(["status", "-sb"]),
+    run(["branch", "--show-current"]),
+    run(["log", "--oneline", "-n", "15", "origin/main..HEAD"]),
+    run(["log", "--oneline", "-n", "15", "HEAD..origin/main"]),
+    run(["cherry", "-v", "origin/main"]),
+    run(["reflog", "-n", "8"]),
+    run(["status", "--porcelain=v1"]),
+  ]);
+  return {
+    status: status.text,
+    branch: branch.text,
+    local: local.ok ? parseOneline(local.text) : [],
+    remote: remote.ok ? parseOneline(remote.text) : [],
+    cherry: cherry.ok ? cherry.text : "",
+    reflog: reflog.ok ? reflog.text : "",
+    dirty: names.ok ? names.text.split(/\r?\n/).filter(Boolean).map((l) => ({ status: l.slice(0, 2).trim() || "?", path: norm(l.slice(3)) })) : [],
+  };
+}
+
 export async function fetchRemote(host, repo) {
   check(await git(host, repo, ["fetch", "--prune"], { timeout: 45000 }), "git fetch");
 }

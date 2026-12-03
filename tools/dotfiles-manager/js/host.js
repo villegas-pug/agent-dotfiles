@@ -5,6 +5,7 @@ const isMissing = (e) => /^(ENOENT|ENOTDIR)/.test(String(e?.message));
 
 export function createDesktopHost(desktop, platform) {
   const { fs, childProcess: cp, shell } = desktop;
+  let pwshPath = null; // ruta absoluta de pwsh si no estaba en el PATH
   return {
     kind: "desktop",
     platform,
@@ -33,7 +34,31 @@ export function createDesktopHost(desktop, platform) {
     showInFolder: (path) => shell.showItemInFolder(path),
 
     /** spawn sin shell: los argumentos nunca pasan por cmd.exe ni sh. */
-    exec(file, args = [], { cwd, input, timeout = 120000 } = {}) {
+    async exec(file, args = [], opts = {}) {
+      const r = await run(file, args, opts);
+      if (r.code !== 127 || file !== "pwsh" || platform !== "win32") return r;
+      // La app puede haberse abierto con un PATH sin pwsh aunque esté instalado: probamos sus rutas habituales.
+      if (pwshPath) return run(pwshPath, args, opts);
+      const home = norm(await desktop.os.homedir());
+      for (const candidate of [
+        "C:/Program Files/PowerShell/7/pwsh.exe",
+        "C:/Program Files/PowerShell/7-preview/pwsh.exe",
+        `${home}/AppData/Local/Microsoft/WindowsApps/pwsh.exe`,
+        `${home}/AppData/Local/Microsoft/PowerShell/pwsh.exe`,
+      ]) {
+        const alt = await run(candidate, args, opts);
+        if (alt.code !== 127) { pwshPath = candidate; return alt; }
+      }
+      return r;
+    },
+    setBadge: (text) => desktop.app.dock.setBadge(text).catch(() => false),
+    setIcon: (url) => desktop.app.dock.setIcon(url).catch(() => null),
+    permission: () => desktop.permissions.state("full-access"),
+    requestPermission: () => desktop.permissions.request(["full-access"]),
+    managePermissions: () => desktop.permissions.manage(),
+  };
+
+  function run(file, args = [], { cwd, input, timeout = 120000 } = {}) {
       return new Promise((resolve) => {
         let out = "";
         let err = "";
@@ -58,12 +83,5 @@ export function createDesktopHost(desktop, platform) {
         const stdin = input != null ? p.stdin.write(input).then(() => p.stdin.end()) : p.stdin.end();
         stdin.catch(() => {});
       });
-    },
-
-    setBadge: (text) => desktop.app.dock.setBadge(text).catch(() => false),
-    setIcon: (url) => desktop.app.dock.setIcon(url).catch(() => null),
-    permission: () => desktop.permissions.state("full-access"),
-    requestPermission: () => desktop.permissions.request(["full-access"]),
-    managePermissions: () => desktop.permissions.manage(),
-  };
+  }
 }
