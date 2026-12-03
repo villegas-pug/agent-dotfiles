@@ -3,8 +3,9 @@ import { createDesktopHost } from "./host.js";
 import { scanRepo, scanExternals, walk } from "./scan.js";
 import { buildModel, missingCreatable } from "./rules.js";
 import { doctor, dryRun, explainInstallError, pwshArgs } from "./links.js";
-import { readStatus, fetchRemote, headVersion, suggestMessage, pullOp, pushOp, commitOps, cloneOp, branchPolicy, collectSnapshot, WORK_BRANCH } from "./git.js";
+import { readStatus, fetchRemote, headVersion, suggestMessage, pullOp, pushOp, commitOps, cloneOp, branchPolicy, collectSnapshot, readConflicts, WORK_BRANCH } from "./git.js";
 import { isDiverged, divergedFailure, planFailure, installFailure } from "./rescue.js";
+import { buildResolutionPlan, abortOp } from "./conflicts.js";
 import { execute } from "./ops.js";
 import {
   planSkillSync, planCommandSync, planAgentSync, planEdit, planCreate, planCreateMissing, planAdopt, planInstall,
@@ -16,6 +17,7 @@ import { homeView, listView, linksView, gitView, activityView } from "./ui/views
 import { drawerView } from "./ui/detail.js";
 import { adaptBox } from "./ui/adapt.js";
 import { openRescue } from "./ui/rescue.js";
+import { openConflicts } from "./ui/conflicts.js";
 import { installScreen, permissionScreen, onboardScreen } from "./ui/setup.js";
 
 const DEFAULT_REMOTE = "https://github.com/villegas-pug/agent-dotfiles.git";
@@ -211,12 +213,33 @@ const A = {
   },
 
   /** Abre «Pedir ayuda a Claude» para un fallo { source, title, error, command? }. */
-  rescue(failure) {
+  async rescue(failure) {
+    // Si el bloqueo es un conflicto de archivos, lo que hace falta es elegir una versión, no un diagnóstico.
+    if (await A.resolveConflicts({ quiet: true })) return;
     openRescue({
       failure, repo: S.repo, platform: S.platform,
       collect: () => collectSnapshot(S.host, S.repo),
       apply: (plan) => runPlan(plan, { confirmText: `Aplicar ${plural(plan.ops.length, "paso", "pasos")}`, success: "Pasos de Claude aplicados.", after: () => fetchNow({ quiet: true }) }),
     });
+  },
+
+  /** Abre la hoja para elegir qué versión conservar en cada archivo en conflicto. Devuelve true si había conflictos. */
+  async resolveConflicts({ quiet = false } = {}) {
+    let conflict;
+    try { conflict = await readConflicts(S.host, S.repo); } catch (e) { if (!quiet) toast(String(e.message || e), "bad"); return false; }
+    if (!conflict.files.length) { if (!quiet) toast("No hay conflictos pendientes.", "info"); return false; }
+    const { kind } = conflict;
+    openConflicts({
+      conflict,
+      onResolve: (choices) => {
+        let plan;
+        try { plan = buildResolutionPlan(kind, S.repo, choices); } catch (e) { return toast(String(e.message || e), "bad"); }
+        runPlan(plan, { confirmText: "Resolver y continuar", success: "Conflicto resuelto.", after: async () => { await fetchNow({ quiet: true }); setTimeout(() => A.resolveConflicts({ quiet: true }), 400); } });
+      },
+      onAbort: () => runPlan({ title: kind === "merge" ? "Cancelar la fusión" : "Cancelar el rebase", ops: [abortOp(kind, S.repo)], warnings: [], notes: ["Vuelve al estado anterior a la operación. No se pierde ningún commit."] },
+        { confirmText: "Cancelar la operación", success: "Operación cancelada.", after: () => fetchNow({ quiet: true }) }),
+    });
+    return true;
   },
 
   async link() {

@@ -456,3 +456,10 @@ input[type="checkbox"] { accent-color: var(--accent); width: 15px; height: 15px;
   .page { padding: 16px; }
 }
 @media (prefers-reduced-motion: reduce) { *, *::before { animation: none !important; transition: none !important; } }
+.conflict-file { display: flex; flex-direction: column; gap: 8px; padding: 10px 0; border-top: 1px solid var(--line); }
+.conflict-opts { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.conflict-opt { display: flex; gap: 8px; align-items: flex-start; padding: 8px 10px; border: 1px solid var(--line-strong); border-radius: 8px; cursor: pointer; min-width: 0; }
+.conflict-opt:has(input:checked) { border-color: var(--accent); background: var(--accent-soft); }
+.conflict-opt > div { min-width: 0; flex: 1; }
+.conflict-text { margin: 4px 0 0; max-height: 180px; overflow: auto; font: 12px/1.45 var(--font-mono); white-space: pre-wrap; word-break: break-word; }
+@media (max-width: 640px) { .conflict-opts { grid-template-columns: 1fr; } }

@@ -13,6 +13,8 @@ import { buildModel, wrapperOf, missingCreatable } from "../js/rules.js";
 import { planSkillSync, planCommandSync, planAgentSync, planCreate } from "../js/plans.js";
 import { summarize } from "../js/ops.js";
 import { aiOptions, parseJsonReply, MODELS } from "../js/ai.js";
+import { buildResolutionPlan, checkoutFlag, abortOp } from "../js/conflicts.js";
+import { conflictFiles } from "../js/git.js";
 import { checkStep, buildRescuePlan, buildRescuePrompt, isDiverged, MAX_STEPS } from "../js/rescue.js";
 
 test("util: join, relTo y worst", () => {
@@ -347,4 +349,25 @@ test("rescue: isDiverged y el prompt trata el contexto como datos y acota su tam
   assert.match(prompt, /DATOS/);
   assert.match(prompt, /solo en la rama main/);
   assert.ok(prompt.length < 12000);
+});
+
+test("conflictos: bandera de checkout según rebase o merge, y plan de resolución", () => {
+  // En un rebase «ours» es GitHub y «theirs» tu commit; en un merge es al revés.
+  assert.equal(checkoutFlag("rebase", "remote"), "--ours");
+  assert.equal(checkoutFlag("rebase", "local"), "--theirs");
+  assert.equal(checkoutFlag("merge", "local"), "--ours");
+  assert.equal(checkoutFlag("merge", "remote"), "--theirs");
+
+  const plan = buildResolutionPlan("rebase", "F:/repo", [{ path: "claude/settings.json", side: "remote" }]);
+  assert.deepEqual(plan.ops.slice(0, 2).map((o) => o.args.slice(2)), [
+    ["checkout", "--ours", "--", "claude/settings.json"],
+    ["add", "--", "claude/settings.json"],
+  ]);
+  assert.deepEqual(plan.ops[2].args.slice(-2), ["rebase", "--continue"]);
+  assert.ok(plan.ops[2].args.includes("core.editor=true"));
+  assert.throws(() => buildResolutionPlan("rebase", "F:/repo", [{ path: "a", side: "otra" }]), /elegir/);
+  assert.throws(() => buildResolutionPlan(null, "F:/repo", [{ path: "a", side: "local" }]), /rebase ni un merge/);
+  assert.throws(() => buildResolutionPlan("merge", "F:/repo", []), /No hay archivos/);
+  assert.deepEqual(abortOp("rebase", "F:/repo").args.slice(2), ["rebase", "--abort"]);
+  assert.deepEqual(conflictFiles([{ x: "U", y: "U", path: "a" }, { x: "M", y: " ", path: "b" }, { x: "?", y: "?", path: "c" }]).map((f) => f.path), ["a"]);
 });

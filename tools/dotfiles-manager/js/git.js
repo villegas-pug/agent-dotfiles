@@ -119,6 +119,34 @@ export async function collectSnapshot(host, repo) {
   };
 }
 
+/** Archivos en conflicto según `git status` (códigos de «unmerged»). Pura. */
+export const conflictFiles = (files) => files.filter((f) => /^(DD|AU|UD|UA|DU|AA|UU)$/.test(f.x + f.y));
+
+const MAX_CONFLICT_TEXT = 200000;
+
+/**
+ * Conflicto en curso, de solo lectura: tipo (rebase o merge) y, por cada archivo de texto en conflicto,
+ * la versión de GitHub y la propia. En un rebase «ours» (etapa 2) es GitHub y «theirs» (etapa 3) es tu commit; en un merge es al revés.
+ */
+export async function readConflicts(host, repo) {
+  const has = (n) => host.exists(`${repo}/.git/${n}`);
+  const kind = (await has("rebase-merge")) || (await has("rebase-apply")) ? "rebase" : (await has("MERGE_HEAD")) ? "merge" : null;
+  const st = parseStatusZ(check(await git(host, repo, ["status", "--porcelain=v1", "-b", "-z"]), "git status").out);
+  const found = conflictFiles(st.files);
+  const stage = async (n, path) => {
+    const r = await git(host, repo, ["show", `:${n}:${path}`], { timeout: 20000 });
+    return r.code === 0 ? r.out.slice(0, MAX_CONFLICT_TEXT).replace(/\r\n/g, "\n") : null;
+  };
+  const files = [];
+  for (const f of found) {
+    const text = f.x + f.y === "UU" || f.x + f.y === "AA";
+    const [s2, s3] = text ? await Promise.all([stage(2, f.path), stage(3, f.path)]) : [null, null];
+    const [remote, local] = kind === "merge" ? [s3, s2] : [s2, s3];
+    files.push({ path: f.path, code: f.x + f.y, text, remote, local });
+  }
+  return { kind, files };
+}
+
 export async function fetchRemote(host, repo) {
   check(await git(host, repo, ["fetch", "--prune"], { timeout: 45000 }), "git fetch");
 }

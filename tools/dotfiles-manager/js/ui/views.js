@@ -3,7 +3,7 @@
 import { h, icon, timeAgo } from "./dom.js";
 import { chip, mark, btn, segmented, empty, skeleton, notice, diffView, harnessLabel, harnessHead, harnessOfPath, pager, HARNESS_NAME } from "./components.js";
 import { LINK_LABEL, linkSeverity } from "../links.js";
-import { HARNESS_REWRITTEN, branchPolicy, WORK_BRANCH } from "../git.js";
+import { HARNESS_REWRITTEN, branchPolicy, conflictFiles, WORK_BRANCH } from "../git.js";
 import { isDiverged, divergedFailure, branchFailure, gitStateFailure, installFailure } from "../rescue.js";
 import { needsAttention, plural } from "../util.js";
 import { missingCreatable } from "../rules.js";
@@ -56,6 +56,7 @@ export function homeView(S, A) {
   const g = S.git;
   let gh;
   if (!g) gh = { sev: "bad", headline: "Git no disponible", sub: S.gitError, action: btn("Pedir ayuda a Claude", () => A.rescue(gitStateFailure(S.gitError)), { small: true, iconName: "sync" }) };
+  else if (conflictFiles(g.files).length) gh = { sev: "bad", headline: "Hay archivos en conflicto", sub: `${plural(conflictFiles(g.files).length, "archivo", "archivos")} con cambios propios y de GitHub a la vez.`, action: btn("Resolver conflictos", A.resolveConflicts, { variant: "primary", iconName: "sync" }) };
   else if (isDiverged(g)) gh = { sev: "bad", headline: "El clon y GitHub divergieron", sub: `${plural(g.ahead, "commit propio", "commits propios")} y ${plural(g.behind, "commit distinto", "commits distintos")} en GitHub.`, action: btn("Pedir ayuda a Claude", () => A.rescue(divergedFailure(g)), { variant: "primary", iconName: "sync" }) };
   else if (g.behind) gh = { sev: "warn", headline: `${plural(g.behind, "commit", "commits")} por traer`, sub: g.incoming[0]?.subject, action: btn(`Traer cambios`, A.pull, { variant: "primary", iconName: "down" }) };
   else if (g.ahead) gh = { sev: "info", headline: `${plural(g.ahead, "commit", "commits")} sin publicar`, sub: g.outgoing[0]?.subject, action: btn("Publicar", A.push, { variant: "primary", iconName: "up" }) };
@@ -286,6 +287,7 @@ export function gitView(S, A) {
         btn(g.behind ? `Traer ${g.behind}` : "Traer", A.pull, { iconName: "down", disabled: !g.behind }),
         btn(g.ahead ? `Publicar ${g.ahead}` : "Publicar", A.push, { variant: "primary", iconName: "up", disabled: !policy.ok || (!g.ahead && g.upstream !== ""), title: policy.ok ? `Publica en origin/${WORK_BRANCH}` : policy.message }))),
     policy.ok ? null : notice("bad", policy.message, btn("Pedir ayuda a Claude", () => A.rescue(branchFailure(g)), { small: true, iconName: "sync" })),
+    conflictFiles(g.files).length ? notice("bad", `Hay ${plural(conflictFiles(g.files).length, "archivo en conflicto", "archivos en conflicto")}: tu commit y GitHub cambiaron las mismas líneas. Elige qué versión conservar.`, btn("Resolver conflictos", A.resolveConflicts, { small: true, variant: "primary", iconName: "sync" })) : null,
     isDiverged(g) ? notice("bad", `El clon y GitHub divergieron: tienes ${plural(g.ahead, "commit propio", "commits propios")} y GitHub ${plural(g.behind, "commit distinto", "commits distintos")}. «Traer» no puede avanzar en línea recta.`, btn("Pedir ayuda a Claude", () => A.rescue(divergedFailure(g)), { small: true, iconName: "sync" })) : null,
     S.fetchError ? notice("warn", `No se pudo contactar con GitHub: ${S.fetchError}`) : null,
     h("div", { class: "cols" }, left, right));
