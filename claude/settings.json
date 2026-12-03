@@ -44,10 +44,10 @@
       "effortLevel": "medium"
     },
     "claude-opus-5-5": {
-      "effortLevel": "high"
+      "effortLevel": "low"
     },
     "claude-haiku-5-5": {
-      "effortLevel": "high"
+      "effortLevel": "low"
     }
   },
   "advisorModel": "opus",
