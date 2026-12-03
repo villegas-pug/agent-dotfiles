@@ -3,14 +3,14 @@ import { createDesktopHost } from "./host.js";
 import { scanRepo, scanExternals, walk } from "./scan.js";
 import { buildModel, missingCreatable } from "./rules.js";
 import { doctor, dryRun, explainInstallError, pwshArgs } from "./links.js";
-import { readStatus, fetchRemote, headVersion, suggestMessage, pullOp, pushOp, commitOps, cloneOp } from "./git.js";
+import { readStatus, fetchRemote, headVersion, suggestMessage, pullOp, pushOp, commitOps, cloneOp, branchPolicy, WORK_BRANCH } from "./git.js";
 import { execute } from "./ops.js";
 import {
   planSkillSync, planCommandSync, planAgentSync, planEdit, planCreate, planCreateMissing, planAdopt, planInstall,
 } from "./plans.js";
 import { join, norm, relTo, plural } from "./util.js";
 import { h, icon, timeAgo } from "./ui/dom.js";
-import { openSheet, toast, closeSheet, btn } from "./ui/components.js";
+import { openSheet, toast, closeSheet, btn, chip } from "./ui/components.js";
 import { homeView, listView, linksView, gitView, activityView } from "./ui/views.js";
 import { drawerView } from "./ui/detail.js";
 import { adaptBox } from "./ui/adapt.js";
@@ -251,10 +251,14 @@ const A = {
   },
   push() {
     const g = S.git;
-    runPlan({ title: g.upstream ? `Publicar ${plural(g.ahead, "commit", "commits")} en GitHub` : `Publicar la rama ${g.branch}`, ops: [pushOp(S.repo, g)], warnings: [], notes: g.outgoing.map((c) => `${c.hash} ${c.subject}`) },
+    const policy = branchPolicy(g);
+    if (!policy.ok) return toast(policy.message, "bad");
+    runPlan({ title: `Publicar ${plural(g.ahead, "commit", "commits")} en ${WORK_BRANCH}`, ops: [pushOp(S.repo)], warnings: [], notes: g.outgoing.map((c) => `${c.hash} ${c.subject}`) },
       { confirmText: "Publicar", success: "Cambios publicados en GitHub.", after: () => fetchNow({ quiet: true }) });
   },
   commit() {
+    const policy = branchPolicy(S.git);
+    if (!policy.ok) return toast(policy.message, "bad");
     const files = S.git.files.filter((f) => S.gitSel.has(f.path));
     const paths = [...new Set(files.flatMap((f) => (f.orig ? [f.path, f.orig] : [f.path])))];
     const msg = S.gitMsg.trim();
@@ -366,7 +370,8 @@ function render() {
       S.host.kind === "mock" ? h("span", { class: "demo-badge" }, "Modo demo: datos simulados") : null));
 
   const topbar = h("header", { class: "topbar" },
-    h("div", { class: "crumbs" }, h("span", { class: "mono" }, g?.branch || "—"), syncChip,
+    h("div", { class: "crumbs" }, h("span", { class: "mono" }, g?.branch || "—"),
+      g && !branchPolicy(g).ok ? chip("warn", `fuera de ${WORK_BRANCH}`) : null, syncChip,
       h("span", { class: "muted small" }, S.loading ? "Leyendo el clon…" : `actualizado ${timeAgo(S.scannedAt)}`)),
     h("span", { class: "grow" }),
     btn("Actualizar", A.refresh, { busy: S.loading || S.fetching, iconName: "refresh", title: "Volver a leer el clon y comprobar GitHub (Ctrl+R)" }));

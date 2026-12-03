@@ -82,6 +82,7 @@ La gravedad de una fila es la peor entre contenido y enlace.
 4. La app solo hace commit o push cuando el usuario pulsa el botón correspondiente tras ver el plan.
 5. Cada aplicación queda en el **Registro de actividad** con sus pasos.
 6. `full-access` exige que el artefacto sea privado y de la organización.
+7. **Solo `main`**: el repositorio se trabaja y se publica únicamente en `main`. La app nunca crea ni cambia de rama; si el clon está en otra rama o en HEAD desacoplado, avisa y desactiva «Crear commit» y «Publicar». El push es siempre `git push -u origin main` (`js/git.js`: `branchPolicy`, `pushOp`).
 
 ## Arquitectura
 

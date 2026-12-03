@@ -102,7 +102,22 @@ export async function headVersion(host, repo, path) {
 /* Operaciones de escritura para ops.js (op.verb === "run"). */
 export const gitOp = (repo, args, label, input) => ({ verb: "run", file: "git", args: ["-c", "core.quotepath=false", ...args], cwd: repo, label, input, timeout: 60000 });
 export const pullOp = (repo) => gitOp(repo, ["pull", "--ff-only"], "git pull --ff-only");
-export const pushOp = (repo, st) => (st.upstream ? gitOp(repo, ["push"], "git push") : gitOp(repo, ["push", "-u", "origin", st.branch], `git push -u origin ${st.branch}`));
+// Regla del repositorio: todo se trabaja en main y se publica en main. La app nunca crea ni cambia de rama.
+export const WORK_BRANCH = "main";
+
+/** ¿Puede la app guardar o publicar con el clon en esta rama? Pura. */
+export function branchPolicy(st) {
+  if (!st) return { ok: true, message: "" };
+  if (st.branch === WORK_BRANCH) return { ok: true, message: "" };
+  const where = st.branch.startsWith("HEAD") ? "en HEAD desacoplado (sin rama)" : `en la rama «${st.branch}»`;
+  return {
+    ok: false,
+    message: `Este repositorio se trabaja solo en ${WORK_BRANCH}, y el clon está ${where}. Guardar y publicar quedan desactivados: vuelve a ${WORK_BRANCH} con «git switch ${WORK_BRANCH}». La app no crea ni cambia de rama.`,
+  };
+}
+
+// Siempre a origin/main; -u es idempotente y deja main enlazada con su rama remota.
+export const pushOp = (repo) => gitOp(repo, ["push", "-u", "origin", WORK_BRANCH], `git push origin ${WORK_BRANCH}`);
 export const commitOps = (repo, paths, message) => [
   gitOp(repo, ["add", "-A", "--", ...paths], `git add (${paths.length} rutas)`),
   gitOp(repo, ["commit", "-F", "-"], "git commit", message.endsWith("\n") ? message : `${message}\n`),

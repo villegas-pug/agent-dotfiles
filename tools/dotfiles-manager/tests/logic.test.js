@@ -8,7 +8,7 @@ import {
 } from "../js/convert.js";
 import { diffLines, sideBySide, collapse, diffStats } from "../js/diff.js";
 import { parseDoctor, parseActionOutput } from "../js/links.js";
-import { parseStatusZ, suggestMessage, commitOps } from "../js/git.js";
+import { parseStatusZ, suggestMessage, commitOps, branchPolicy, pushOp, WORK_BRANCH } from "../js/git.js";
 import { buildModel, wrapperOf, missingCreatable } from "../js/rules.js";
 import { planSkillSync, planCommandSync, planAgentSync, planCreate } from "../js/plans.js";
 import { summarize } from "../js/ops.js";
@@ -273,4 +273,19 @@ test("ai: parseJsonReply tolera vallas y texto alrededor", () => {
   assert.equal(parseJsonReply("sin json"), null);
   assert.equal(parseJsonReply('{"text": "cortado'), null);
   assert.equal(parseJsonReply(""), null);
+});
+
+test("git: todo se trabaja y se publica en main, sin crear ramas", () => {
+  assert.equal(WORK_BRANCH, "main");
+  assert.deepEqual(branchPolicy({ branch: "main" }), { ok: true, message: "" });
+  assert.equal(branchPolicy(null).ok, true);
+  const feat = branchPolicy({ branch: "feat/x" });
+  assert.equal(feat.ok, false);
+  assert.match(feat.message, /feat\/x/);
+  assert.match(feat.message, /git switch main/);
+  assert.equal(branchPolicy({ branch: "HEAD (no branch)" }).ok, false);
+  assert.match(branchPolicy(parseStatusZ("## HEAD (no branch)\0")).message, /desacoplado/);
+  // Aunque la rama activa sea otra, el push apunta siempre a origin main.
+  assert.deepEqual(pushOp("R", { branch: "feat/x", upstream: "origin/feat/x" }).args.slice(-3), ["-u", "origin", "main"]);
+  assert.equal(pushOp("R").label, "git push origin main");
 });

@@ -3,7 +3,7 @@
 import { h, icon, timeAgo } from "./dom.js";
 import { chip, mark, btn, segmented, empty, skeleton, notice, diffView, harnessLabel, harnessHead, harnessOfPath, pager, HARNESS_NAME } from "./components.js";
 import { LINK_LABEL, linkSeverity } from "../links.js";
-import { HARNESS_REWRITTEN } from "../git.js";
+import { HARNESS_REWRITTEN, branchPolicy, WORK_BRANCH } from "../git.js";
 import { needsAttention, plural } from "../util.js";
 import { missingCreatable } from "../rules.js";
 
@@ -236,6 +236,7 @@ const commitRow = (c) => h("div", { class: "crow", role: "listitem" }, h("span",
 export function gitView(S, A) {
   const g = S.git;
   if (!g) return h("div", { class: "page fit" }, h("h1", null, "Git"), notice("bad", S.gitError || "No se pudo leer el estado de git."));
+  const policy = branchPolicy(g);
   const sel = S.gitSel;
   const allOn = g.files.length && g.files.every((f) => sel.has(f.path));
   const rewritten = g.files.filter((f) => HARNESS_REWRITTEN.includes(f.path));
@@ -263,7 +264,7 @@ export function gitView(S, A) {
       h("textarea", { id: "commit-msg", rows: "2", value: S.gitMsg, oninput: (e) => A.gitMessage(e.target.value) }),
       h("div", { class: "composer-actions" },
         h("span", { class: "muted small" }, `${sel.size} de ${g.files.length} archivos seleccionados`),
-        btn(`Crear commit`, A.commit, { variant: "primary", iconName: "check", disabled: !sel.size || !S.gitMsg.trim() }))) : null);
+        btn(`Crear commit`, A.commit, { variant: "primary", iconName: "check", disabled: !policy.ok || !sel.size || !S.gitMsg.trim(), title: policy.ok ? null : policy.message }))) : null);
 
   const right = S.gitPreview
     ? h("section", { class: "panel grow-panel diff-panel" },
@@ -281,7 +282,8 @@ export function gitView(S, A) {
       h("div", { class: "head-actions" },
         btn("Comprobar GitHub", A.fetch, { iconName: "refresh", busy: S.fetching }),
         btn(g.behind ? `Traer ${g.behind}` : "Traer", A.pull, { iconName: "down", disabled: !g.behind }),
-        btn(g.ahead ? `Publicar ${g.ahead}` : "Publicar", A.push, { variant: "primary", iconName: "up", disabled: !g.ahead && g.upstream !== "" }))),
+        btn(g.ahead ? `Publicar ${g.ahead}` : "Publicar", A.push, { variant: "primary", iconName: "up", disabled: !policy.ok || (!g.ahead && g.upstream !== ""), title: policy.ok ? `Publica en origin/${WORK_BRANCH}` : policy.message }))),
+    policy.ok ? null : notice("bad", policy.message),
     S.fetchError ? notice("warn", `No se pudo contactar con GitHub: ${S.fetchError}`) : null,
     h("div", { class: "cols" }, left, right));
 }
