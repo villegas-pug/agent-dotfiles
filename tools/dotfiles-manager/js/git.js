@@ -1,5 +1,9 @@
 // Git del clon. Todo se ejecuta con spawn y argumentos separados: sin shell, sin interpolar texto.
-import { norm } from "./util.js";
+import { norm, join } from "./util.js";
+
+/** Archivos del repo que la ayuda de Claude puede proponer editar (siempre con diff y confirmación). */
+export const EDITABLE_FILES = ["install.ps1"];
+const MAX_EDITABLE_TEXT = 60000;
 
 export const HARNESS_REWRITTEN = ["claude/settings.json", "opencode/opencode.jsonc", "opencode/dcp.jsonc", "herdr/config.toml"];
 
@@ -108,7 +112,13 @@ export async function collectSnapshot(host, repo) {
     run(["reflog", "-n", "8"]),
     run(["status", "--porcelain=v1"]),
   ]);
+  const files = {};
+  for (const p of EDITABLE_FILES) {
+    const text = await host.readText(join(repo, p)).catch(() => null);
+    if (text != null && text.length <= MAX_EDITABLE_TEXT) files[p] = text;
+  }
   return {
+    files,
     status: status.text,
     branch: branch.text,
     local: local.ok ? parseOneline(local.text) : [],

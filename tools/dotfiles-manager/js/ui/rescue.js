@@ -11,6 +11,7 @@ const RISK = {
   safe: ["ok", "conserva el trabajo"],
   destructive: ["bad", "descarta trabajo"],
   install: ["warn", "instala software"],
+  edit: ["warn", "edita un archivo"],
 };
 
 /**
@@ -59,7 +60,7 @@ export function openRescue({ failure, collect, apply, repo, platform }) {
         : !sample ? notice("info", "Claude no está disponible en este entorno. Puedes resolverlo a mano; el error de arriba indica qué falló.") : [
           h("div", { class: "ai-box" },
             h("strong", null, "Ayuda de Claude"),
-            h("p", { class: "muted small" }, "Se enviará a Claude el error, el estado de git (ramas, commits y nombres de archivos modificados, nunca su contenido) y el sistema operativo. Consumirá tu uso de Claude. Claude solo propone pasos: tú los revisas y confirmas antes de que se ejecute nada."),
+            h("p", { class: "muted small" }, "Se enviará a Claude el error, el estado de git (ramas, commits y nombres de archivos modificados, nunca su contenido; solo si el error es de enlazado, también el script install.ps1 del repo) y el sistema operativo. Consumirá tu uso de Claude. Claude solo propone pasos: tú los revisas y confirmas antes de que se ejecute nada."),
             aiPicker({ models, disabled: busy, onChange: draw, idPrefix: "rescue" }),
             h("div", { class: "row gap" },
               btn(busy ? "Analizando…" : result ? "Analizar de nuevo" : "Analizar con Claude", analyze, { small: true, iconName: "sync", busy, disabled: busy }),

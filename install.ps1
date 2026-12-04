@@ -101,10 +101,17 @@ function Remove-MappedPath {
     param([string]$Target)
     $item = Get-Item -LiteralPath $Target -Force -ErrorAction SilentlyContinue
     if (-not $item) { return }
-    if ($item.LinkType) {
-        Remove-Item -LiteralPath $Target -Force
-    } else {
-        Remove-Item -LiteralPath $Target -Recurse -Force
+    try {
+        if ($item.LinkType) {
+            Remove-Item -LiteralPath $Target -Force -ErrorAction Stop
+        } else {
+            Remove-Item -LiteralPath $Target -Recurse -Force -ErrorAction Stop
+        }
+    } catch {
+        # Un enlace roto (p. ej. cuyo destino está en un volumen desconectado) no se puede resolver:
+        # se elimina el enlace en sí, sin seguirlo. Un destino real que falla sigue siendo un error.
+        if (-not $item.LinkType) { throw }
+        if ($item.PSIsContainer) { [IO.Directory]::Delete($Target) } else { [IO.File]::Delete($Target) }
     }
 }
 

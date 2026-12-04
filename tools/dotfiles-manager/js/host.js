@@ -1,5 +1,5 @@
 // Adaptador sobre la API de escritorio de Claude. Misma interfaz que host-mock.js.
-import { norm } from "./util.js";
+import { norm, stripAnsi } from "./util.js";
 
 const isMissing = (e) => /^(ENOENT|ENOTDIR)/.test(String(e?.message));
 
@@ -68,7 +68,7 @@ export function createDesktopHost(desktop, platform) {
           if (done) return;
           done = true;
           clearTimeout(timer);
-          resolve({ out, err, code });
+          resolve({ out: stripAnsi(out), err: stripAnsi(err), code });
         };
         const timer = setTimeout(() => {
           err += `\nTiempo agotado tras ${Math.round(timeout / 1000)} s.`;

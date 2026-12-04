@@ -31,4 +31,6 @@ export async function sha256Hex(bytes) {
 
 export const textHash = (t) => sha256Hex(new TextEncoder().encode(t));
 
+/** Quita las secuencias de color ANSI que PowerShell añade a sus errores. */
+export const stripAnsi = (text) => String(text).replace(/\u001b\[[0-9;?]*[ -/]*[@-~]/g, "");
 export const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;

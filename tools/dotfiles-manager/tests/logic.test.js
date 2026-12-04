@@ -1,7 +1,7 @@
 // Pruebas de la lógica pura (sin DOM ni disco). Ejecutar: node --test tests/
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { join, relTo, worst } from "../js/util.js";
+import { join, relTo, worst, stripAnsi } from "../js/util.js";
 import {
   commandOcToClaude, commandClaudeToOc, agentFromToml, agentToToml, agentFromMarkdown, agentToMarkdown, splitFrontmatter, metaOf,
   tomlStatements, agentKeptKeys, checkSkillCompat, validateOutput, criticalKeysIn,
@@ -370,4 +370,28 @@ test("conflictos: bandera de checkout según rebase o merge, y plan de resoluci�
   assert.throws(() => buildResolutionPlan("merge", "F:/repo", []), /No hay archivos/);
   assert.deepEqual(abortOp("rebase", "F:/repo").args.slice(2), ["rebase", "--abort"]);
   assert.deepEqual(conflictFiles([{ x: "U", y: "U", path: "a" }, { x: "M", y: " ", path: "b" }, { x: "?", y: "?", path: "c" }]).map((f) => f.path), ["a"]);
+});
+
+test("rescate: edit-file solo en install.ps1, fragmento único, y exige revisar el diff", () => {
+  const snap = { files: { "install.ps1": "a\nRemove-Item $T\nb\nRemove-Item $T\n", "otro.ps1": "x" }, local: [], dirty: [] };
+  const first = (step) => buildRescuePlan({ steps: [step] }, snap, "F:/repo", "win32").steps[0];
+  assert.equal(checkStep({ kind: "edit-file", path: "claude/settings.json", find: "a", replace: "b" }).ok, false);
+  assert.equal(first({ kind: "edit-file", path: "install.ps1", find: "Remove-Item $T", replace: "x" }).ok, false); // aparece dos veces
+  assert.equal(first({ kind: "edit-file", path: "install.ps1", find: "no existe", replace: "x" }).ok, false);
+  assert.equal(first({ kind: "edit-file", path: "install.ps1", find: "", replace: "x" }).ok, false);
+  const plan = buildRescuePlan({ steps: [{ kind: "edit-file", path: "install.ps1", find: "a\nRemove-Item $T\nb", replace: "a\nB\nb" }] }, snap, "F:/repo", "win32");
+  assert.equal(plan.ops.length, 1);
+  assert.equal(plan.ops[0].verb, "replace");
+  assert.equal(plan.ops[0].path, "F:/repo/install.ps1");
+  assert.equal(plan.ops[0].text, "a\nB\nb\nRemove-Item $T\n");
+  assert.equal(plan.critical, true);
+  assert.match(plan.ackText, /revisado/);
+  const prompt = buildRescuePrompt({ failure: { source: "install", title: "t", error: "e" }, snapshot: snap, platform: "win32" });
+  assert.match(prompt, /<archivo ruta="install\.ps1">/);
+  assert.doesNotMatch(prompt, /otro\.ps1/);
+  assert.doesNotMatch(buildRescuePrompt({ failure: { source: "diverged", title: "t", error: "e" }, snapshot: snap, platform: "win32" }), /<archivo /);
+});
+
+test("util: stripAnsi quita los colores de PowerShell", () => {
+  assert.equal(stripAnsi("\u001b[31;1mRemove-Item: \u001b[0mfallo"), "Remove-Item: fallo");
 });
