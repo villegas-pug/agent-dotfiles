@@ -1,4 +1,5 @@
 {
+  "model": "haiku",
   "hooks": {
     "SessionStart": [
       {
@@ -43,7 +44,7 @@
       "effortLevel": "medium"
     },
     "claude-opus-5-5": {
-      "effortLevel": "low"
+      "effortLevel": "medium"
     },
     "claude-haiku-5-5": {
       "effortLevel": "low"
@@ -53,6 +54,5 @@
   "tui": "fullscreen",
   "skipDangerousModePermissionPrompt": true,
   "theme": "dark-daltonized",
-  "agentPushNotifEnabled": true,
-  "model": "haiku"
+  "agentPushNotifEnabled": true
 }

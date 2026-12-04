@@ -112,11 +112,11 @@ Invócala con `/migrate-harness-artifacts` en OpenCode y Claude Code, o `$migrat
 
 ## Prompt Augmenter
 
-Invoca `$prompt-augmenter` en Codex, `/prompt-augmenter` en OpenCode o `/prompt-augmenter` en Claude Code. Selecciona uno o varios augmenters de Analysis, Safety, Behavior y UI/UX; proporciona el prompt base si aún falta. La skill leerá **solo las instrucciones de los elegidos**, informará qué aplicará y ejecutará la solicitud preservando su objetivo. En OpenCode y Claude Code, cada lista de opciones termina en **Todos**.
+Invoca `$prompt-augmenter` en Codex, `/prompt-augmenter` en OpenCode o `/prompt-augmenter` en Claude Code. Selecciona uno o varios augmenters de Analysis, Safety, Behavior y UI/UX; proporciona el prompt base si aún falta. La skill leerá **solo las instrucciones de los elegidos**, informará qué aplicará y ejecutará la solicitud preservando su objetivo. En los tres arneses el selector es el mismo: una pregunta por grupo con **No usar / Sí, todos / Elegir cuáles**, y **Elegir cuáles** abre preguntas **Sí, aplicar / No aplicar** por augmenter.
 
-Ejemplo: invocar `/prompt-augmenter` → elegir `impact-analysis`, `regression-safety` y `scope-guard` → escribir «Corrige el cálculo del costo de envío en el carrito» → la skill aplica esos tres criterios mientras corrige el cálculo. En Codex se inicia con `$prompt-augmenter`: el selector permite elegir **Omitir / Todos / Personalizar** por grupo, y **Personalizar** abre preguntas **Agregar / Omitir** por augmenter.
+Ejemplo: invocar `/prompt-augmenter` → en «Revisar» elegir **Elegir cuáles** y aplicar solo «Ver qué se afecta» (`impact-analysis`), y en «Proteger» elegir **Sí, todos** (`regression-safety`, `scope-guard`) → escribir «Corrige el cálculo del costo de envío en el carrito» → la skill aplica esos tres criterios mientras corrige el cálculo.
 
-Para añadir un augmenter, crea `references/<nombre>.md` dentro de `prompt-augmenter` y una entrada resumida en `SKILL.md`; refleja el cambio en Codex. OpenCode y Claude Code ya comparten una sola fuente.
+Para añadir un augmenter, crea `references/<nombre>.md` dentro de `prompt-augmenter` y una entrada en `SKILL.md`; copia el cambio a Codex para que ambas versiones queden idénticas. OpenCode y Claude Code ya comparten una sola fuente.
 
 Las skills `git-push-cloud` y `kill-session-processes` también tienen entradas directas para Codex (`$git-push-cloud`, `$kill-session-processes`) y Claude Code (`/git-push-cloud`, `/kill-session-processes`). En OpenCode siguen disponibles mediante `/push-cloud` y `/kill-servers`. Publicar commits o terminar procesos exige las confirmaciones descritas en cada skill; ninguna de esas acciones ocurre durante la sincronización o instalación.
 
