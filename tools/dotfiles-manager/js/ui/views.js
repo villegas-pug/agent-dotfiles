@@ -2,7 +2,7 @@
 // Todas ocupan el alto de la ventana: las listas se paginan con pager() en lugar de hacer scroll.
 import { h, icon, timeAgo } from "./dom.js";
 import { chip, mark, btn, segmented, empty, skeleton, notice, diffView, harnessLabel, harnessHead, harnessOfPath, pager, HARNESS_NAME } from "./components.js";
-import { LINK_LABEL, linkSeverity } from "../links.js";
+import { LINK_LABEL, linkSeverity, getSkip } from "../links.js";
 import { HARNESS_REWRITTEN, branchPolicy, conflictFiles, WORK_BRANCH } from "../git.js";
 import { isDiverged, divergedFailure, branchFailure, gitStateFailure, installFailure } from "../rescue.js";
 import { needsAttention, plural } from "../util.js";
@@ -205,6 +205,7 @@ export function linksView(S, A) {
         btn("Quitar enlaces", A.unlink, { iconName: "close" }),
         btn(bad.length ? `Enlazar ${bad.length} pendientes` : "Volver a enlazar", A.link, { variant: "primary", iconName: "link" }))),
     S.doctorError ? notice("bad", S.doctorError, btn("Pedir ayuda a Claude", () => A.rescue(installFailure(S.doctorError)), { small: true, iconName: "sync" })) : null,
+    getSkip().length ? notice("info", `La app omite ${getSkip().join(", ")} porque Windows le impide modificar AppData. Enlázalo desde tu terminal: pwsh -NoProfile -File "${S.repo}/install.ps1"`, btn("Gestionarlo desde la app otra vez", A.unskip, { small: true })) : null,
     h("div", { class: "cols" },
       h("section", { class: "panel grow-panel" },
         h("div", { class: "panel-head" }, h("h2", null, "Auditoría (-Doctor)"), chip(bad.length ? "warn" : "ok", `${rows.length - bad.length} de ${rows.length} enlazados`)),
@@ -260,13 +261,15 @@ export function gitView(S, A) {
         h("input", { type: "checkbox", id: `chk-${f.path}`, "aria-label": `Incluir ${f.path}`, checked: sel.has(f.path), onchange: (e) => A.gitToggle(f.path, e.target.checked) }),
         h("span", { class: `st st-${f.label}` }, f.label),
         pathHarness(`/${f.path.replace(/^claude\//, ".claude/").replace(/^codex\//, ".codex/")}`),
-        h("button", { class: "row-link mono", type: "button", title: "Ver diff", onclick: () => A.gitShow(f) }, f.path)),
+        h("button", { class: "row-link mono", type: "button", title: "Ver diff", onclick: () => A.gitShow(f) }, f.path),
+        h("button", { class: "link-btn", type: "button", title: `Descartar los cambios de ${f.path}`, onclick: () => A.discard([f.path]) }, "Descartar")),
     }),
     g.files.length ? h("div", { class: "composer" },
       h("label", { for: "commit-msg" }, "Mensaje del commit"),
       h("textarea", { id: "commit-msg", rows: "2", value: S.gitMsg, oninput: (e) => A.gitMessage(e.target.value) }),
       h("div", { class: "composer-actions" },
         h("span", { class: "muted small" }, `${sel.size} de ${g.files.length} archivos seleccionados`),
+        btn("Descartar", () => A.discard([...sel]), { disabled: !sel.size, title: "Descarta los cambios de los archivos seleccionados" }),
         btn(`Crear commit`, A.commit, { variant: "primary", iconName: "check", disabled: !policy.ok || !sel.size || !S.gitMsg.trim(), title: policy.ok ? null : policy.message }))) : null);
 
   const right = S.gitPreview

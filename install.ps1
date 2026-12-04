@@ -11,10 +11,13 @@ param(
     [switch]$DryRun,
     [switch]$Doctor,
     [switch]$Uninstall,
-    [switch]$Force
+    [switch]$Force,
+    # Orígenes del mapeo (p. ej. herdr/config.toml) que se omiten en esta ejecución; admite una lista separada por comas.
+    [string[]]$Skip = @()
 )
 
 $ErrorActionPreference = 'Stop'
+$Skip = @($Skip | ForEach-Object { $_ -split ',' } | Where-Object { $_ })
 $repoRoot = $PSScriptRoot
 
 if ($Doctor -and ($DryRun -or $Uninstall)) {
@@ -172,6 +175,10 @@ foreach ($name in $renamedSkills) {
 }
 
 foreach ($entry in $targets) {
+    if ($entry.Source -in $Skip) {
+        if (-not $Doctor) { "skip $($entry.Target) (omitido con -Skip)" }
+        continue
+    }
     $source = Join-Path $repoRoot $entry.Source
     $target = $entry.Target
     $state = Get-LinkState -Target $target -Source $source

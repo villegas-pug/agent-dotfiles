@@ -1,6 +1,6 @@
 // Ayuda de Claude ante bloqueos. Módulo puro: no accede al DOM ni al sistema.
 // Claude solo propone pasos estructurados; el validador de este archivo (lista cerrada) es el límite real.
-import { gitOp, pushOp, EDITABLE_FILES, WORK_BRANCH } from "./git.js";
+import { gitOp, pushOp, EDITABLE_FILES, linkPathOk, WORK_BRANCH } from "./git.js";
 import { pwshArgs } from "./links.js";
 import { plural, join } from "./util.js";
 
@@ -83,8 +83,13 @@ function explainRejected(args) {
 }
 
 /** Revisa un paso propuesto. Devuelve { ok, kind, risk, label, args?, reason? }. El riesgo lo decide el código, no Claude. */
-export function checkStep(step, { platform } = {}) {
+export function checkStep(step, { platform, home } = {}) {
   const kind = step?.kind;
+  if (kind === "remove-link") {
+    const label = `quitar enlace ${clip(String(step.path), 90)}`;
+    if (!linkPathOk(step.path, home)) return { ok: false, kind, label, reason: "Solo se pueden quitar enlaces dentro de las carpetas de configuración que enlaza install.ps1 (~/.claude, ~/.codex, ~/.config/opencode, herdr)." };
+    return { ok: true, kind, risk: "unlink", label, path: String(step.path).split("\\").join("/").replace(/\/+$/, "") };
+  }
   if (kind === "install-pwsh") {
     if (platform && platform !== "win32") return { ok: false, kind, label: "winget install PowerShell", reason: "Solo está disponible en Windows." };
     return { ok: true, kind, risk: "install", label: "winget install Microsoft.PowerShell" };
@@ -124,6 +129,7 @@ function resolveEdit(step, snapshot) {
 }
 
 function opFor(step, repo) {
+  if (step.kind === "remove-link") return { verb: "removeLink", path: step.path, rel: step.label };
   if (step.kind === "edit-file") return { verb: "replace", path: join(repo, step.path), text: step.next, rel: step.label };
   if (step.kind === "push") return { ...pushOp(repo), rel: step.label };
   // Argumentos fijos: Claude solo pide el paso, no elige qué se instala.
@@ -152,7 +158,7 @@ export function lossWarnings(snapshot) {
 /** reply: { diagnosis, steps, notes } de Claude. Devuelve un plan para runPlan más el detalle para mostrar. */
 export function buildRescuePlan(reply, snapshot, repo, platform) {
   const raw = Array.isArray(reply?.steps) ? reply.steps : [];
-  const steps = raw.slice(0, MAX_STEPS).map((s) => ({ ...resolveEdit(checkStep(s, { platform }), snapshot), why: clip(s?.why, 300) }));
+  const steps = raw.slice(0, MAX_STEPS).map((s) => ({ ...resolveEdit(checkStep(s, { platform, home: snapshot?.home }), snapshot), why: clip(s?.why, 300) }));
   const toRun = steps.filter((s) => s.ok && s.risk !== "read");
   const destructive = toRun.some((s) => s.risk === "destructive");
   const edits = toRun.some((s) => s.kind === "edit-file");
@@ -213,6 +219,13 @@ function fileSections(failure, snapshot) {
   return Object.entries(snapshot?.files || {}).map(([path, text]) => `<archivo ruta="${path}">\n${clip(text, 30000)}\n</archivo>`);
 }
 
+/** Estado real (solo lectura) de las rutas que cita el error: atributos, tipo de enlace y destino. */
+function probeSections(snapshot) {
+  return (snapshot?.probes || []).map((p) => `<sondeo ruta="${p.path}">
+${clip(p.text, 600)}
+</sondeo>`);
+}
+
 export function buildRescuePrompt({ failure, snapshot, platform }) {
   return [
     "Eres el asistente de recuperación de «Dotfiles Manager», una app que administra el repositorio git de dotfiles de una persona. La app se bloqueó: diagnostica y propone pasos para resolverlo.",
@@ -228,8 +241,10 @@ export function buildRescuePrompt({ failure, snapshot, platform }) {
     ...ALLOWED_HELP.map((l) => `- ${l}`),
     '- {"kind":"push"}: publica en origin main (la persona lo confirma).',
     '- {"kind":"install-pwsh"}: instala PowerShell 7 con winget (solo Windows; úsalo si falta pwsh o es anterior a la 7).',
+    '- {"kind":"remove-link","path":"<ruta absoluta>"}: quita un enlace simbólico o unión ROTO (p. ej. cuyo destino está en un volumen desconectado) sin tocar su destino. Úsalo cuando el error cite una ruta que no se puede eliminar o crear; copia la ruta tal cual del error, y si la que falla cuelga de una carpeta que es el enlace roto (p. ej. %APPDATA%/herdr), quita esa carpeta-enlace. Funciona también con puntos de montaje de volumen rotos (en <sondeo>: Attributes con ReparsePoint y LinkType vacío, a menudo en una carpeta): la app los quita con rmdir sin borrar contenido. Solo rutas de ~/.claude, ~/.codex, ~/.config/opencode y herdr. Ponlo antes del paso install.',
     '- {"kind":"install"}: ejecuta install.ps1 para enlazar (útil si falló el enlazado; ponlo después de editar el script).',
     `- {"kind":"edit-file","path":"install.ps1","find":"<texto EXACTO a reemplazar>","replace":"<texto nuevo>"}: corrige un fallo del propio script (solo ${EDITABLE_FILES.join(", ")}). «find» debe copiarse literal del archivo que se te da abajo, aparecer una sola vez y ser lo más pequeño posible; no reescribas el archivo entero. La persona revisa el diff antes de aplicar.`,
+    "Si el error cita un «punto de montaje» sin resolver en una ruta bajo AppData, la app no puede modificar esa ruta (Windows virtualiza AppData para algunas apps): no propongas remove-link ni install; explica en `notes` que debe ejecutar install.ps1 desde su propia terminal de PowerShell, fuera de la app.",
     "Activar el Modo de desarrollador o configurar credenciales de GitHub no se pueden hacer desde la app: explícalo en `diagnosis` o `notes`.",
     "",
     'Responde SOLO con JSON: {"diagnosis": "<qué pasó y por qué, 2-5 frases en español>", "steps": [{"kind": "git", "args": ["rebase", "origin/main"], "why": "<por qué este paso>"}], "notes": ["<avisos o cosas que debe hacer la persona>"]}',
@@ -239,5 +254,6 @@ export function buildRescuePrompt({ failure, snapshot, platform }) {
     `<fallo>\nTítulo: ${failure.title}\n${failure.command ? `Comando: ${clip(failure.command, 200)}\n` : ""}Detalle: ${clip(failure.error, 2500)}\n</fallo>`,
     `<estado_git>\n${snapshotText(snapshot || {})}\n</estado_git>`,
     ...fileSections(failure, snapshot),
+    ...probeSections(snapshot),
   ].join("\n");
 }

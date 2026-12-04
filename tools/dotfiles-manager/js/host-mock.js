@@ -140,6 +140,7 @@ export function createMockHost() {
       for (const k of [...files.keys()]) if (k === r || k.startsWith(`${r}/`)) { files.delete(k); touch(k); }
     },
     async unlink(p) { links.delete(norm(p)); },
+    async removeLink(p) { links.delete(norm(p)); },
     async openPath() {},
     async showInFolder() {},
     async exec(file, args = [], opts = {}) {

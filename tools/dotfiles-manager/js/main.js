@@ -2,8 +2,8 @@
 import { createDesktopHost } from "./host.js";
 import { scanRepo, scanExternals, walk } from "./scan.js";
 import { buildModel, missingCreatable } from "./rules.js";
-import { doctor, dryRun, explainInstallError, pwshArgs } from "./links.js";
-import { readStatus, fetchRemote, headVersion, suggestMessage, pullOp, pushOp, commitOps, cloneOp, branchPolicy, collectSnapshot, readConflicts, WORK_BRANCH } from "./git.js";
+import { doctor, dryRun, explainInstallError, pwshArgs, setSkip, getSkip, APPDATA_SOURCES } from "./links.js";
+import { readStatus, fetchRemote, headVersion, suggestMessage, pullOp, pushOp, commitOps, cloneOp, branchPolicy, collectSnapshot, readConflicts, discardOps, WORK_BRANCH } from "./git.js";
 import { isDiverged, divergedFailure, planFailure, installFailure } from "./rescue.js";
 import { buildResolutionPlan, abortOp } from "./conflicts.js";
 import { execute } from "./ops.js";
@@ -38,6 +38,8 @@ const S = {
   page: {}, pageSize: {}, gitTab: null,
   gitSel: new Set(), gitKnown: new Set(), gitMsg: "", gitMsgTouched: false, gitPreview: null,
 };
+
+const isAppDataBlock = (text) => /(punto de montaje|mount point)/i.test(text) && /AppData/i.test(text);
 
 const settle = (p) => p.then((v) => [v, null], (e) => [null, String(e?.message || e)]);
 
@@ -114,6 +116,9 @@ function runPlan(plan, opts = {}) {
   openSheet(plan, {
     extra: [extra, aiBox], confirmText,
     onRescue: (error, failed) => A.rescue(planFailure(error, failed)),
+    // Windows impide a la app tocar AppData: se ofrece omitir ese destino y seguir con el resto.
+    recover: (e) => (isAppDataBlock(e.message)
+      ? { label: "Omitir herdr y seguir enlazando", run: () => { A.skipAppData(); } } : null),
     loadPreview: (op) => previewLoader(op)(),
     onApply: async () => {
       const entry = logStart(plan.title);
@@ -218,7 +223,9 @@ const A = {
     if (await A.resolveConflicts({ quiet: true })) return;
     openRescue({
       failure, repo: S.repo, platform: S.platform,
-      collect: () => collectSnapshot(S.host, S.repo),
+      // Un bloqueo de AppData no tiene arreglo desde la app: se ofrece omitir ese destino y seguir con el resto.
+      action: isAppDataBlock(failure.error) ? { label: "Omitir herdr y seguir enlazando", run: () => A.skipAppData() } : null,
+      collect: () => collectSnapshot(S.host, S.repo, failure.error),
       apply: (plan) => runPlan(plan, { confirmText: `Aplicar ${plural(plan.ops.length, "paso", "pasos")}`, success: "Pasos de Claude aplicados.", after: () => fetchNow({ quiet: true }) }),
     });
   },
@@ -242,6 +249,19 @@ const A = {
     return true;
   },
 
+  /** Marca los destinos de AppData como gestionados desde la terminal y rehace el enlazado con el resto. */
+  skipAppData() {
+    setSkip([...getSkip(), ...APPDATA_SOURCES]);
+    store.set("dfm.skipLinks", JSON.stringify(getSkip()));
+    toast("herdr se enlazará desde tu terminal (pwsh -File install.ps1); la app lo omite.", "info");
+    A.refresh();
+    A.link();
+  },
+  unskip() {
+    setSkip([]);
+    store.set("dfm.skipLinks", "[]");
+    A.refresh();
+  },
   async link() {
     const entry = toastBusy("Simulando install.ps1…");
     try {
@@ -279,7 +299,9 @@ const A = {
     S.gitPreview = { path: f.path, before, after };
     render();
   },
-  pull() {
+  async pull() {
+    // Con archivos sin resolver git no puede traer nada: primero hay que elegir qué versión conservar.
+    if (await A.resolveConflicts({ quiet: true })) return;
     const g = S.git;
     // Un pull rápido no puede avanzar si ambos lados tienen commits distintos: se explica y se ofrece ayuda.
     if (isDiverged(g)) return A.rescue(divergedFailure(g));
@@ -292,6 +314,24 @@ const A = {
     if (!policy.ok) return toast(policy.message, "bad");
     runPlan({ title: `Publicar ${plural(g.ahead, "commit", "commits")} en ${WORK_BRANCH}`, ops: [pushOp(S.repo)], warnings: [], notes: g.outgoing.map((c) => `${c.hash} ${c.subject}`) },
       { confirmText: "Publicar", success: "Cambios publicados en GitHub.", after: () => fetchNow({ quiet: true }) });
+  },
+  /** Descarta los cambios locales de los archivos indicados (por ruta), con confirmación y casilla. */
+  discard(paths) {
+    const files = S.git.files.filter((f) => paths.includes(f.path));
+    const { ops, lost, trashed, skipped } = discardOps(S.repo, files);
+    if (!ops.length) return toast(skipped.length ? "Los archivos en conflicto se resuelven con «Resolver conflictos»." : "No hay nada que descartar.", "info");
+    const list = (a) => `${a.slice(0, 6).join(", ")}${a.length > 6 ? ` y ${a.length - 6} más` : ""}`;
+    runPlan({
+      title: `Descartar cambios de ${plural(ops.length ? files.length - skipped.length : 0, "archivo", "archivos")}`,
+      ops,
+      critical: true,
+      ackText: lost.length ? "Entiendo que estos cambios se pierden y no se pueden recuperar con git." : "Entiendo que estos archivos nuevos irán a la papelera.",
+      warnings: [
+        ...(lost.length ? [`Vuelven al último commit y se pierden los cambios de: ${list(lost)}. Revisa el diff en la pestaña Git antes de continuar.`] : []),
+        ...(skipped.length ? [`Se omiten por estar en conflicto: ${list(skipped)}.`] : []),
+      ],
+      notes: trashed.length ? [`Van a la papelera y se pueden recuperar desde ella: ${list(trashed)}.`] : [],
+    }, { confirmText: "Descartar cambios", success: "Cambios descartados.", after: () => { syncGitSelection(); render(); } });
   },
   commit() {
     const policy = branchPolicy(S.git);
@@ -444,7 +484,8 @@ function enterApp(repo) {
   S.repo = norm(repo).replace(/\/+$/, "");
   store.set("dfm.repo", S.repo);
   go(location.hash.slice(1) || "inicio");
-  refresh().then(() => fetchNow({ quiet: true }));
+  // Al abrir solo se lee el clon: GitHub se consulta con «Actualizar» o «Comprobar GitHub».
+  refresh();
 }
 
 function renderOnboard() { app.replaceChildren(onboardScreen(O, OA)); }
@@ -560,6 +601,7 @@ async function startWithHost(host) {
   startOnboarding(saved ? `El clon guardado (${saved}) ya no es válido en este equipo.` : null);
 }
 
+try { setSkip(JSON.parse(store.get("dfm.skipLinks") || "[]")); } catch { setSkip([]); }
 window.addEventListener("hashchange", () => { if (S.repo) go(location.hash.slice(1)); });
 window.addEventListener("resize", () => { if (S.repo && S.model) scheduleFit(); });
 document.addEventListener("keydown", (e) => {
@@ -572,7 +614,7 @@ document.addEventListener("keydown", (e) => {
   } else if (e.key === "Escape" && S.drawer && !document.querySelector("#sheet-root .sheet")) A.closeDetail();
 });
 document.addEventListener("visibilitychange", () => {
-  if (document.visibilityState === "visible" && S.repo && !S.loading && Date.now() - S.scannedAt > 60000) A.refresh();
+  if (document.visibilityState === "visible" && S.repo && !S.loading && Date.now() - S.scannedAt > 60000) refresh();
 });
 
 /* Arranque: escritorio real, demo en localhost o invitación a instalar. */

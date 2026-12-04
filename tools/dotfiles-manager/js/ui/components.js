@@ -170,7 +170,7 @@ export function closeSheet({ force = false } = {}) {
  * plan: { title, ops, warnings, notes, critical, preview }
  * opts: { loadPreview(op) -> {before, after}, onApply() -> Promise, extra: Node, confirmText }
  */
-export function openSheet(plan, { loadPreview, onApply, extra = null, confirmText = null, onRescue = null } = {}) {
+export function openSheet(plan, { loadPreview, onApply, extra = null, confirmText = null, onRescue = null, recover = null } = {}) {
   const root = document.getElementById("sheet-root");
   const sum = summarize(plan);
   const errorBox = h("div");
@@ -195,6 +195,7 @@ export function openSheet(plan, { loadPreview, onApply, extra = null, confirmTex
       errorBox.replaceChildren();
       append(errorBox, [
         notice("bad", e.op ? `Falló en «${e.op.rel || e.op.label}» (${e.done} de ${sum.total} aplicados): ` : "No se pudo aplicar: ", h("code", { class: "pre" }, String(e.message || e))),
+        recover?.(e) ? btn(recover(e).label, () => { closeSheet(); recover(e).run(); }, { small: true, variant: "primary" }) : null,
         onRescue ? btn("Pedir ayuda a Claude", () => { closeSheet(); onRescue(e, plan); }, { small: true, iconName: "sync" }) : null]);
       apply.focus();
     }

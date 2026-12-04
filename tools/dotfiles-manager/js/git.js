@@ -98,7 +98,7 @@ export async function readStatus(host, repo) {
  * Instantánea de solo lectura para la ayuda de Claude: estado, commits de cada lado respecto a origin/main,
  * equivalencias (cherry), reflog y NOMBRES de archivos modificados (nunca su contenido).
  */
-export async function collectSnapshot(host, repo) {
+export async function collectSnapshot(host, repo, errorText = "") {
   const run = async (args) => {
     const r = await git(host, repo, args, { timeout: 20000 });
     return { ok: r.code === 0, text: (r.code === 0 ? r.out : r.err || r.out || `código ${r.code}`).trim() };
@@ -112,6 +112,7 @@ export async function collectSnapshot(host, repo) {
     run(["reflog", "-n", "8"]),
     run(["status", "--porcelain=v1"]),
   ]);
+  const home = norm(await host.homedir());
   const files = {};
   for (const p of EDITABLE_FILES) {
     const text = await host.readText(join(repo, p)).catch(() => null);
@@ -119,6 +120,8 @@ export async function collectSnapshot(host, repo) {
   }
   return {
     files,
+    home,
+    probes: await probePaths(host, home, errorText),
     status: status.text,
     branch: branch.text,
     local: local.ok ? parseOneline(local.text) : [],
@@ -140,7 +143,7 @@ const MAX_CONFLICT_TEXT = 200000;
  */
 export async function readConflicts(host, repo) {
   const has = (n) => host.exists(`${repo}/.git/${n}`);
-  const kind = (await has("rebase-merge")) || (await has("rebase-apply")) ? "rebase" : (await has("MERGE_HEAD")) ? "merge" : null;
+  let kind = (await has("rebase-merge")) || (await has("rebase-apply")) ? "rebase" : (await has("MERGE_HEAD")) ? "merge" : null;
   const st = parseStatusZ(check(await git(host, repo, ["status", "--porcelain=v1", "-b", "-z"]), "git status").out);
   const found = conflictFiles(st.files);
   const stage = async (n, path) => {
@@ -154,7 +157,47 @@ export async function readConflicts(host, repo) {
     const [remote, local] = kind === "merge" ? [s3, s2] : [s2, s3];
     files.push({ path: f.path, code: f.x + f.y, text, remote, local });
   }
+  // Conflictos sin rebase ni merge en curso (p. ej. tras un `stash pop`): «ours» es lo confirmado en el clon y «theirs» lo pendiente.
+  if (!kind && files.length) kind = "other";
   return { kind, files };
+}
+
+// Carpetas (relativas al home) donde install.ps1 crea enlaces: son las únicas donde se puede quitar un enlace roto.
+const LINK_ROOTS = [".claude", ".codex", ".config/opencode", ".config/herdr", "AppData/Roaming/herdr"];
+
+/** Ruta absoluta de un enlace que se puede quitar: dentro del home, en una carpeta de LINK_ROOTS y sin «..». Pura. */
+export function linkPathOk(path, home) {
+  if (typeof path !== "string" || typeof home !== "string" || !home) return false;
+  const p = path.split("\\").join("/").replace(/\/+$/, "");
+  const h = home.split("\\").join("/").replace(/\/+$/, "");
+  if (/[\0\r\n]/.test(p) || p.split("/").includes("..")) return false;
+  const rel = p.toLowerCase().startsWith(`${h.toLowerCase()}/`) ? p.slice(h.length + 1) : null;
+  return !!rel && LINK_ROOTS.some((r) => rel.toLowerCase() === r.toLowerCase() || rel.toLowerCase().startsWith(`${r.toLowerCase()}/`));
+}
+
+/** Rutas absolutas dentro de las carpetas de enlaces citadas en un texto de error (máx. 3), sin comillas ni caracteres de shell. */
+export function pathsInText(text, home) {
+  const found = String(text).match(/[A-Za-z]:[\\/][^\s"'<>|*?«»]+/g) || [];
+  const out = [];
+  for (const raw of found) {
+    const p = raw.split(String.fromCharCode(92)).join("/").replace(/[.,;:]+$/, "");
+    if (/^[A-Za-z0-9 _.:/()@~-]+$/.test(p) && linkPathOk(p, home) && !out.includes(p)) out.push(p);
+  }
+  return out.slice(0, 3);
+}
+
+/** Solo lectura: atributos reales de las rutas citadas en el error y de su carpeta, para que Claude vea el estado verdadero. */
+export async function probePaths(host, home, errorText) {
+  const probes = [];
+  for (const p of pathsInText(errorText, home)) {
+    for (const target of [p, p.slice(0, p.lastIndexOf("/"))]) {
+      if (!linkPathOk(target, home) || probes.some((x) => x.path === target)) continue;
+      const script = `Get-Item -LiteralPath '${target}' -Force -ErrorAction Stop | Format-List Name,Mode,Attributes,LinkType,Target | Out-String`;
+      const r = await host.exec("pwsh", ["-NoProfile", "-Command", script], { timeout: 15000 }).catch((e) => ({ code: 1, err: String(e), out: "" }));
+      probes.push({ path: target, text: (r.code === 0 ? r.out : `no accesible: ${(r.err || r.out || "").trim()}`).trim().slice(0, 600) });
+    }
+  }
+  return probes.slice(0, 6);
 }
 
 export async function fetchRemote(host, repo) {
@@ -189,4 +232,34 @@ export const commitOps = (repo, paths, message) => [
   gitOp(repo, ["add", "-A", "--", ...paths], `git add (${paths.length} rutas)`),
   gitOp(repo, ["commit", "-F", "-"], "git commit", message.endsWith("\n") ? message : `${message}\n`),
 ];
+/**
+ * Descartar cambios locales de archivos de `git status`. Lo sin seguimiento y lo añadido van a la papelera (recuperable);
+ * lo modificado, borrado o renombrado vuelve al último commit (`checkout HEAD`), y esos cambios no se pueden recuperar.
+ * Los archivos en conflicto se omiten: se resuelven eligiendo una versión. Devuelve { ops, lost, trashed, skipped }.
+ */
+export function discardOps(repo, files) {
+  const ops = [];
+  const lost = [];
+  const trashed = [];
+  const skipped = [];
+  const run = (args, label) => gitOp(repo, ["--literal-pathspecs", ...args], label);
+  const bad = (p) => !p || p.startsWith("/") || /^[A-Za-z]:/.test(p) || p.split("/").includes("..");
+  for (const f of files) {
+    const code = `${f.x}${f.y}`;
+    if (bad(f.path) || (f.orig && bad(f.orig)) || f.label === "en conflicto") { skipped.push(f.path); continue; }
+    if (code === "??") { ops.push({ verb: "trash", path: join(repo, f.path), rel: f.path }); trashed.push(f.path); continue; }
+    if (f.x === "A" || f.x === "R" || f.x === "C") {
+      const paths = f.orig ? [f.orig, f.path] : [f.path];
+      ops.push(run(["reset", "-q", "HEAD", "--", ...paths], `git reset ${f.path}`));
+      if (f.orig && f.x === "R") { ops.push(run(["checkout", "HEAD", "--", f.orig], `git checkout ${f.orig}`)); lost.push(f.orig); }
+      ops.push({ verb: "trash", path: join(repo, f.path), rel: f.path });
+      trashed.push(f.path);
+      continue;
+    }
+    ops.push(run(["checkout", "HEAD", "--", f.path], `git checkout HEAD ${f.path}`));
+    lost.push(f.path);
+  }
+  return { ops, lost, trashed, skipped };
+}
+
 export const cloneOp = (remote, dest) => ({ verb: "run", file: "git", args: ["clone", remote, dest], label: `git clone ${remote}`, timeout: 300000 });

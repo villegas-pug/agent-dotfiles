@@ -3,12 +3,15 @@
 import { h, append } from "./dom.js";
 import { btn, notice, chip, diffView, mountSheet, closeSheet } from "./components.js";
 
-const WHAT = { rebase: "un rebase", merge: "una fusión" };
+const WHAT = { rebase: "un rebase detenido", merge: "una fusión detenida", other: "una operación que dejó archivos sin resolver" };
+// Con «other» no hay GitHub frente a tú: son lo confirmado en el clon frente a tus cambios pendientes.
+const NAMES = { other: ["La confirmada en el clon", "La de tus cambios pendientes", "Clon", "Pendiente"] };
 
 /** conflict: { kind, files: [{ path, code, text, remote, local }] }. onResolve(choices), onAbort(): abren el plan a confirmar. */
 export function openConflicts({ conflict, onResolve, onAbort }) {
   const { kind, files } = conflict;
   const choices = {};
+  const names = NAMES[kind] || ["La de GitHub", "La tuya", "GitHub", "Tuya"];
   const resolvable = files.filter((f) => f.text && f.remote != null && f.local != null);
   const blocked = files.filter((f) => !resolvable.includes(f));
   const body = h("div", { class: "sheet-body" });
@@ -21,12 +24,12 @@ export function openConflicts({ conflict, onResolve, onAbort }) {
   const fileBlock = (f) => h("section", { class: "conflict-file" },
     h("div", { class: "row gap" }, h("code", { class: "pre" }, f.path), chip("warn", "en conflicto")),
     h("div", { class: "conflict-opts" },
-      option(f, "remote", "La de GitHub", f.remote),
-      option(f, "local", "La tuya", f.local)),
-    h("details", null, h("summary", { class: "muted small" }, "Ver diferencias"), diffView(f.remote, f.local, "GitHub", "Tuya")));
+      option(f, "remote", names[0], f.remote),
+      option(f, "local", names[1], f.local)),
+    h("details", null, h("summary", { class: "muted small" }, "Ver diferencias"), diffView(f.remote, f.local, names[2], names[3])));
 
   append(body, [
-    notice("warn", `Hay ${WHAT[kind] || "una operación"} detenido: tu commit y GitHub cambiaron las mismas líneas de ${files.length === 1 ? "un archivo" : `${files.length} archivos`}. Elige cuál versión conservar de cada uno; la otra solo se descarta para ese archivo y sigue en el historial de git.`),
+    notice("warn", `Hay ${WHAT[kind] || "una operación detenida"}: dos versiones cambiaron las mismas líneas de ${files.length === 1 ? "un archivo" : `${files.length} archivos`}. Elige cuál conservar de cada uno; la otra se descarta solo para ese archivo.`),
     resolvable.map(fileBlock),
     blocked.length ? notice("bad", "Estos conflictos no se pueden resolver desde la app (por ejemplo, un archivo borrado en un lado). Resuélvelos a mano o cancela la operación:",
       h("ul", { class: "plain-list" }, blocked.map((f) => h("li", null, h("code", { class: "pre" }, f.path))))) : null,
@@ -37,7 +40,7 @@ export function openConflicts({ conflict, onResolve, onAbort }) {
     footer.replaceChildren();
     append(footer, [
       btn("Cerrar", closeSheet),
-      btn(kind === "merge" ? "Cancelar la fusión" : "Cancelar el rebase", () => { closeSheet(); onAbort(); }),
+      kind === "other" ? null : btn(kind === "merge" ? "Cancelar la fusión" : "Cancelar el rebase", () => { closeSheet(); onAbort(); }),
       btn("Resolver y continuar", () => { closeSheet(); onResolve(resolvable.map((f) => ({ path: f.path, side: choices[f.path] }))); }, { variant: "primary", disabled: !done() })]);
   }
 

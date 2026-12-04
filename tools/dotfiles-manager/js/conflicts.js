@@ -7,11 +7,12 @@ export const SIDES = ["remote", "local"];
 /** En un rebase «ours» es GitHub y «theirs» tu commit; en un merge es al revés. */
 export const checkoutFlag = (kind, side) => ((kind === "merge") === (side === "local") ? "--ours" : "--theirs");
 
-const CONTINUE = { rebase: ["rebase", "--continue"], merge: ["merge", "--continue"] };
+// «other»: conflictos sin operación en curso; basta marcar cada archivo como resuelto, no hay nada que continuar.
+const CONTINUE = { rebase: ["rebase", "--continue"], merge: ["merge", "--continue"], other: null };
 
 /** choices: [{ path, side: "remote" | "local" }]. Devuelve un plan para runPlan o lanza si algo no es válido. */
 export function buildResolutionPlan(kind, repo, choices) {
-  if (!CONTINUE[kind]) throw new Error("No hay un rebase ni un merge en curso.");
+  if (!(kind in CONTINUE)) throw new Error("No hay un rebase ni un merge en curso.");
   if (!choices.length) throw new Error("No hay archivos que resolver.");
   const ops = [];
   for (const { path, side } of choices) {
@@ -22,7 +23,7 @@ export function buildResolutionPlan(kind, repo, choices) {
       gitOp(repo, ["checkout", checkoutFlag(kind, side), "--", path], `conservar ${label}: ${path}`),
       gitOp(repo, ["add", "--", path], `git add ${path}`));
   }
-  ops.push(gitOp(repo, ["-c", "core.editor=true", ...CONTINUE[kind]], `git ${CONTINUE[kind].join(" ")}`));
+  if (CONTINUE[kind]) ops.push(gitOp(repo, ["-c", "core.editor=true", ...CONTINUE[kind]], `git ${CONTINUE[kind].join(" ")}`));
   return {
     title: `Resolver ${choices.length === 1 ? "1 conflicto" : `${choices.length} conflictos`}`,
     ops,

@@ -7,14 +7,14 @@ import {
   tomlStatements, agentKeptKeys, checkSkillCompat, validateOutput, criticalKeysIn,
 } from "../js/convert.js";
 import { diffLines, sideBySide, collapse, diffStats } from "../js/diff.js";
-import { parseDoctor, parseActionOutput } from "../js/links.js";
+import { parseDoctor, parseActionOutput, pwshArgs, setSkip, getSkip, setSkipSupported, withoutSkipped, isInstallOp } from "../js/links.js";
 import { parseStatusZ, suggestMessage, commitOps, branchPolicy, pushOp, WORK_BRANCH } from "../js/git.js";
 import { buildModel, wrapperOf, missingCreatable } from "../js/rules.js";
 import { planSkillSync, planCommandSync, planAgentSync, planCreate } from "../js/plans.js";
-import { summarize } from "../js/ops.js";
+import { summarize, explainRunError } from "../js/ops.js";
 import { aiOptions, parseJsonReply, MODELS } from "../js/ai.js";
 import { buildResolutionPlan, checkoutFlag, abortOp } from "../js/conflicts.js";
-import { conflictFiles } from "../js/git.js";
+import { conflictFiles, discardOps, pathsInText } from "../js/git.js";
 import { checkStep, buildRescuePlan, buildRescuePrompt, isDiverged, MAX_STEPS } from "../js/rescue.js";
 
 test("util: join, relTo y worst", () => {
@@ -368,6 +368,9 @@ test("conflictos: bandera de checkout según rebase o merge, y plan de resoluci�
   assert.throws(() => buildResolutionPlan("rebase", "F:/repo", [{ path: "a", side: "otra" }]), /elegir/);
   assert.throws(() => buildResolutionPlan(null, "F:/repo", [{ path: "a", side: "local" }]), /rebase ni un merge/);
   assert.throws(() => buildResolutionPlan("merge", "F:/repo", []), /No hay archivos/);
+  // Sin rebase ni merge en curso (p. ej. tras un stash pop) solo se marcan como resueltos: no hay nada que continuar.
+  const other = buildResolutionPlan("other", "F:/repo", [{ path: "a.md", side: "local" }]);
+  assert.deepEqual(other.ops.map((o) => o.args.slice(2)), [["checkout", "--theirs", "--", "a.md"], ["add", "--", "a.md"]]);
   assert.deepEqual(abortOp("rebase", "F:/repo").args.slice(2), ["rebase", "--abort"]);
   assert.deepEqual(conflictFiles([{ x: "U", y: "U", path: "a" }, { x: "M", y: " ", path: "b" }, { x: "?", y: "?", path: "c" }]).map((f) => f.path), ["a"]);
 });
@@ -390,6 +393,72 @@ test("rescate: edit-file solo en install.ps1, fragmento único, y exige revisar 
   assert.match(prompt, /<archivo ruta="install\.ps1">/);
   assert.doesNotMatch(prompt, /otro\.ps1/);
   assert.doesNotMatch(buildRescuePrompt({ failure: { source: "diverged", title: "t", error: "e" }, snapshot: snap, platform: "win32" }), /<archivo /);
+});
+
+test("rescate: remove-link solo dentro de las carpetas que enlaza install.ps1", () => {
+  const home = "C:/Users/ana";
+  const ok = (path) => checkStep({ kind: "remove-link", path }, { home }).ok;
+  assert.equal(ok("C:\\Users\\ana\\AppData\\Roaming\\herdr\\config.toml"), true);
+  assert.equal(ok("C:/Users/ana/AppData/Roaming/herdr"), true);
+  assert.equal(ok("c:/users/ANA/.claude/agents"), true);
+  assert.equal(ok("C:/Users/ana/.config/opencode/skills/x"), true);
+  assert.equal(ok("C:/Users/ana"), false);
+  assert.equal(ok("C:/Users/ana/Documents/tesis.docx"), false);
+  assert.equal(ok("C:/Users/ana/.claude/../Documents"), false);
+  assert.equal(ok("C:/Users/otra/.claude/x"), false);
+  assert.equal(checkStep({ kind: "remove-link", path: "C:/Users/ana/.claude/x" }).ok, false); // sin home no se acepta
+  const plan = buildRescuePlan({ steps: [{ kind: "remove-link", path: "C:\\Users\\ana\\AppData\\Roaming\\herdr\\config.toml" }, { kind: "install" }] }, { home, local: [], dirty: [] }, "F:/repo", "win32");
+  assert.equal(plan.ops[0].verb, "removeLink");
+  assert.equal(plan.ops[0].path, "C:/Users/ana/AppData/Roaming/herdr/config.toml");
+  assert.equal(plan.ops.length, 2);
+});
+
+test("descartar: lo modificado vuelve a HEAD, lo nuevo va a la papelera, los conflictos se omiten", () => {
+  const f = (x, y, path, orig = null) => ({ x, y, path, orig, label: `${x}${y}` === "UU" ? "en conflicto" : "otro" });
+  const r = discardOps("F:/repo", [f(" ", "M", "a.md"), f("?", "?", "n.md"), f("A", " ", "s.md"), f("R", " ", "nuevo.md", "viejo.md"), f("U", "U", "c.md"), f(" ", "M", "../fuera")]);
+  assert.deepEqual(r.skipped, ["c.md", "../fuera"]);
+  assert.deepEqual(r.lost, ["a.md", "viejo.md"]);
+  assert.deepEqual(r.trashed, ["n.md", "s.md", "nuevo.md"]);
+  assert.deepEqual(r.ops[0].args.slice(2), ["--literal-pathspecs", "checkout", "HEAD", "--", "a.md"]);
+  assert.deepEqual(r.ops[1], { verb: "trash", path: "F:/repo/n.md", rel: "n.md" });
+  assert.ok(r.ops.every((o) => o.verb === "trash" || o.args.includes("--literal-pathspecs")));
+  assert.equal(r.ops.some((o) => o.args?.includes("clean") || o.args?.includes("--hard")), false);
+});
+
+test("sondeo: extrae solo rutas permitidas del texto de error", () => {
+  const err = "Falló en «quitar enlace C:\\Users\\ana\\AppData\\Roaming\\herdr» (0 de 2): C:\\Users\\ana\\AppData\\Roaming\\herdr\\config.toml'. Otra: C:\\Users\\ana\\Documents\\x.txt y D:\\work\\install.ps1:117";
+  assert.deepEqual(pathsInText(err, "C:/Users/ana"), ["C:/Users/ana/AppData/Roaming/herdr", "C:/Users/ana/AppData/Roaming/herdr/config.toml"]);
+  assert.deepEqual(pathsInText("sin rutas", "C:/Users/ana"), []);
+  const prompt = buildRescuePrompt({ failure: { source: "install", title: "t", error: "e" }, snapshot: { probes: [{ path: "C:/Users/ana/AppData/Roaming/herdr", text: "Attributes : Directory, ReparsePoint" }] }, platform: "win32" });
+  assert.match(prompt, /<sondeo ruta="C:\/Users\/ana\/AppData\/Roaming\/herdr">/);
+});
+
+test("ops: el error de punto de montaje en AppData indica ejecutar desde la terminal", () => {
+  const op = { file: "pwsh", args: ["-NoProfile", "-File", "D:/mi clon/install.ps1"] };
+  const msg = explainRunError("el nombre tiene al menos un punto de montaje: 'C:\\Users\\a\\AppData\\Roaming\\herdr\\config.toml'", op);
+  assert.match(msg, /fuera de la app/);
+  assert.match(msg, /pwsh -NoProfile -File "D:\/mi clon\/install\.ps1"/);
+  assert.equal(explainRunError("otro error", op), "otro error");
+  assert.equal(explainRunError("punto de montaje en C:/x", op), "punto de montaje en C:/x");
+});
+
+test("enlaces: -Skip solo cuando hay destinos omitidos y solo con caracteres seguros", () => {
+  setSkip([]);
+  assert.deepEqual(pwshArgs("F:/repo", ["-Doctor"]), ["-NoProfile", "-File", "F:/repo/install.ps1", "-Doctor"]);
+  setSkip(["herdr/config.toml", "x; rm -rf /", "herdr/config.toml"]);
+  assert.deepEqual(getSkip(), ["herdr/config.toml"]);
+  assert.deepEqual(pwshArgs("F:/repo"), ["-NoProfile", "-File", "F:/repo/install.ps1"]); // un install.ps1 sin -Skip no recibe el parámetro
+  setSkipSupported(true);
+  assert.deepEqual(pwshArgs("F:/repo"), ["-NoProfile", "-File", "F:/repo/install.ps1", "-Skip", "herdr/config.toml"]);
+  assert.deepEqual(withoutSkipped([{ source: "herdr/config.toml" }, { source: "claude/agents" }]), [{ source: "claude/agents" }]);
+  setSkip([]);
+  setSkipSupported(false);
+});
+
+test("enlaces: solo las operaciones de install.ps1 se ejecutan fuera del proceso de la app", () => {
+  assert.equal(isInstallOp({ file: "pwsh", args: ["-NoProfile", "-File", "F:/repo/install.ps1"] }), true);
+  assert.equal(isInstallOp({ file: "pwsh", args: ["-NoProfile", "-Command", "Get-Date"] }), false);
+  assert.equal(isInstallOp({ file: "git", args: ["pull"] }), false);
 });
 
 test("util: stripAnsi quita los colores de PowerShell", () => {

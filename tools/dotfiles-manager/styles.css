@@ -219,7 +219,7 @@ input[type="checkbox"] { accent-color: var(--accent); width: 15px; height: 15px;
 .commits { list-style: none; margin: 0; padding: 6px 0; }
 .commits li { display: flex; gap: 12px; padding: 5px 16px; }
 .changes { display: flex; flex-direction: column; }
-.change { display: grid; grid-template-columns: 18px 84px 22px minmax(0, 1fr); gap: 10px; align-items: center; padding: 0 16px; border-top: 1px solid var(--line); }
+.change { display: grid; grid-template-columns: 18px 84px 22px minmax(0, 1fr) auto; gap: 10px; align-items: center; padding: 0 16px; border-top: 1px solid var(--line); }
 .change:first-child { border-top: 0; }
 .change.on { background: var(--accent-soft); }
 .change .row-link { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

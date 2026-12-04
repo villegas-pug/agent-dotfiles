@@ -12,13 +12,14 @@ const RISK = {
   destructive: ["bad", "descarta trabajo"],
   install: ["warn", "instala software"],
   edit: ["warn", "edita un archivo"],
+  unlink: ["warn", "quita un enlace"],
 };
 
 /**
  * failure: { source, title, error, command? }.
  * collect(): Promise<snapshot> (solo lectura). apply(plan): abre la hoja de confirmación con el plan.
  */
-export function openRescue({ failure, collect, apply, repo, platform }) {
+export function openRescue({ failure, collect, apply, repo, platform, action = null }) {
   let ctl = null;
   let busy = false;
   let error = "";
@@ -78,6 +79,7 @@ export function openRescue({ failure, collect, apply, repo, platform }) {
     ]);
     footer.replaceChildren();
     append(footer, [btn("Cerrar", closeSheet),
+      action ? btn(action.label, () => { closeSheet(); action.run(); }, { variant: runnable ? "" : "primary" }) : null,
       runnable ? btn(`Revisar y aplicar ${runnable} ${runnable === 1 ? "paso" : "pasos"}`, () => { closeSheet(); apply(plan); }, { variant: "primary" }) : null]);
   }
 

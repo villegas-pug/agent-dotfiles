@@ -42,7 +42,31 @@ export function parseActionOutput(out) {
   return lines;
 }
 
-export const pwshArgs = (repo, flags = []) => ["-NoProfile", "-File", join(repo, "install.ps1"), ...flags];
+// Orígenes del mapeo que la app no gestiona (p. ej. rutas de AppData que Windows le impide modificar): se pasan a install.ps1 con -Skip.
+let skipSources = [];
+let skipSupported = false; // el install.ps1 del clon declara -Skip (un clon antiguo fallaría con un parámetro desconocido)
+export const setSkipSupported = (on) => { skipSupported = !!on; };
+/** Quita de la auditoría los destinos que la app no gestiona, tanto si install.ps1 los omite como si es una versión sin -Skip. */
+export const withoutSkipped = (rows) => rows.filter((r) => !skipSources.includes(r.source));
+export const setSkip = (list) => { skipSources = [...new Set((list || []).filter((s) => /^[A-Za-z0-9_./-]+$/.test(s)))]; };
+export const getSkip = () => [...skipSources];
+/** Destinos que la app no puede modificar en Windows: el error cita «punto de montaje» bajo AppData. */
+export const APPDATA_SOURCES = ["herdr/config.toml"];
+
+export const pwshArgs = (repo, flags = []) => ["-NoProfile", "-File", join(repo, "install.ps1"), ...flags, ...(skipSources.length && skipSupported ? ["-Skip", skipSources.join(",")] : [])];
+
+/** ¿Es una operación de install.ps1? Se ejecuta en un proceso independiente de la app cuando el host lo permite. */
+export const isInstallOp = (op) => op?.file === "pwsh" && (op.args || []).some((a) => /install\.ps1$/.test(String(a)));
+
+/** Ejecuta install.ps1 fuera del proceso de la app si es posible (Windows puede impedirle tocar AppData) y, si no, dentro. */
+export async function runInstall(host, repo, flags, { timeout = 60000 } = {}) {
+  const args = pwshArgs(repo, flags);
+  if (host.execOutside) {
+    const r = await host.execOutside("pwsh", args, { cwd: repo, timeout });
+    if (!r.unavailable) return r;
+  }
+  return host.exec("pwsh", args, { cwd: repo, timeout });
+}
 
 export function explainInstallError(text) {
   const t = String(text);
@@ -55,14 +79,25 @@ export function explainInstallError(text) {
 }
 
 export async function doctor(host, repo) {
+  setSkipSupported(/[$]Skip\b/.test((await host.readText(join(repo, "install.ps1")).catch(() => "")) || ""));
   const r = await host.exec("pwsh", pwshArgs(repo, ["-Doctor"]), { cwd: repo, timeout: 60000 });
   if (r.code !== 0) throw new Error(explainInstallError(r.err || r.out || `pwsh terminó con código ${r.code}`));
-  return { rows: parseDoctor(r.out), raw: r.out.trim() };
+  let rows = parseDoctor(r.out);
+  // Desde la app, las rutas de AppData pueden verse mal (Windows las virtualiza): se reconfirman en un proceso independiente.
+  const doubtful = (x) => x.state !== "linked" && /\/AppData\//i.test(x.target);
+  if (host.execOutside && rows.some(doubtful)) {
+    const o = await host.execOutside("pwsh", pwshArgs(repo, ["-Doctor"]), { cwd: repo, timeout: 20000 }).catch(() => null);
+    if (o && !o.unavailable && o.code === 0) {
+      const real = new Map(parseDoctor(o.out).map((x) => [x.target, x]));
+      rows = rows.map((x) => (doubtful(x) && real.has(x.target) ? real.get(x.target) : x));
+    }
+  }
+  return { rows: withoutSkipped(rows), raw: r.out.trim() };
 }
 
 export async function dryRun(host, repo, { uninstall = false } = {}) {
   const flags = uninstall ? ["-Uninstall", "-DryRun"] : ["-DryRun"];
-  const r = await host.exec("pwsh", pwshArgs(repo, flags), { cwd: repo, timeout: 60000 });
+  const r = await runInstall(host, repo, flags);
   if (r.code !== 0) throw new Error(explainInstallError(r.err || r.out));
   return { lines: parseActionOutput(r.out), raw: r.out.trim() };
 }
