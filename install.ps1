@@ -108,10 +108,14 @@ function Remove-MappedPath {
             Remove-Item -LiteralPath $Target -Recurse -Force -ErrorAction Stop
         }
     } catch {
-        # Un enlace roto (p. ej. cuyo destino está en un volumen desconectado) no se puede resolver:
-        # se elimina el enlace en sí, sin seguirlo. Un destino real que falla sigue siendo un error.
-        if (-not $item.LinkType) { throw }
-        if ($item.PSIsContainer) { [IO.Directory]::Delete($Target) } else { [IO.File]::Delete($Target) }
+        # Un enlace o punto de reanálisis roto (p. ej. con destino en un volumen desconectado) no se puede resolver
+        # y puede tener LinkType vacío: se elimina el propio enlace, sin seguirlo. Un destino real que falla sigue siendo un error.
+        # GetAttributes no sigue el enlace, así que funciona aunque el destino no se pueda resolver.
+        $attrs = $null
+        try { $attrs = [IO.File]::GetAttributes($Target) } catch { }
+        $isReparse = $null -ne $attrs -and [bool]($attrs -band [IO.FileAttributes]::ReparsePoint)
+        if (-not $item.LinkType -and -not $isReparse) { throw }
+        if ($attrs -band [IO.FileAttributes]::Directory) { [IO.Directory]::Delete($Target) } else { [IO.File]::Delete($Target) }
     }
 }
 
