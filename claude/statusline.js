@@ -1,7 +1,9 @@
 #!/usr/bin/env node
-// Status line de dos líneas:
+// Status line de hasta cuatro líneas:
 //   1) usuario ➜ proyecto, rama git y estado de sesión
-//   2) modelo · esfuerzo | contexto | costo | cache | límites 5h/7d
+//   2) modelo · esfuerzo | contexto | costo | cache
+//   3) límite de 5h (barra, % restante, reinicio)
+//   4) límite de 7d (barra, % restante, reinicio)
 const os = require('os');
 const fs = require('fs');
 const path = require('path');
@@ -27,13 +29,15 @@ const EFFORT_COLORS = { low: '90', medium: '36', high: '33', xhigh: '38;5;208', 
 // Verde sano, amarillo medio, rojo bajo (sobre porcentaje restante).
 const pctColor = (p) => (p >= 40 ? '32' : p >= 15 ? '33' : '31');
 
-// Barra de contexto con semáforo según uso: [fg del %, bg celda llena, bg celda libre].
+// Barra fina (glifo, no fondo) para que las filas contiguas no se fundan en un bloque.
+// Semáforo del contexto según uso: color de primer plano.
 const BAR_CELLS = 10;
-const barTheme = (usedPct) => (usedPct < 50 ? ['32', 41, 22] : usedPct < 80 ? ['33', 178, 58] : ['31', 160, 52]);
-const bar = (usedPct, fillBg, emptyBg) => {
-  const filled = Math.round((usedPct / 100) * BAR_CELLS);
-  const cell = (bg, n) => (n > 0 ? `${ESC}[48;5;${bg}m${' '.repeat(n)}${RESET}` : '');
-  return cell(fillBg, filled) + cell(emptyBg, BAR_CELLS - filled);
+const BAR_GLYPH = '━';
+const barTheme = (usedPct) => (usedPct < 50 ? '32' : usedPct < 80 ? '33' : '31');
+const bar = (pct, fg) => {
+  const filled = Math.round((pct / 100) * BAR_CELLS);
+  const part = (color, n) => (n > 0 ? paint(color, BAR_GLYPH.repeat(n)) : '');
+  return part(fg, filled) + part('90', BAR_CELLS - filled);
 };
 
 // 1000000 -> "1M", 200000 -> "200k".
@@ -163,27 +167,11 @@ const buildSegments = (data) => {
   const ctxUsed = ctxUsedRaw !== null ? ctxUsedRaw : ctxRemaining !== null ? 100 - ctxRemaining : null;
   if (ctxUsed !== null) {
     const used = Math.min(100, Math.max(0, Math.round(ctxUsed)));
-    const [fg, fillBg, emptyBg] = barTheme(used);
+    const fg = barTheme(used);
     const size = formatSize(num(data?.context_window?.context_window_size));
-    add(1, `ctx ${bar(used, fillBg, emptyBg)} ${paint(fg, `${used}%`)}${size ? paint('90', `/${size}`) : ''}`);
+    add(1, `ctx ${bar(used, fg)} ${paint(fg, `${used}%`)}${size ? paint('90', `/${size}`) : ''}`);
   } else {
     add(1, 'ctx -');
-  }
-
-  const five = num(data?.rate_limits?.five_hour?.used_percentage);
-  if (five !== null) {
-    const left = Math.round(100 - five);
-    const reset = toDate(data.rate_limits.five_hour.resets_at);
-    const when = reset ? formatCountdown(reset) || hhmm(reset) : null;
-    add(2, `left 5h:${paint(pctColor(left), `${left}%`)}${when ? ` ${paint('90', `${RESET_ICON}${when}`)}` : ''}`);
-  }
-
-  const seven = num(data?.rate_limits?.seven_day?.used_percentage);
-  if (seven !== null) {
-    const left = Math.round(100 - seven);
-    const reset = toDate(data.rate_limits.seven_day.resets_at);
-    const when = reset ? `${DAYS[reset.getDay()]} ${hhmm(reset)}` : null;
-    add(3, `7d:${paint(pctColor(left), `${left}%`)}${when ? ` ${paint('90', `${RESET_ICON}${when}`)}` : ''}`);
   }
 
   // Sesión: costo, líneas cambiadas y duración.
@@ -220,7 +208,26 @@ const fitLine2 = (segments) => {
   return join(kept);
 };
 
-const render = (data) => `${buildLine1(data)}\n${fitLine2(buildSegments(data))}`;
+// Líneas de límites (5h y 7d): "| etiqueta barra % restante reinicio", con columnas alineadas.
+const buildLimitLine = (label, limit, formatReset) => {
+  const used = num(limit?.used_percentage);
+  if (used === null) return null;
+  const left = Math.min(100, Math.max(0, Math.round(100 - used)));
+  const fg = pctColor(left);
+  const reset = toDate(limit.resets_at);
+  const when = reset ? formatReset(reset) : null;
+  const pct = paint(fg, `${String(left).padStart(3)}%`);
+  return `${paint('90', '|')} ${label} ${bar(left, fg)} ${pct} ${paint('90', 'left')}${when ? ` ${paint('90', `${RESET_ICON}${when}`)}` : ''}`;
+};
+
+const buildLimitLines = (data) => [
+  buildLimitLine('5h', data?.rate_limits?.five_hour, (d) => formatCountdown(d) || hhmm(d)),
+  buildLimitLine('7d', data?.rate_limits?.seven_day, (d) => `${DAYS[d.getDay()]} ${hhmm(d)}`),
+];
+
+// Distribución: 1) ubicación y git, 2) modelo | contexto | sesión | cache, 3) límite 5h, 4) límite 7d.
+const render = (data) =>
+  [buildLine1(data), fitLine2(buildSegments(data)), ...buildLimitLines(data)].filter(Boolean).join('\n');
 
 let raw = '';
 process.stdin.setEncoding('utf8');
