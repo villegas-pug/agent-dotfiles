@@ -18,7 +18,8 @@
   },
   "statusLine": {
     "type": "command",
-    "command": "node \"$HOME/.claude/statusline.js\""
+    "command": "node \"$HOME/.claude/statusline.js\"",
+    "refreshInterval": 30
   },
   "enabledPlugins": {
     "postman@claude-plugins-official": true,

@@ -1,14 +1,16 @@
 #!/usr/bin/env node
-// Status line HUD con marco (╭╮╰╯):
-//   título  ◈ usuario ➜ proyecto ⎇ rama …                         PR #n
-//   fila 1  modelo · esfuerzo | costo, líneas, duración
-//   fila 2  ctx barra % /tamaño (tokens) | cache
+// Status line HUD con marco (╭╮╰╯). Requiere una Nerd Font en el terminal.
+//   título  usuario ➜ proyecto, git, host…                          PR #n
+//   fila 1  modelo · esfuerzo | costo | líneas | duración
+//   fila 2  ctx barra % /tamaño tokens | cache
 //   fila 3  5h  barra % restante, reinicio
 //   fila 4  7d  barra % restante, reinicio
 //   fila 5  spend limit (solo con gateway)
-//   pie     thinking | sesión | output style | versión
-// El color del marco refleja la gravedad (cian, ámbar, rojo). Con menos de
-// MIN_FRAME_COLUMNS columnas degrada a líneas sin marco.
+//   pie     sesión | thinking | style | versión | reloj
+// Política: nunca se trunca texto; se descartan partes de menor prioridad y el
+// marco crece para alojar lo imprescindible (p. ej. un nombre de sesión largo).
+// El color del marco refleja la gravedad. Con menos de MIN_FRAME_COLUMNS
+// columnas degrada a líneas sin marco.
 const os = require('os');
 const fs = require('fs');
 const path = require('path');
@@ -20,27 +22,80 @@ const RESET = `${ESC}[0m`;
 const paint = (code, text) => `${ESC}[${code}m${text}${RESET}`;
 const DAYS = ['dom', 'lun', 'mar', 'mié', 'jue', 'vie', 'sáb'];
 
-// Todos los iconos en un solo lugar: si la fuente rinde mal alguno, se cambia aquí.
+// Todos los iconos (Nerd Font) en un solo lugar: si alguno no rinde bien, se cambia aquí.
 const GLYPHS = {
-  user: '◈',
-  model: '◆',
-  effort: '⟡',
-  fast: '⚡',
+  user: '',
+  project: '',
+  sub: '',
+  branch: '',
+  ahead: '',
+  behind: '',
+  worktree: '',
+  agent: '',
+  vim: '',
+  host: '',
+  dirs: '',
+  pr: '',
+  model: '',
+  fast: '',
+  cost: '',
+  lines: '',
+  duration: '',
+  api: '',
+  ctx: '',
+  tokens: '',
+  cache: '',
+  ttl: '',
+  five: '',
+  seven: '',
+  reset: '',
+  spend: '',
+  think: '',
+  session: '',
+  style: '',
+  version: '',
+  clock: '',
+  warn: '',
   to: '➜',
-  sub: '↳',
-  branch: '⎇',
-  reset: '↻',
-  time: '▸',
-  cache: '◷',
-  on: '●',
-  off: '○',
   sep: '│',
   barFull: '━',
   barEmpty: '╌',
 };
 
-const SEP = paint('90', ` ${GLYPHS.sep} `);
-const DIM = '90';
+// Esfuerzo: el icono (termómetro) y el color suben con el nivel de razonamiento.
+const fg = (n) => `38;5;${n}`;
+const EFFORTS = {
+  low: { icon: '', color: fg(244) },
+  medium: { icon: '', color: fg(75) },
+  high: { icon: '', color: fg(141) },
+  xhigh: { icon: '', color: fg(177) },
+  max: { icon: '', color: fg(213) },
+};
+const EFFORT_FALLBACK = { icon: '', color: fg(255) };
+
+// Paleta "neón accesible" (apta para daltonismo): sin depender de verde/rojo.
+const COLORS = {
+  ok: fg(45),
+  warn: fg(214),
+  crit: `1;${fg(203)}`,
+  accent: fg(45),
+  user: fg(141),
+  project: fg(117),
+  branch: fg(177),
+  dirty: fg(214),
+  model: `1;${fg(255)}`,
+  money: fg(220),
+  added: fg(75),
+  removed: fg(208),
+  cache: fg(80),
+  session: fg(159),
+  pr: fg(177),
+  muted: fg(245),
+  empty: fg(240),
+};
+const STATE_COLORS = [COLORS.ok, COLORS.warn, COLORS.crit];
+
+const SEP = paint(COLORS.muted, ` ${GLYPHS.sep} `);
 
 // Marco: ancho interior entre MIN_INNER y MAX_INNER; por debajo, sin marco.
 const MIN_INNER = 44;
@@ -48,8 +103,9 @@ const MAX_INNER = 76;
 const DEFAULT_COLUMNS = 80;
 const FRAME_PADDING = 4; // "│ " + " │"
 const MIN_FRAME_COLUMNS = MIN_INNER + FRAME_PADDING;
-// Cian neón sano, ámbar en aviso, rojo en crítico.
-const FRAME_COLORS = ['38;5;45', '33', '31'];
+
+// Burn rate: solo con al menos 5 minutos de sesión para que la cifra sea estable.
+const BURN_RATE_MIN_MS = 5 * 60000;
 
 const num = (v) => (typeof v === 'number' && Number.isFinite(v) ? v : null);
 const str = (v) => (typeof v === 'string' && v.trim() ? v : null);
@@ -58,7 +114,10 @@ const hhmm = (d) => `${pad(d.getHours())}:${pad(d.getMinutes())}`;
 const clamp = (n, lo, hi) => Math.min(hi, Math.max(lo, n));
 const pct3 = (n) => `${String(n).padStart(3)}%`;
 
-// Ancho visible en celdas: sin ANSI ni OSC 8, y con iconos anchos (⚡, emojis) como 2.
+// Icono con color seguido de un espacio (evita solapes con fuentes no-Mono).
+const ic = (glyph, color) => `${paint(color, glyph)} `;
+
+// Ancho visible en celdas: sin ANSI ni OSC 8, y con emojis anchos como 2.
 const ANSI_RE = /\x1b\[[0-9;]*m|\x1b\]8;;[^\x1b\x07]*(?:\x07|\x1b\\)/g;
 const WIDE_RE = /[☔☕⚡✅❌\u{1f300}-\u{1faff}]/u;
 const cellWidth = (s) => {
@@ -70,25 +129,24 @@ const cellWidth = (s) => {
 // Enlace clicable (OSC 8); los terminales sin soporte lo ignoran.
 const hyperlink = (url, text) => `${ESC}]8;;${url}${ESC}\\${text}${ESC}]8;;${ESC}\\`;
 
-// Recorta texto plano a `n` caracteres: conserva el final (rutas) o el inicio (nombres).
-const ellipsizeStart = (s, n) => (s.length > n ? `…${s.slice(s.length - n + 1)}` : s);
-const ellipsizeEnd = (s, n) => (s.length > n ? `${s.slice(0, n - 1)}…` : s);
-
-// Nivel de esfuerzo: más intenso cuanto mayor es el razonamiento.
-const EFFORT_COLORS = { low: '90', medium: '36', high: '33', xhigh: '38;5;208', max: '31' };
-
-// Verde sano, amarillo medio, rojo bajo (sobre porcentaje restante).
-const pctColor = (p) => (p >= 40 ? '32' : p >= 15 ? '33' : '31');
+// Estados 0 sano, 1 aviso, 2 crítico. El contexto se mide por uso; los límites, por lo restante.
+const ctxState = (used) => (used < 50 ? 0 : used < 80 ? 1 : 2);
+const leftState = (left) => (left >= 40 ? 0 : left >= 15 ? 1 : 2);
+const stateFlag = (state) => (state === 2 ? ` ${paint(COLORS.crit, GLYPHS.warn)}` : '');
 
 // Barra fina (glifo, no fondo) para que las filas contiguas no se fundan en un bloque.
-// Semáforo del contexto según uso: color de primer plano.
 const BAR_CELLS = 10;
-const barTheme = (usedPct) => (usedPct < 50 ? '32' : usedPct < 80 ? '33' : '31');
-const bar = (pct, fg) => {
+const bar = (pct, colorAt) => {
   const filled = Math.round((pct / 100) * BAR_CELLS);
-  const part = (color, glyph, n) => (n > 0 ? paint(color, glyph.repeat(n)) : '');
-  return part(fg, GLYPHS.barFull, filled) + part(DIM, GLYPHS.barEmpty, BAR_CELLS - filled);
+  let out = '';
+  for (let i = 0; i < filled; i += 1) out += paint(colorAt(i), GLYPHS.barFull);
+  if (filled < BAR_CELLS) out += paint(COLORS.empty, GLYPHS.barEmpty.repeat(BAR_CELLS - filled));
+  return out;
 };
+// Contexto: degradado por zonas según la posición de cada celda.
+const contextBar = (used) => bar(used, (i) => STATE_COLORS[ctxState(((i + 0.5) * 100) / BAR_CELLS)]);
+// Límites: color sólido del estado.
+const solidBar = (pct, color) => bar(pct, () => color);
 
 // 1000000 -> "1M", 200000 -> "200k".
 const formatSize = (n) => {
@@ -143,7 +201,7 @@ const relativeSubdir = (cwd, proj) => {
   return c.toLowerCase().startsWith(`${p.toLowerCase()}/`) ? c.slice(p.length + 1) : null;
 };
 
-// Rama git y archivos sucios, cacheado unos segundos para no lanzar git en cada refresco.
+// Rama, archivos sucios y adelanto/atraso respecto al remoto; cacheado unos segundos.
 const GIT_CACHE_TTL_MS = 5000;
 const gitInfo = (cwd) => {
   if (!cwd) return null;
@@ -163,7 +221,9 @@ const gitInfo = (cwd) => {
     });
     const [header, ...files] = out.split('\n').filter(Boolean);
     const branch = header.replace(/^## /, '').replace(/^No commits yet on /, '').split(/\.\.\.|\s/)[0];
-    info = { branch: branch === 'HEAD' ? 'detached' : branch, dirty: files.length };
+    const ahead = Number(header.match(/ahead (\d+)/)?.[1] || 0);
+    const behind = Number(header.match(/behind (\d+)/)?.[1] || 0);
+    info = { branch: branch === 'HEAD' ? 'detached' : branch, dirty: files.length, ahead, behind };
   } catch {
     // No es repositorio, git ausente o timeout: se omite el segmento.
   }
@@ -176,7 +236,7 @@ const gitInfo = (cwd) => {
 };
 
 // Une partes con prioridad (menor = se conserva primero) descartando las de mayor
-// prioridad hasta caber en `max` celdas. Devuelve null si no queda ninguna parte.
+// prioridad hasta caber en `max` celdas. Nunca trunca texto. Null si no queda ninguna.
 const fitParts = (parts, sep, max) => {
   const kept = parts.slice();
   const width = () => cellWidth(kept.map((p) => p.text).join(sep));
@@ -187,6 +247,15 @@ const fitParts = (parts, sep, max) => {
   }
   return kept.length ? kept.map((p) => p.text).join(sep) : null;
 };
+
+// Ancho de lo imprescindible (prioridad 1) de una fila: el marco debe poder alojarlo.
+const minWidth = (parts, sep) =>
+  cellWidth(
+    parts
+      .filter((p) => p.priority <= 1)
+      .map((p) => p.text)
+      .join(sep),
+  );
 
 // Porcentaje de contexto usado (0-100) o null.
 const ctxUsedPct = (data) => {
@@ -202,48 +271,53 @@ const limitLeft = (limit) => {
   return used === null ? null : clamp(Math.round(100 - used), 0, 100);
 };
 
-// Título (borde superior): usuario ➜ proyecto, git y estado de sesión.
-const buildTitle = (data, max) => {
+// Título (borde superior): usuario ➜ proyecto, git, host y estado de sesión.
+const buildTitleParts = (data) => {
   const user = (os.userInfo().username || process.env.USERNAME || '').split('\\').pop();
   const cwd = str(data?.workspace?.current_dir) || str(data?.cwd);
   const proj = str(data?.workspace?.project_dir) || cwd || '';
-  const prefix = `${GLYPHS.user} @${user} ${GLYPHS.to} `;
-  const projText = ellipsizeStart(shortenHome(proj), Math.max(8, max - cellWidth(prefix)));
   const parts = [
     {
       priority: 1,
-      text: `${paint(FRAME_COLORS[0], GLYPHS.user)} ${paint('38;5;209', `@${user}`)} ${paint('32', GLYPHS.to)} ${paint('36', projText)}`,
+      text:
+        `${ic(GLYPHS.user, COLORS.user)}${paint(COLORS.user, `@${user}`)} ${paint(COLORS.ok, GLYPHS.to)} ` +
+        `${ic(GLYPHS.project, COLORS.project)}${paint(COLORS.project, shortenHome(proj))}`,
     },
   ];
   const add = (priority, text) => text && parts.push({ priority, text });
 
   const sub = cwd && proj ? relativeSubdir(cwd, proj) : null;
-  if (sub) add(3, `${paint(DIM, GLYPHS.sub)} ${paint('36', sub)}`);
+  if (sub) add(3, `${ic(GLYPHS.sub, COLORS.muted)}${paint(COLORS.project, sub)}`);
 
   const git = gitInfo(cwd);
   if (git) {
-    const dirty = git.dirty > 0 ? ` ${paint('33', `±${git.dirty}`)}` : '';
-    add(2, `${paint('35', `${GLYPHS.branch} ${git.branch}`)}${dirty}`);
+    const dirty = git.dirty > 0 ? ` ${paint(COLORS.dirty, `±${git.dirty}`)}` : '';
+    const ahead = git.ahead > 0 ? ` ${paint(COLORS.ok, `${GLYPHS.ahead}${git.ahead}`)}` : '';
+    const behind = git.behind > 0 ? ` ${paint(COLORS.warn, `${GLYPHS.behind}${git.behind}`)}` : '';
+    add(2, `${ic(GLYPHS.branch, COLORS.branch)}${paint(COLORS.branch, git.branch)}${dirty}${ahead}${behind}`);
   }
 
+  if (process.env.SSH_CONNECTION || process.env.SSH_TTY) {
+    add(3, `${ic(GLYPHS.host, COLORS.muted)}${paint(COLORS.muted, os.hostname())}`);
+  }
   const worktree = str(data?.workspace?.git_worktree);
-  if (worktree) add(4, paint(DIM, `wt:${worktree}`));
+  if (worktree) add(4, `${ic(GLYPHS.worktree, COLORS.muted)}${paint(COLORS.muted, `wt:${worktree}`)}`);
   const agent = str(data?.agent?.name);
-  if (agent) add(4, paint(DIM, `agent:${agent}`));
+  if (agent) add(4, `${ic(GLYPHS.agent, COLORS.muted)}${paint(COLORS.muted, `agent:${agent}`)}`);
   const vim = str(data?.vim?.mode);
-  if (vim) add(4, paint(DIM, vim.toLowerCase()));
+  if (vim) add(4, `${ic(GLYPHS.vim, COLORS.muted)}${paint(COLORS.muted, vim.toLowerCase())}`);
   const extraDirs = Array.isArray(data?.workspace?.added_dirs) ? data.workspace.added_dirs.length : 0;
-  if (extraDirs > 0) add(5, paint(DIM, `+${extraDirs} dirs`));
+  if (extraDirs > 0) add(5, `${ic(GLYPHS.dirs, COLORS.muted)}${paint(COLORS.muted, `+${extraDirs} dirs`)}`);
 
-  return fitParts(parts, ' ', max);
+  return parts;
 };
 
 // Insignia del PR/MR abierto (borde superior derecho).
 const PR_STATES = {
-  approved: ['32', '✓'],
-  pending: ['33', '…'],
-  changes_requested: ['31', '✗'],
-  draft: [DIM, '◌'],
+  approved: [COLORS.ok, '✓'],
+  pending: [COLORS.warn, '…'],
+  changes_requested: [COLORS.crit, '✗'],
+  draft: [COLORS.muted, '◌'],
 };
 const buildPullRequest = (data) => {
   const n = num(data?.pr?.number);
@@ -251,76 +325,96 @@ const buildPullRequest = (data) => {
   const label = `${data.pr.kind === 'mr' ? 'MR' : 'PR'} #${n}`;
   const url = str(data.pr.url);
   const [color, icon] = PR_STATES[data.pr.review_state] || [null, null];
-  const badge = paint('35', url ? hyperlink(url, label) : label);
+  const badge = `${ic(GLYPHS.pr, COLORS.pr)}${paint(COLORS.pr, url ? hyperlink(url, label) : label)}`;
   return icon ? `${badge} ${paint(color, icon)}` : badge;
 };
 
-// Fila 1: modelo · esfuerzo | costo, líneas y duración.
-const buildModelRow = (data, max) => {
+// Fila 1: modelo · esfuerzo | costo | líneas | duración.
+const buildModelParts = (data) => {
   const parts = [];
+  const add = (priority, text) => text && parts.push({ priority, text });
+
   const model = str(data?.model?.display_name);
   if (model) {
     const effort = str(data?.effort?.level);
-    const effortText = effort ? ` ${paint(DIM, GLYPHS.effort)} ${paint(EFFORT_COLORS[effort] || '37', effort)}` : '';
-    const fast = data?.fast_mode === true ? ` ${paint('33', GLYPHS.fast)}` : '';
-    parts.push({ priority: 1, text: `${paint(FRAME_COLORS[0], GLYPHS.model)} ${paint('1', model)}${effortText}${fast}` });
+    const style = EFFORTS[effort] || EFFORT_FALLBACK;
+    const effortText = effort ? ` ${paint(style.color, `${style.icon} ${effort}`)}` : '';
+    const fast = data?.fast_mode === true ? ` ${paint(COLORS.money, GLYPHS.fast)}` : '';
+    add(1, `${ic(GLYPHS.model, COLORS.accent)}${paint(COLORS.model, model)}${effortText}${fast}`);
   }
 
-  const session = [];
   const cost = num(data?.cost?.total_cost_usd);
-  if (cost !== null) session.push(`$${cost.toFixed(2)}`);
+  const duration = num(data?.cost?.total_duration_ms);
+  if (cost !== null) {
+    const rate = cost > 0 && duration !== null && duration >= BURN_RATE_MIN_MS ? cost / (duration / 3600000) : null;
+    const rateText = rate !== null ? ` ${paint(COLORS.muted, `~$${rate.toFixed(2)}/h`)}` : '';
+    add(2, `${ic(GLYPHS.cost, COLORS.money)}${paint(COLORS.money, `$${cost.toFixed(2)}`)}${rateText}`);
+  }
+
   const added = num(data?.cost?.total_lines_added) || 0;
   const removed = num(data?.cost?.total_lines_removed) || 0;
-  if (added || removed) session.push(`${paint('32', `+${added}`)} ${paint('31', `−${removed}`)}`);
-  const duration = num(data?.cost?.total_duration_ms);
+  if (added || removed) {
+    add(3, `${ic(GLYPHS.lines, COLORS.muted)}${paint(COLORS.added, `+${added}`)} ${paint(COLORS.removed, `−${removed}`)}`);
+  }
+
   if (duration !== null) {
     const api = num(data?.cost?.total_api_duration_ms);
-    session.push(paint(DIM, `${GLYPHS.time} ${formatDuration(duration)}${api ? ` (api ${formatDuration(api)})` : ''}`));
+    const apiText = api ? ` ${paint(COLORS.muted, `${GLYPHS.api} ${formatDuration(api)}`)}` : '';
+    add(4, `${ic(GLYPHS.duration, COLORS.muted)}${paint(COLORS.muted, formatDuration(duration))}${apiText}`);
   }
-  if (session.length) parts.push({ priority: 2, text: session.join(' ') });
 
-  return fitParts(parts, SEP, max);
+  return parts;
 };
 
 // Fila 2: contexto (barra, %, tamaño, tokens) | prompt cache.
-const buildContextRow = (data, max) => {
+const buildContextParts = (data) => {
   const parts = [];
-  const label = paint(DIM, 'ctx');
+  const label = `${ic(GLYPHS.ctx, COLORS.accent)}${paint(COLORS.muted, 'ctx')}`;
   const used = ctxUsedPct(data);
   if (used !== null) {
-    const fg = barTheme(used);
+    const state = ctxState(used);
     const size = formatSize(num(data?.context_window?.context_window_size));
     const tokens = formatSize(num(data?.context_window?.total_input_tokens));
-    const sizeText = size ? paint(DIM, `/${size}`) : '';
-    const tokensText = tokens ? ` ${paint(DIM, `(${tokens})`)}` : '';
-    const alert = data?.exceeds_200k_tokens === true ? ` ${paint('31', '!')}` : '';
-    parts.push({ priority: 1, text: `${label} ${bar(used, fg)} ${paint(fg, pct3(used))}${sizeText}${tokensText}${alert}` });
+    const sizeText = size ? paint(COLORS.muted, `/${size}`) : '';
+    const tokensText = tokens ? ` ${paint(COLORS.muted, `${GLYPHS.tokens} ${tokens}`)}` : '';
+    const alert = data?.exceeds_200k_tokens === true ? ` ${paint(COLORS.crit, '>200k')}` : '';
+    parts.push({
+      priority: 1,
+      text: `${label} ${contextBar(used)} ${paint(STATE_COLORS[state], pct3(used))}${stateFlag(state)}${sizeText}${tokensText}${alert}`,
+    });
   } else {
     parts.push({ priority: 1, text: `${label} -` });
   }
 
-  // Prompt cache: verde si está caliente, amarillo si expiró; muestra el TTL restante.
+  // Prompt cache: cian si está caliente, ámbar si expiró; TTL restante y misses.
   const ratio = num(data?.prompt_cache?.hit_ratio);
   if (ratio !== null) {
     const warm = data.prompt_cache.warm !== false;
     const expires = warm ? toDate(data.prompt_cache.expires_at) : null;
     const left = expires ? formatCountdown(expires) : null;
-    const ttl = left ? ` ${paint(DIM, `${GLYPHS.cache}${left}`)}` : '';
-    parts.push({ priority: 3, text: `cache ${paint(warm ? '32' : '33', `${Math.round(ratio * 100)}%`)}${ttl}` });
+    const ttl = left ? ` ${paint(COLORS.muted, `${GLYPHS.ttl} ${left}`)}` : '';
+    const misses = num(data.prompt_cache.misses) || 0;
+    const missText = misses > 0 ? ` ${paint(COLORS.warn, `${GLYPHS.warn} ${misses}`)}` : '';
+    const color = warm ? COLORS.cache : COLORS.warn;
+    parts.push({
+      priority: 3,
+      text: `${ic(GLYPHS.cache, color)}${paint(COLORS.muted, 'cache')} ${paint(color, `${Math.round(ratio * 100)}%`)}${ttl}${missText}`,
+    });
   }
 
-  return fitParts(parts, SEP, max);
+  return parts;
 };
 
-// Filas 3 y 4: "etiqueta barra % restante reinicio", con columnas alineadas.
-const buildLimitRow = (label, limit, formatReset) => {
+// Filas 3 y 4: "icono etiqueta barra % restante reinicio", con columnas alineadas.
+const buildLimitRow = (icon, label, limit, formatReset) => {
   const left = limitLeft(limit);
   if (left === null) return null;
-  const fg = pctColor(left);
+  const state = leftState(left);
+  const color = STATE_COLORS[state];
   const reset = toDate(limit.resets_at);
   const when = reset ? formatReset(reset) : null;
-  const resetText = when ? ` ${paint(DIM, `${GLYPHS.reset}${when}`)}` : '';
-  return `${paint(DIM, label)} ${bar(left, fg)} ${paint(fg, pct3(left))} ${paint(DIM, 'left')}${resetText}`;
+  const resetText = when ? ` ${paint(COLORS.muted, `${GLYPHS.reset} ${when}`)}` : '';
+  return `${ic(icon, COLORS.accent)}${paint(COLORS.muted, label)} ${solidBar(left, color)} ${paint(color, pct3(left))}${stateFlag(state)} ${paint(COLORS.muted, 'left')}${resetText}`;
 };
 
 // Fila opcional: spend limit del gateway (porcentaje usado, que puede superar 100).
@@ -329,39 +423,49 @@ const buildSpendRow = (data) => {
   const used = num(spend?.used_percentage);
   if (used === null) return null;
   const rounded = Math.round(used);
-  const fg = pctColor(100 - rounded);
+  const state = leftState(100 - rounded);
+  const color = STATE_COLORS[state];
   const usedUsd = num(spend.used_usd);
   const limitUsd = num(spend.limit_usd);
-  const amount = usedUsd !== null && limitUsd !== null ? ` ${paint(DIM, `$${usedUsd.toFixed(2)}/$${limitUsd.toFixed(2)}`)}` : '';
+  const amount = usedUsd !== null && limitUsd !== null ? ` ${paint(COLORS.muted, `$${usedUsd.toFixed(2)}/$${limitUsd.toFixed(2)}`)}` : '';
   const reset = toDate(spend.resets_at);
   const when = reset ? formatCountdown(reset) || `${DAYS[reset.getDay()]} ${hhmm(reset)}` : null;
-  const resetText = when ? ` ${paint(DIM, `${GLYPHS.reset}${when}`)}` : '';
-  return `${paint(DIM, ' $ ')} ${bar(clamp(rounded, 0, 100), fg)} ${paint(fg, pct3(rounded))} ${paint(DIM, 'used')}${amount}${resetText}`;
+  const resetText = when ? ` ${paint(COLORS.muted, `${GLYPHS.reset} ${when}`)}` : '';
+  return `${ic(GLYPHS.spend, COLORS.money)}${paint(COLORS.muted, 'usd')} ${solidBar(clamp(rounded, 0, 100), color)} ${paint(color, pct3(rounded))}${stateFlag(state)} ${paint(COLORS.muted, 'used')}${amount}${resetText}`;
 };
 
-// Pie: thinking | sesión | output style | versión.
-const buildMeta = (data, max) => {
+// Pie: sesión (completa) | thinking | style | versión | reloj.
+const buildMetaParts = (data) => {
   const parts = [];
+  const add = (priority, text) => text && parts.push({ priority, text });
+
+  const session = str(data?.session_name);
+  if (session) add(1, `${ic(GLYPHS.session, COLORS.session)}${paint(COLORS.session, session)}`);
   const thinking = data?.thinking?.enabled;
   if (typeof thinking === 'boolean') {
-    parts.push({ priority: 1, text: thinking ? `think ${paint('32', GLYPHS.on)}` : paint(DIM, `think ${GLYPHS.off}`) });
+    const color = thinking ? COLORS.ok : COLORS.muted;
+    add(2, `${ic(GLYPHS.think, color)}${paint(color, 'think')}`);
   }
-  const session = str(data?.session_name);
-  if (session) parts.push({ priority: 2, text: paint(DIM, `sesión ${ellipsizeEnd(session, 24)}`) });
   const style = str(data?.output_style?.name);
-  if (style && style.toLowerCase() !== 'default') parts.push({ priority: 3, text: paint(DIM, `style ${style}`) });
+  if (style && style.toLowerCase() !== 'default') add(3, `${ic(GLYPHS.style, COLORS.branch)}${paint(COLORS.muted, style)}`);
   const version = str(data?.version);
-  if (version) parts.push({ priority: 4, text: paint(DIM, `v${version}`) });
-  return fitParts(parts, SEP, max);
+  if (version) add(4, `${ic(GLYPHS.version, COLORS.muted)}${paint(COLORS.muted, `v${version}`)}`);
+  add(5, `${ic(GLYPHS.clock, COLORS.muted)}${paint(COLORS.muted, hhmm(new Date()))}`);
+
+  return parts;
 };
 
 // Gravedad global: 0 sano, 1 aviso, 2 crítico (contexto, límites o más de 200k tokens).
 const severity = (data) => {
   const ctx = ctxUsedPct(data);
-  const lefts = [limitLeft(data?.rate_limits?.five_hour), limitLeft(data?.rate_limits?.seven_day)].filter((v) => v !== null);
-  if (data?.exceeds_200k_tokens === true || (ctx !== null && ctx >= 80) || lefts.some((v) => v < 15)) return 2;
-  if ((ctx !== null && ctx >= 50) || lefts.some((v) => v < 40)) return 1;
-  return 0;
+  const states = [
+    ctx !== null ? ctxState(ctx) : 0,
+    ...[limitLeft(data?.rate_limits?.five_hour), limitLeft(data?.rate_limits?.seven_day)]
+      .filter((v) => v !== null)
+      .map(leftState),
+  ];
+  if (data?.exceeds_200k_tokens === true) return 2;
+  return Math.max(...states);
 };
 
 // Ensamblado del marco; todas las líneas miden `inner + FRAME_PADDING` celdas.
@@ -386,24 +490,44 @@ const makeFrame = (color, inner) => {
 const render = (data) => {
   const columns = Number.parseInt(process.env.COLUMNS, 10);
   const framed = !(columns > 0 && columns < MIN_FRAME_COLUMNS);
-  const inner = framed ? clamp((columns > 0 ? columns : DEFAULT_COLUMNS) - FRAME_PADDING, MIN_INNER, MAX_INNER) : columns;
 
   const right = buildPullRequest(data);
   const rightWidth = right ? cellWidth(right) : 0;
-  const titleMax = framed ? inner - 2 - (right ? rightWidth + 3 : 0) : inner - (right ? rightWidth + 1 : 0);
-  const title = buildTitle(data, titleMax);
-  const body = [
-    buildModelRow(data, inner),
-    buildContextRow(data, inner),
-    buildLimitRow(' 5h', data?.rate_limits?.five_hour, (d) => formatCountdown(d) || hhmm(d)),
-    buildLimitRow(' 7d', data?.rate_limits?.seven_day, (d) => `${DAYS[d.getDay()]} ${hhmm(d)}`),
+  const titleParts = buildTitleParts(data);
+  const modelParts = buildModelParts(data);
+  const contextParts = buildContextParts(data);
+  const metaParts = buildMetaParts(data);
+  const fixedRows = [
+    buildLimitRow(GLYPHS.five, '5h', data?.rate_limits?.five_hour, (d) => formatCountdown(d) || hhmm(d)),
+    buildLimitRow(GLYPHS.seven, '7d', data?.rate_limits?.seven_day, (d) => `${DAYS[d.getDay()]} ${hhmm(d)}`),
     buildSpendRow(data),
   ].filter(Boolean);
-  const meta = buildMeta(data, framed ? inner - 2 : inner);
+
+  // Espacio que el marco reserva junto al título y al pie (relleno mínimo y borde).
+  const titleReserve = framed ? 2 + (right ? rightWidth + 3 : 0) : right ? rightWidth + 1 : 0;
+  const metaReserve = framed ? 2 : 0;
+
+  let inner = columns;
+  if (framed) {
+    const base = clamp((columns > 0 ? columns : DEFAULT_COLUMNS) - FRAME_PADDING, MIN_INNER, MAX_INNER);
+    const required = Math.max(
+      minWidth(titleParts, ' ') + titleReserve,
+      minWidth(modelParts, SEP),
+      minWidth(contextParts, SEP),
+      minWidth(metaParts, SEP) + metaReserve,
+      ...fixedRows.map(cellWidth),
+    );
+    const cap = columns > 0 ? columns - FRAME_PADDING : Infinity;
+    inner = Math.max(base, Math.min(required, cap));
+  }
+
+  const title = fitParts(titleParts, ' ', inner - titleReserve);
+  const body = [fitParts(modelParts, SEP, inner), fitParts(contextParts, SEP, inner), ...fixedRows].filter(Boolean);
+  const meta = fitParts(metaParts, SEP, inner - metaReserve);
 
   if (!framed) return [right ? `${title} ${right}` : title, ...body, meta].filter(Boolean).join('\n');
 
-  const frame = makeFrame(FRAME_COLORS[severity(data)], inner);
+  const frame = makeFrame(STATE_COLORS[severity(data)], inner);
   return [frame.top(title, right), ...body.map(frame.row), frame.bottom(meta)].join('\n');
 };
 
