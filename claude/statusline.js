@@ -2,8 +2,8 @@
 // Status line HUD con marco (╭╮╰╯). Requiere una Nerd Font en el terminal.
 //   título  usuario ➜ proyecto, git, host, repo…                    PR #n
 //   fila 1  modelo · medidor de esfuerzo ◆ costo ◆ líneas ◆ duración
-//   fila 2  ctx barra % sobre la ventana total ◆ "203k/1M"
-//   fila 2b cmp barra % hasta la auto-compactación ◆ "203k/399k" (solo si hay auto-compact)
+//   fila 2  ctx barra % sobre la ventana total ◆ ▓░░░░ "203k/1M"
+//   fila 2b cmp barra % hasta la auto-compactación ◆ ▓▓▓░░ "203k/399k" (solo si hay auto-compact)
 //   fila 3  5h  barra % restante ◆ ▓▓░░░ tiempo transcurrido ↻ reinicio (color por uso), proyección de agotamiento
 //   fila 4  7d  barra % restante ◆ ▓▓░░░ tiempo transcurrido ↻ reinicio (color por uso), proyección de agotamiento
 //   fila 5  spend limit (solo con gateway)
@@ -46,8 +46,6 @@ const GLYPHS = {
   duration: '',
   api: '',
   ctx: '',
-  tokensTotal: '\uf1c0', // capacidad total del modelo (nf-fa-database)
-  tokensCompact: '\uf0e4', // avance hacia la compactación (nf-fa-tachometer)
   compact: '\uf066', // fila cmp (nf-fa-compress)
   cache: '',
   ttl: '',
@@ -186,6 +184,13 @@ const bar = (pct, colorAt) => {
 const contextBar = (used) => bar(used, (i) => STATE_COLORS[ctxState(((i + 0.5) * 100) / BAR_CELLS)]);
 // Límites: color sólido del estado.
 const solidBar = (pct, color) => bar(pct, () => color);
+
+// Medidor de progreso de texto (tamaño de letra): ▓ avance, ░ resto. `fraction` en 0..1.
+const SHADE_SEGMENTS = 5;
+const shadeMeter = (fraction, color) => {
+  const filled = Math.round(clamp(fraction, 0, 1) * SHADE_SEGMENTS);
+  return `${paint(color, '▓'.repeat(filled))}${paint(COLORS.empty, '░'.repeat(SHADE_SEGMENTS - filled))}`;
+};
 
 // 1000000 -> "1M", 200000 -> "200k".
 const formatSize = (n) => {
@@ -472,14 +477,14 @@ const buildModelParts = (data) => {
   return parts;
 };
 
-// Fila de rejilla "etiqueta barra %" + cifra de tokens con icono en el color del estado.
-const gridParts = (icon, label, pct, tokensIcon, tokensText, alert = '') => {
+// Fila de rejilla "etiqueta barra %" + medidor ▓░ y cifra de tokens en el color del estado.
+const gridParts = (icon, label, pct, tokensText, alert = '') => {
   const head = `${ic(icon, COLORS.accent)}${gridLabel(label)}`;
   if (pct === null) return [{ priority: 1, text: `${head} -` }];
   const state = ctxState(pct);
   const color = STATE_COLORS[state];
   const parts = [{ priority: 1, text: `${head} ${contextBar(pct)} ${paint(color, pct3(pct))}${stateFlag(state)}${alert}` }];
-  if (tokensText) parts.push({ priority: 2, text: `${ic(tokensIcon, color)}${paint(COLORS.muted, tokensText)}` });
+  if (tokensText) parts.push({ priority: 2, text: `${shadeMeter(pct / 100, color)} ${paint(COLORS.muted, tokensText)}` });
   return parts;
 };
 
@@ -488,9 +493,9 @@ const gridParts = (icon, label, pct, tokensIcon, tokensText, alert = '') => {
 const buildContextParts = (data) => {
   const alert = data?.exceeds_200k_tokens === true ? ` ${paint(COLORS.crit, '>200k')}` : '';
   const total = contextTotal(data);
-  if (total) return gridParts(GLYPHS.ctx, 'ctx', total.pct, GLYPHS.tokensTotal, `${total.used}/${total.size}`, alert);
+  if (total) return gridParts(GLYPHS.ctx, 'ctx', total.pct, `${total.used}/${total.size}`, alert);
   const budget = contextBudget(data);
-  return gridParts(GLYPHS.ctx, 'ctx', ctxUsedPct(data), GLYPHS.tokensTotal, budget && `${budget.used}/${budget.limit}`, alert);
+  return gridParts(GLYPHS.ctx, 'ctx', ctxUsedPct(data), budget && `${budget.used}/${budget.limit}`, alert);
 };
 
 // Fila cmp: uso hasta la auto-compactación ("51% ◆ 203k/399k"); null si no hay
@@ -498,7 +503,7 @@ const buildContextParts = (data) => {
 const buildCompactParts = (data) => {
   const budget = contextBudget(data);
   if (!budget || !budget.auto || !contextTotal(data)) return null;
-  return gridParts(GLYPHS.compact, 'cmp', ctxUsedPct(data), GLYPHS.tokensCompact, `${budget.used}/${budget.limit}`);
+  return gridParts(GLYPHS.compact, 'cmp', ctxUsedPct(data), `${budget.used}/${budget.limit}`);
 };
 
 // Fila del prompt cache con etiquetas en lenguaje claro; null si Claude Code no lo informa.
@@ -554,13 +559,8 @@ const buildCacheParts = (data) => {
 const USAGE_RAMP = [fg(45), fg(81), fg(229), fg(220), fg(214), fg(208), fg(203)];
 const usageColor = (used) => USAGE_RAMP[clamp(Math.floor((clamp(used, 0, 100) / 100) * USAGE_RAMP.length), 0, USAGE_RAMP.length - 1)];
 
-// Medidor de texto (tamaño de letra) del tiempo transcurrido de la ventana: ▓ pasado, ░ restante.
-const TIME_SEGMENTS = 5;
-const timeMeter = (reset, windowMs, color) => {
-  const elapsed = clamp(1 - (reset.getTime() - Date.now()) / windowMs, 0, 1);
-  const filled = Math.round(elapsed * TIME_SEGMENTS);
-  return `${paint(color, '▓'.repeat(filled))}${paint(COLORS.empty, '░'.repeat(TIME_SEGMENTS - filled))}`;
-};
+// Tiempo transcurrido de la ventana de un límite como medidor ▓░.
+const timeMeter = (reset, windowMs, color) => shadeMeter(1 - (reset.getTime() - Date.now()) / windowMs, color);
 
 // Reinicio de un límite: ↻ con color de la rampa y hora en gris.
 const resetLabel = (when, color) => (when ? `${paint(color, GLYPHS.reset)} ${paint(COLORS.muted, when)}` : '');
