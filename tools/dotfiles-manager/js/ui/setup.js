@@ -1,6 +1,8 @@
 // Pantallas previas a la app: instalar, permiso y asistente de clon (equipo nuevo).
 import { h, icon } from "./dom.js";
 import { btn, notice, chip } from "./components.js";
+import { DEP_LABEL, depSeverity } from "../deps.js";
+import { FONTS_RESTART_NOTE } from "../fonts.js";
 
 const frame = (...kids) => h("div", { class: "onboard" }, h("div", { class: "onboard-card" }, h("div", { class: "brand big" }, h("span", { class: "logo" }), h("span", null, "Dotfiles Manager")), ...kids));
 
@@ -29,11 +31,40 @@ const check = (label, st) => h("li", { class: `req ${st?.ok ? "ok" : st ? "bad" 
   h("span", { class: "req-icon" }, st ? icon(st.ok ? "check" : "alert", 14) : h("span", { class: "spinner" })),
   h("span", null, label), st?.detail ? h("span", { class: "muted small" }, st.detail) : null);
 
+/** Barra de pasos del asistente: en Windows incluye «Dependencias y fuentes» antes de los enlaces. */
+const stepsLine = (O, current) => {
+  const names = [["clone", "Clon"], ...(O.platform === "win32" ? [["deps", "Dependencias y fuentes"]] : []), ["link", "Enlaces"], ["done", "Listo"]];
+  const at = names.findIndex(([id]) => id === current);
+  return h("ol", { class: "steps-line" }, names.map(([, label], i) => h("li", { class: i < at ? "done" : i === at ? "on" : "" }, label)));
+};
+
 /** O = estado del asistente; A = acciones del asistente. */
 export function onboardScreen(O, A) {
+  if (O.step === "deps") {
+    const items = O.deps?.items || [];
+    const fonts = O.fonts;
+    const pendingFonts = (fonts?.items || []).filter((f) => f.state !== "installed");
+    const pending = items.filter((d) => d.state !== "ok").length + pendingFonts.length;
+    const loading = !O.deps && !O.fonts && !O.depsError;
+    return frame(
+      stepsLine(O, "deps"),
+      h("h1", null, "Dependencias y fuentes"),
+      h("p", { class: "muted" }, "El perfil de PowerShell usa oh-my-posh, los módulos de powershell/modules.json y las fuentes de powershell/fonts/. Se instalan solo para tu usuario, sin administrador."),
+      O.checks?.winget ? h("ul", { class: "reqs" }, check("winget", O.checks.winget)) : null,
+      loading ? h("p", { class: "muted" }, "Comprobando…") : h("div", { class: "dry tall" },
+        items.map((d) => h("div", { class: "dry-line" }, chip(depSeverity(d.state), DEP_LABEL[d.state]), h("span", { class: "op-path" }, d.version ? `${d.name} ${d.version}` : d.name))),
+        fonts?.empty ? h("p", { class: "muted small" }, "Sin fuentes en el repo (powershell/fonts/).")
+          : fonts?.items?.length ? h("div", { class: "dry-line" }, chip(pendingFonts.length ? "warn" : "ok", pendingFonts.length ? `${pendingFonts.length} por instalar` : "instaladas"), h("span", { class: "op-path" }, `${fonts.items.length} fuentes en powershell/fonts/`)) : null),
+      pendingFonts.length ? notice("info", FONTS_RESTART_NOTE) : null,
+      O.depsError ? notice("bad", O.depsError) : null,
+      O.error ? notice("bad", O.error) : null,
+      h("div", { class: "row gap" },
+        btn(pending ? "Instalar faltantes" : "Continuar", pending ? A.installMachine : A.toLink, { variant: "primary", iconName: "check", busy: O.busy, disabled: loading }),
+        pending ? btn("Omitir por ahora", A.toLink, { disabled: O.busy }) : null));
+  }
   if (O.step === "link") {
     return frame(
-      h("ol", { class: "steps-line" }, h("li", { class: "done" }, "Clon"), h("li", { class: "on" }, "Enlaces"), h("li", null, "Listo")),
+      stepsLine(O, "link"),
       h("h1", null, "Enlaza este equipo"),
       h("p", { class: "muted" }, "install.ps1 crea enlaces desde ~/.claude, ~/.codex y ~/.config/opencode hacia el clon. Esta es la simulación:"),
       O.dry ? h("div", { class: "dry tall" }, O.dry.lines.length
@@ -57,6 +88,7 @@ export function onboardScreen(O, A) {
     h("ul", { class: "reqs" },
       check("git", reqs.git),
       check("PowerShell 7 (pwsh)", reqs.pwsh),
+      O.platform === "win32" ? check("winget (oh-my-posh)", reqs.winget) : null,
       O.platform === "win32" ? check("Modo de desarrollador de Windows (enlaces simbólicos)", reqs.devmode) : null),
     btn("Clonar y continuar", A.clone, { variant: O.mode === "clone" ? "primary" : "", busy: O.busy && O.mode === "clone", disabled: reqs.git && !reqs.git.ok }));
   return frame(

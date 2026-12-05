@@ -55,8 +55,9 @@ async function apply(host, op) {
       return null;
     case "run": {
       let r = null;
-      // install.ps1 se ejecuta en un proceso independiente de la app: Windows puede impedirle a esta tocar AppData.
-      if (host.execOutside && isInstallOp(op)) {
+      // install.ps1 (y lo que pida `op.outside`, p. ej. fuentes y winget) se ejecuta en un proceso independiente de la app:
+      // Windows puede impedirle a esta tocar AppData o el registro.
+      if (host.execOutside && (op.outside || isInstallOp(op))) {
         r = await host.execOutside(op.file, op.args, { cwd: op.cwd, timeout: op.timeout });
         if (r.unavailable) r = null;
       }

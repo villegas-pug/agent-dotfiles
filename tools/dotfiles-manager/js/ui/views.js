@@ -205,7 +205,7 @@ export function linksView(S, A) {
         btn("Quitar enlaces", A.unlink, { iconName: "close" }),
         btn(bad.length ? `Enlazar ${bad.length} pendientes` : "Volver a enlazar", A.link, { variant: "primary", iconName: "link" }))),
     S.doctorError ? notice("bad", S.doctorError, btn("Pedir ayuda a Claude", () => A.rescue(installFailure(S.doctorError)), { small: true, iconName: "sync" })) : null,
-    getSkip().length ? notice("info", `La app omite ${getSkip().join(", ")} porque Windows le impide modificar AppData. Enlázalo desde tu terminal: pwsh -NoProfile -File "${S.repo}/install.ps1"`, btn("Gestionarlo desde la app otra vez", A.unskip, { small: true })) : null,
+    getSkip().length ? notice("info", `La app omite ${getSkip().join(", ")} porque Windows le impide modificar su destino en AppData. Enlázalo desde tu terminal: pwsh -NoProfile -File "${S.repo}/install.ps1"`, btn("Gestionarlo desde la app otra vez", A.unskip, { small: true })) : null,
     h("div", { class: "cols" },
       h("section", { class: "panel grow-panel" },
         h("div", { class: "panel-head" }, h("h2", null, "Auditoría (-Doctor)"), chip(bad.length ? "warn" : "ok", `${rows.length - bad.length} de ${rows.length} enlazados`)),

@@ -7,11 +7,13 @@ import {
   tomlStatements, agentKeptKeys, checkSkillCompat, validateOutput, criticalKeysIn,
 } from "../js/convert.js";
 import { diffLines, sideBySide, collapse, diffStats } from "../js/diff.js";
-import { parseDoctor, parseActionOutput, pwshArgs, setSkip, getSkip, setSkipSupported, withoutSkipped, isInstallOp } from "../js/links.js";
+import { parseDoctor, parseActionOutput, pwshArgs, setSkip, getSkip, setSkipSupported, withoutSkipped, isInstallOp, appDataSourcesIn, sourceLabel, psLinkRows } from "../js/links.js";
 import { parseStatusZ, suggestMessage, commitOps, branchPolicy, pushOp, WORK_BRANCH } from "../js/git.js";
 import { buildModel, wrapperOf, missingCreatable } from "../js/rules.js";
-import { planSkillSync, planCommandSync, planAgentSync, planCreate } from "../js/plans.js";
-import { summarize, explainRunError } from "../js/ops.js";
+import { planSkillSync, planCommandSync, planAgentSync, planCreate, planDeps, planFonts } from "../js/plans.js";
+import { summarize, explainRunError, execute } from "../js/ops.js";
+import { parseModules, depState, parseDepsReport, depCommand, explainDepsError, depsCheckScript, OH_MY_POSH } from "../js/deps.js";
+import { fontState, parseFontsReport, fontsArgs, FONTS_SCRIPT, wtFontFaces, faceInRepo } from "../js/fonts.js";
 import { aiOptions, parseJsonReply, MODELS } from "../js/ai.js";
 import { buildResolutionPlan, checkoutFlag, abortOp } from "../js/conflicts.js";
 import { conflictFiles, discardOps, pathsInText } from "../js/git.js";
@@ -442,6 +444,21 @@ test("ops: el error de punto de montaje en AppData indica ejecutar desde la term
   assert.equal(explainRunError("punto de montaje en C:/x", op), "punto de montaje en C:/x");
 });
 
+test("enlaces: el destino a omitir se deduce de la ruta que cita el error, no es siempre herdr", () => {
+  const rows = [
+    { state: "linked", target: "C:/Users/ana/.claude/settings.json", source: "claude/settings.json" },
+    { state: "missing", target: "C:/Users/ana/AppData/Roaming/herdr/config.toml", source: "herdr/config.toml" },
+    { state: "missing", target: "C:/Users/ana/AppData/Local/oh-my-posh/themes/jandedobbeleer.omp.json", source: "powershell/themes/jandedobbeleer.omp.json" },
+  ];
+  const tema = "Error en la operación de creación porque el nombre tiene al menos un punto de montaje: 'C:\\Users\\ana\\AppData\\Local\\oh-my-posh\\themes\\jandedobbeleer.omp.json'.";
+  assert.deepEqual(appDataSourcesIn(tema, rows), ["powershell/themes/jandedobbeleer.omp.json"]);
+  assert.deepEqual(appDataSourcesIn(tema.replace("Local\\oh-my-posh\\themes\\jandedobbeleer.omp.json", "Roaming\\herdr\\config.toml"), rows), ["herdr/config.toml"]);
+  assert.deepEqual(appDataSourcesIn("punto de montaje: 'C:\\Users\\ana\\AppData\\Local\\otro\\x.json'", rows), []);
+  assert.deepEqual(appDataSourcesIn("otro error en AppData/Roaming/herdr/config.toml", rows), []);
+  assert.equal(sourceLabel("herdr/config.toml"), "herdr");
+  assert.equal(sourceLabel("powershell/themes/jandedobbeleer.omp.json"), "jandedobbeleer.omp.json");
+});
+
 test("enlaces: -Skip solo cuando hay destinos omitidos y solo con caracteres seguros", () => {
   setSkip([]);
   assert.deepEqual(pwshArgs("F:/repo", ["-Doctor"]), ["-NoProfile", "-File", "F:/repo/install.ps1", "-Doctor"]);
@@ -463,4 +480,119 @@ test("enlaces: solo las operaciones de install.ps1 se ejecutan fuera del proceso
 
 test("util: stripAnsi quita los colores de PowerShell", () => {
   assert.equal(stripAnsi("\u001b[31;1mRemove-Item: \u001b[0mfallo"), "Remove-Item: fallo");
+});
+
+test("deps: modules.json solo deja pasar nombres y versiones seguros", () => {
+  const { mods, warnings } = parseModules(JSON.stringify([
+    { name: "posh-git", version: "1.1.0" }, { name: "x; calc", version: "1.0.0" }, { name: "z", version: "1.1.14 -Force" }, { name: "ok", version: 3 }, null,
+  ]));
+  assert.deepEqual(mods, [{ kind: "module", name: "posh-git", version: "1.1.0" }]);
+  assert.equal(warnings.length, 4);
+  assert.match(parseModules("no es json").warnings[0], /JSON/);
+  assert.match(parseModules("{}").warnings[0], /lista/);
+});
+
+test("deps: estado ok, missing y version-mismatch", () => {
+  const mod = { kind: "module", name: "z", version: "1.1.14" };
+  assert.equal(depState(mod, ["1.1.14"]), "ok");
+  assert.equal(depState(mod, ["1.0.0", "1.1.14"]), "ok");
+  assert.equal(depState(mod, ["1.0.0"]), "version-mismatch");
+  assert.equal(depState(mod, []), "missing");
+  assert.equal(depState(OH_MY_POSH, ["24.0.0"]), "ok");
+  assert.equal(depState(OH_MY_POSH, undefined), "missing");
+});
+
+test("deps: el informe del script se une con la lista de dependencias", () => {
+  const mods = [{ kind: "module", name: "posh-git", version: "1.1.0" }, { kind: "module", name: "z", version: "1.1.14" }];
+  const out = 'ruido\n{"modules":{"posh-git":"1.1.0","z":["1.0.0"]},"omp":[]}\n';
+  const r = parseDepsReport(out, mods);
+  assert.deepEqual(r.map((d) => [d.name, d.state]), [["oh-my-posh", "missing"], ["posh-git", "ok"], ["z", "version-mismatch"]]);
+  assert.throws(() => parseDepsReport("sin json", mods), /no devolvió datos/);
+  assert.ok(depsCheckScript(mods).includes("@('posh-git','z')"));
+});
+
+test("deps: comandos de instalación fijos y validados", () => {
+  assert.equal(depCommand({ kind: "module", name: "posh-git", version: "1.1.0" }), "Install-Module posh-git -RequiredVersion 1.1.0 -Scope CurrentUser -Force");
+  assert.match(depCommand(OH_MY_POSH), /^winget install JanDeDobbeleer\.OhMyPosh -s winget /);
+  assert.throws(() => depCommand({ kind: "module", name: "x; calc", version: "1.0.0" }), /no válido/);
+  assert.throws(() => depCommand({ kind: "winget", id: "Otro.Paquete" }), /no permitido/);
+});
+
+test("deps: errores de red de winget y PSGallery traen la alternativa manual", () => {
+  assert.match(explainDepsError("Error 0x80072eff: no se pudo conectar"), /Alternativa manual[\s\S]*\.msix/);
+  assert.match(explainDepsError("winget : The term 'winget' is not recognized"), /Instalador de aplicación/);
+  assert.match(explainDepsError("No match was found for the specified search criteria"), /PSGallery/);
+  assert.equal(explainDepsError("otro error"), "otro error");
+});
+
+test("deps: planDeps solo instala lo pendiente y fuera del proceso de la app", () => {
+  const items = [
+    { ...OH_MY_POSH, state: "missing" }, { kind: "module", name: "posh-git", version: "1.1.0", state: "ok" },
+    { kind: "module", name: "z", version: "1.1.14", state: "version-mismatch" },
+  ];
+  const plan = planDeps("F:/repo", items);
+  assert.equal(plan.ops.length, 2);
+  assert.ok(plan.ops.every((o) => o.verb === "run" && o.outside === true));
+  assert.deepEqual(plan.preview.map((p) => p.target), ["oh-my-posh", "z 1.1.14"]);
+});
+
+test("fuentes: estado a partir del nombre registrado y del hash", () => {
+  const base = { rel: "a.ttf", hash: "aa", registered: true };
+  assert.equal(fontState({ ...base, destHash: "aa" }), "installed");
+  assert.equal(fontState({ ...base, destHash: "bb" }), "outdated");
+  assert.equal(fontState({ ...base, destHash: null }), "missing");
+  assert.equal(fontState({ ...base, destHash: "aa", registered: false }), "missing");
+  assert.equal(fontState({ rel: "x.ttf", error: "ilegible" }), "error");
+  const r = parseFontsReport('[{"rel":"A/a.ttf","hash":"aa","destHash":null,"registered":false},{"rel":"b.otf","hash":"bb","destHash":"bb","registered":true}]');
+  assert.deepEqual(r.map((f) => f.state), ["missing", "installed"]);
+  assert.deepEqual(parseFontsReport("[]"), []);
+  assert.throws(() => parseFontsReport("Alguna ruta falló"), /Alguna ruta falló/);
+});
+
+test("fuentes: planFonts pasa la ruta por argumento y solo lista lo pendiente", () => {
+  const fonts = { items: [{ rel: "A/a.ttf", state: "missing" }, { rel: "b.otf", state: "installed" }, { rel: "c.ttc", state: "outdated" }] };
+  const plan = planFonts("F:/repo", fonts);
+  assert.deepEqual(plan.preview.map((p) => [p.label, p.target]), [["instalar", "A/a.ttf"], ["actualizar", "c.ttc"]]);
+  assert.equal(plan.ops[0].verb, "create");
+  assert.equal(plan.ops[0].text, FONTS_SCRIPT);
+  const run = plan.ops[1];
+  assert.equal(run.outside, true);
+  assert.deepEqual(run.args.slice(0, 2), ["-NoProfile", "-File"]);
+  assert.deepEqual(run.args.slice(3), ["-Mode", "install", "-Source", "F:/repo/powershell/fonts"]);
+  assert.equal(run.args[2], plan.ops[0].path);
+  assert.deepEqual(fontsArgs("C:/s.ps1", "check", "F:/mi repo").slice(-2), ["-Source", "F:/mi repo/powershell/fonts"]);
+  assert.ok(!FONTS_SCRIPT.includes("F:/"), "el script no lleva rutas incrustadas");
+});
+
+test("ops: `outside` ejecuta el comando en un proceso independiente de la app", async () => {
+  const calls = [];
+  const host = {
+    execOutside: async (f, a) => { calls.push(["outside", f]); return { code: 0, out: "", err: "" }; },
+    exec: async (f) => { calls.push(["inside", f]); return { code: 0, out: "", err: "" }; },
+  };
+  await execute(host, { ops: [{ verb: "run", file: "pwsh", args: ["-NoProfile", "-Command", "x"], outside: true }, { verb: "run", file: "pwsh", args: ["-Command", "y"] }] });
+  assert.deepEqual(calls, [["outside", "pwsh"], ["inside", "pwsh"]]);
+});
+
+test("powershell: fuentes que usa el fragmento de Windows Terminal y si están en el repo", () => {
+  const frag = JSON.stringify({ profiles: { defaults: { font: { face: "MesloLGS NF" } }, list: [{ name: "PS", font: { face: "FiraCode Nerd Font Mono" } }, { name: "otro" }, { font: { face: "MesloLGS NF" } }] } });
+  assert.deepEqual(wtFontFaces(frag), ["MesloLGS NF", "FiraCode Nerd Font Mono"]);
+  assert.deepEqual(wtFontFaces("{}"), []);
+  assert.deepEqual(wtFontFaces("no es json"), []);
+  const items = [{ family: "MesloLGS NF" }, { family: "Cascadia Code & Cascadia Mono" }, { rel: "sin-familia.ttf" }];
+  assert.equal(faceInRepo("meslolgs nf", items), true);
+  assert.equal(faceInRepo("Cascadia Mono", items), true);
+  assert.equal(faceInRepo("FiraCode Nerd Font Mono", items), false);
+  assert.equal(faceInRepo("MesloLGS NF", undefined), false);
+});
+
+test("powershell: solo las filas de la auditoría con origen bajo powershell/", () => {
+  const rows = [
+    { state: "linked", target: "C:/u/.claude/settings.json", source: "claude/settings.json" },
+    { state: "linked", target: "C:/u/Documents/PowerShell/p.ps1", source: "powershell/Microsoft.PowerShell_profile.ps1" },
+    { state: "missing", target: "C:/u/AppData/Local/oh-my-posh/themes/t.json", source: "powershell/themes/t.json" },
+    { state: "aviso", target: "C:/u/x", source: null },
+  ];
+  assert.deepEqual(psLinkRows(rows).map((r) => r.state), ["linked", "missing"]);
+  assert.deepEqual(psLinkRows(undefined), []);
 });

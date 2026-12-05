@@ -2,18 +2,21 @@
 import { createDesktopHost } from "./host.js";
 import { scanRepo, scanExternals, walk } from "./scan.js";
 import { buildModel, missingCreatable } from "./rules.js";
-import { doctor, dryRun, explainInstallError, pwshArgs, setSkip, getSkip, APPDATA_SOURCES } from "./links.js";
+import { doctor, dryRun, explainInstallError, pwshArgs, setSkip, getSkip, appDataSourcesIn, sourceLabel } from "./links.js";
 import { readStatus, fetchRemote, headVersion, suggestMessage, pullOp, pushOp, commitOps, cloneOp, branchPolicy, collectSnapshot, readConflicts, discardOps, WORK_BRANCH } from "./git.js";
 import { isDiverged, divergedFailure, planFailure, installFailure } from "./rescue.js";
 import { buildResolutionPlan, abortOp } from "./conflicts.js";
 import { execute } from "./ops.js";
+import { checkDeps, explainDepsError } from "./deps.js";
+import { readFonts, FONTS_RESTART_NOTE } from "./fonts.js";
 import {
-  planSkillSync, planCommandSync, planAgentSync, planEdit, planCreate, planCreateMissing, planAdopt, planInstall,
+  planSkillSync, planCommandSync, planAgentSync, planEdit, planCreate, planCreateMissing, planAdopt, planInstall, planDeps, planFonts,
 } from "./plans.js";
 import { join, norm, relTo, plural } from "./util.js";
 import { h, icon, timeAgo } from "./ui/dom.js";
 import { openSheet, toast, closeSheet, btn, chip } from "./ui/components.js";
 import { homeView, listView, linksView, gitView, activityView } from "./ui/views.js";
+import { powershellView, powershellPending } from "./ui/powershell.js";
 import { drawerView } from "./ui/detail.js";
 import { adaptBox } from "./ui/adapt.js";
 import { openRescue } from "./ui/rescue.js";
@@ -21,7 +24,7 @@ import { openConflicts } from "./ui/conflicts.js";
 import { installScreen, permissionScreen, onboardScreen } from "./ui/setup.js";
 
 const DEFAULT_REMOTE = "https://github.com/villegas-pug/agent-dotfiles.git";
-const ROUTES = ["inicio", "skills", "comandos", "agentes", "config", "enlaces", "git", "actividad"];
+const ROUTES = ["inicio", "skills", "comandos", "agentes", "config", "enlaces", "powershell", "git", "actividad"];
 const app = document.getElementById("app");
 const drawerRoot = document.getElementById("drawer-root");
 
@@ -33,13 +36,19 @@ const store = {
 const S = {
   host: null, platform: "", home: "", repo: "", route: "inicio",
   scan: null, cfg: {}, doctor: null, doctorError: null, git: null, gitError: null, externals: [], model: null,
+  deps: null, depsError: null, fonts: null, fontsError: null, machineLoaded: false, wtFragment: null, // dependencias y fuentes de la máquina (Windows)
   loading: false, fetching: false, fetchError: null, fetchedAt: 0, scannedAt: 0, error: null,
   filter: {}, query: "", drawer: null, activity: [], actSel: 0,
   page: {}, pageSize: {}, gitTab: null,
   gitSel: new Set(), gitKnown: new Set(), gitMsg: "", gitMsgTouched: false, gitPreview: null,
 };
 
-const isAppDataBlock = (text) => /(punto de montaje|mount point)/i.test(text) && /AppData/i.test(text);
+/** Botón «Omitir …» para un bloqueo de AppData, nombrando los destinos que de verdad fallan; null si no hay ninguno conocido. */
+function appDataSkip(text) {
+  const sources = appDataSourcesIn(text, S.doctor?.rows);
+  if (!sources.length) return null;
+  return { label: `Omitir ${sources.map(sourceLabel).join(", ")} y seguir enlazando`, run: () => A.skipAppData(sources) };
+}
 
 const settle = (p) => p.then((v) => [v, null], (e) => [null, String(e?.message || e)]);
 
@@ -67,6 +76,26 @@ async function refresh({ recheck = false } = {}) {
     S.loading = false;
     render();
   }
+  loadMachine(); // sin await: son procesos de pwsh más lentos y no deben retrasar la pantalla
+}
+
+/**
+ * Dependencias y fuentes de la máquina. Cuesta uno o dos procesos de pwsh (las fuentes, además, vía WMI), así que tras la
+ * primera lectura solo se repite al abrir PowerShell o con `force` (después de instalar). Comparte la ejecución en curso.
+ */
+let machineRun = null;
+function loadMachine({ force = false } = {}) {
+  if (machineRun) return machineRun;
+  if (S.platform !== "win32" || !S.repo || (S.machineLoaded && !force && S.route !== "powershell")) return Promise.resolve();
+  machineRun = (async () => {
+    const [[deps, dErr], [fonts, fErr]] = await Promise.all([settle(checkDeps(S.host, S.repo)), settle(readFonts(S.host, S.repo))]);
+    S.deps = deps; S.depsError = dErr ? explainDepsError(dErr) : null;
+    S.fonts = fonts; S.fontsError = fErr ? explainDepsError(fErr) : null;
+    S.wtFragment = await S.host.readText(join(S.repo, "powershell/windows-terminal.fragment.json")).catch(() => null);
+    S.machineLoaded = true;
+    render();
+  })().finally(() => { machineRun = null; });
+  return machineRun;
 }
 
 function rebuild() {
@@ -135,15 +164,14 @@ function logStart(title) {
 const previewLoader = (op) => async () => ({ before: (await S.host.readText(op.path)) ?? "", after: op.from ? (await S.host.readText(op.from)) ?? "" : op.text });
 
 function runPlan(plan, opts = {}) {
-  const { extra = null, confirmText = null, after = null, success = null } = opts;
+  const { extra = null, confirmText = null, after = null, success = null, explain = null } = opts;
   // «Adaptar con Claude» modifica el plan y reabre la hoja para que el diff y la confirmación reflejen el cambio.
   const aiBox = adaptBox(plan, () => { closeSheet(); runPlan(plan, opts); });
   openSheet(plan, {
     extra: [extra, aiBox], confirmText,
     onRescue: (error, failed) => A.rescue(planFailure(error, failed)),
     // Windows impide a la app tocar AppData: se ofrece omitir ese destino y seguir con el resto.
-    recover: (e) => (isAppDataBlock(e.message)
-      ? { label: "Omitir herdr y seguir enlazando", run: () => { A.skipAppData(); } } : null),
+    recover: (e) => appDataSkip(e.message),
     loadPreview: (op) => previewLoader(op)(),
     onApply: async () => {
       const entry = logStart(plan.title);
@@ -164,6 +192,7 @@ function runPlan(plan, opts = {}) {
       } catch (e) {
         entry.status = "error";
         render();
+        if (explain) e.message = explain(String(e.message || e)); // p. ej. alternativa manual cuando falla winget o PSGallery
         throw e;
       }
     },
@@ -172,7 +201,7 @@ function runPlan(plan, opts = {}) {
 
 /* ================= acciones ================= */
 function go(route) {
-  S.route = ROUTES.includes(route) ? route : "inicio";
+  S.route = ROUTES.includes(route) && (route !== "powershell" || S.platform === "win32") ? route : "inicio";
   if (location.hash !== `#${S.route}`) history.replaceState(null, "", `#${S.route}`);
   render();
   document.getElementById("content")?.focus({ preventScroll: true });
@@ -249,7 +278,7 @@ const A = {
     openRescue({
       failure, repo: S.repo, platform: S.platform,
       // Un bloqueo de AppData no tiene arreglo desde la app: se ofrece omitir ese destino y seguir con el resto.
-      action: isAppDataBlock(failure.error) ? { label: "Omitir herdr y seguir enlazando", run: () => A.skipAppData() } : null,
+      action: appDataSkip(failure.error),
       collect: () => collectSnapshot(S.host, S.repo, failure.error),
       apply: (plan) => runPlan(plan, { confirmText: `Aplicar ${plural(plan.ops.length, "paso", "pasos")}`, success: "Pasos de Claude aplicados.", after: () => fetchNow({ quiet: true }) }),
     });
@@ -275,10 +304,10 @@ const A = {
   },
 
   /** Marca los destinos de AppData como gestionados desde la terminal y rehace el enlazado con el resto. */
-  skipAppData() {
-    setSkip([...getSkip(), ...APPDATA_SOURCES]);
+  skipAppData(sources) {
+    setSkip([...getSkip(), ...sources]);
     store.set("dfm.skipLinks", JSON.stringify(getSkip()));
-    toast("herdr se enlazará desde tu terminal (pwsh -File install.ps1); la app lo omite.", "info");
+    toast(`${sources.map(sourceLabel).join(", ")} se enlazará desde tu terminal (pwsh -File install.ps1); la app lo omite.`, "info");
     A.refresh();
     A.link();
   },
@@ -304,6 +333,38 @@ const A = {
       runPlan(planInstall(S.repo, dry, { uninstall: true }), { confirmText: "Quitar enlaces", success: "Enlaces quitados." });
     } catch (e) { entry.remove(); installError(e); }
   },
+  /**
+   * Dependencias y fuentes: cada etapa muestra su vista previa y pide confirmación. `next` encadena la siguiente etapa
+   * cuando esta termina bien (se lanza tras cerrarse la hoja actual, que se cierra al volver `after`).
+   */
+  installDeps(next = null) {
+    if (!S.deps) return toast(S.depsError || "Aún se están comprobando las dependencias; inténtalo en unos segundos.", "info");
+    const pending = (S.deps?.items || []).filter((d) => d.state !== "ok");
+    if (!pending.length) return next ? next() : toast("Las dependencias ya están instaladas.", "info");
+    let plan;
+    try { plan = planDeps(S.repo, S.deps.items); } catch (e) { return toast(String(e.message || e), "bad"); }
+    runPlan(plan, {
+      confirmText: `Instalar ${plural(pending.length, "dependencia", "dependencias")}`, success: "Dependencias instaladas.", explain: explainDepsError,
+      after: async () => { await loadMachine({ force: true }); if (next) setTimeout(next, 0); },
+    });
+  },
+  installFonts(next = null) {
+    if (!S.fonts) return next ? next() : toast(S.fontsError || "Aún se están comprobando las fuentes; inténtalo en unos segundos.", "info");
+    if (S.fonts.empty) return next ? next() : toast("Sin fuentes en el repo (powershell/fonts/).", "info");
+    const pending = (S.fonts?.items || []).filter((f) => f.state !== "installed");
+    if (!pending.length) return next ? next() : toast("Las fuentes ya están instaladas.", "info");
+    runPlan(planFonts(S.repo, S.fonts), {
+      confirmText: `Instalar ${plural(pending.length, "fuente", "fuentes")}`, success: `Fuentes instaladas. ${FONTS_RESTART_NOTE}`,
+      after: async () => { await loadMachine({ force: true }); if (next) setTimeout(next, 0); },
+    });
+  },
+  async copyWt() {
+    try { await navigator.clipboard.writeText(S.wtFragment); toast("Fragmento copiado.", "ok"); }
+    catch { toast("No se pudo copiar: selecciona el texto del fragmento y cópialo a mano.", "bad"); }
+  },
+  installMissing() { A.installDeps(() => A.installFonts()); },
+  /** Dependencias → fuentes → enlaces, con una confirmación por etapa; cancelar una detiene la cadena. */
+  setupAll() { A.installDeps(() => A.installFonts(() => A.link())); },
   async adopt(ext) {
     try {
       const files = (await walk(S.host, ext.realPath)).map((f) => f.rel);
@@ -380,7 +441,7 @@ function toastBusy(text) {
 /* ================= render ================= */
 const NAV = [
   ["inicio", "Inicio", "home"], ["skills", "Skills", "skill"], ["comandos", "Comandos", "command"], ["agentes", "Agentes", "agent"],
-  ["config", "Configuración", "config"], ["enlaces", "Enlaces", "link"], ["git", "Git", "git"], ["actividad", "Actividad", "activity"],
+  ["config", "Configuración", "config"], ["enlaces", "Enlaces", "link"], ["powershell", "PowerShell", "terminal"], ["git", "Git", "git"], ["actividad", "Actividad", "activity"],
 ];
 
 function navCount(id) {
@@ -388,7 +449,7 @@ function navCount(id) {
   if (!m) return 0;
   return {
     skills: m.counts.skills.pending, comandos: m.counts.commands.pending, agentes: m.counts.agents.pending, config: m.counts.config.pending,
-    enlaces: m.unlinked.length, git: (S.git?.behind || 0) + (S.git?.files.length || 0),
+    enlaces: m.unlinked.length, powershell: powershellPending(S), git: (S.git?.behind || 0) + (S.git?.files.length || 0),
   }[id] || 0;
 }
 
@@ -404,6 +465,7 @@ function contentView() {
     case "agentes": return listView("agent", S, A);
     case "config": return listView("config", S, A);
     case "enlaces": return linksView(S, A);
+    case "powershell": return powershellView(S, A);
     case "git": return gitView(S, A);
     case "actividad": return activityView(S, A);
     default: return homeView(S, A);
@@ -463,7 +525,7 @@ function render() {
 
   const sidebar = h("nav", { class: "sidebar", "aria-label": "Secciones" },
     h("div", { class: "brand" }, h("span", { class: "logo", "aria-hidden": "true" }), h("span", null, "Dotfiles Manager")),
-    h("ul", null, NAV.map(([id, label, ic]) => {
+    h("ul", null, NAV.filter(([id]) => id !== "powershell" || S.platform === "win32").map(([id, label, ic]) => {
       const n = navCount(id);
       return h("li", null, h("a", { href: `#${id}`, class: S.route === id ? "on" : "", "aria-current": S.route === id ? "page" : null },
         icon(ic, 17), h("span", null, label), n ? h("span", { class: "count" }, String(n)) : null));
@@ -495,7 +557,15 @@ function renderDrawer() {
 }
 
 /* ================= arranque ================= */
-const O = { step: "choose", mode: "existing", path: "", remote: DEFAULT_REMOTE, dest: "", checks: null, busy: false, error: null, dry: null, platform: "" };
+const O = { step: "choose", mode: "existing", path: "", remote: DEFAULT_REMOTE, dest: "", checks: null, busy: false, error: null, dry: null, platform: "", deps: null, fonts: null, depsError: null };
+
+/** Paso «Dependencias y fuentes» del asistente: lee el estado y lo deja en O para pintarlo. */
+async function loadOnboardMachine() {
+  const [[deps, dErr], [fonts, fErr]] = await Promise.all([settle(checkDeps(S.host, S.repo)), settle(readFonts(S.host, S.repo))]);
+  O.deps = deps; O.fonts = fonts;
+  O.depsError = [dErr, fErr].filter(Boolean).map(explainDepsError).join("\n") || null;
+  renderOnboard();
+}
 
 async function validateRepo(p) {
   if (!p) return "Escribe la ruta del clon.";
@@ -517,13 +587,18 @@ function renderOnboard() { app.replaceChildren(onboardScreen(O, OA)); }
 
 async function runChecks() {
   const ex = (f, a) => S.host.exec(f, a, { timeout: 20000 });
-  const [gitV, pwshV] = await Promise.all([ex("git", ["--version"]), ex("pwsh", ["-NoProfile", "-Command", "$PSVersionTable.PSVersion.Major"])]);
+  const [gitV, pwshV, wingetV] = await Promise.all([
+    ex("git", ["--version"]), ex("pwsh", ["-NoProfile", "-Command", "$PSVersionTable.PSVersion.Major"]),
+    // winget es un alias de WindowsApps: se consulta a través de pwsh para que resuelva igual que en una terminal.
+    S.platform === "win32" ? ex("pwsh", ["-NoProfile", "-Command", "winget --version"]) : Promise.resolve(null),
+  ]);
   const major = Number(pwshV.out.trim());
   O.checks = {
     git: { ok: gitV.code === 0, detail: gitV.code === 0 ? gitV.out.trim() : "Instala git y reinicia la app." },
     pwsh: { ok: pwshV.code === 0 && major >= 7, detail: pwshV.code === 0 ? `versión ${major}` : "Instala PowerShell 7." },
   };
   if (S.platform === "win32") {
+    O.checks.winget = { ok: wingetV.code === 0, detail: wingetV.code === 0 ? wingetV.out.trim() : "Instala «Instalador de aplicación» (Microsoft Store) o su .msix desde el navegador." };
     const dm = await ex("pwsh", ["-NoProfile", "-Command", "(Get-ItemProperty -LiteralPath 'HKLM:\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\AppModelUnlock' -ErrorAction SilentlyContinue).AllowDevelopmentWithoutDevLicense"]);
     O.checks.devmode = { ok: dm.out.trim() === "1", detail: dm.out.trim() === "1" ? "activo" : "Actívalo en Configuración > Sistema > Para programadores." };
   }
@@ -551,14 +626,41 @@ const OA = {
       entry.status = "ok";
       S.repo = dest;
       store.set("dfm.repo", dest);
-      O.step = "link"; O.busy = false; O.dry = null; renderOnboard();
-      O.dry = await dryRun(S.host, dest);
+      O.busy = false;
+      if (S.platform === "win32") {
+        O.step = "deps"; O.deps = null; O.fonts = null; O.depsError = null; renderOnboard();
+        await loadOnboardMachine();
+      } else await OA.toLink();
     } catch (e) {
       entry.status = "error";
       O.error = /already exists|ya existe/i.test(e.message) ? `La carpeta ${dest} ya existe y no está vacía. Elige otra o usa «Ya tengo un clon».` : explainInstallError(e.message);
       O.busy = false;
     }
     renderOnboard();
+  },
+  /** Pasa al paso de enlaces y simula install.ps1. */
+  async toLink() {
+    O.step = "link"; O.busy = false; O.error = null; O.dry = null; renderOnboard();
+    try { O.dry = await dryRun(S.host, S.repo); } catch (e) { O.error = explainInstallError(e.message); }
+    renderOnboard();
+  },
+  /** Instala todo lo pendiente de dependencias y fuentes; el botón de la pantalla, que lista lo que se hará, es la confirmación. */
+  async installMachine() {
+    O.busy = true; O.error = null; renderOnboard();
+    const entry = logStart("Dependencias y fuentes");
+    try {
+      const ops = [];
+      if (O.deps?.items.some((d) => d.state !== "ok")) ops.push(...planDeps(S.repo, O.deps.items).ops);
+      if (O.fonts?.items?.some((f) => f.state !== "installed")) ops.push(...planFonts(S.repo, O.fonts).ops);
+      await execute(S.host, { ops }, (op, st, d) => { entry.steps.push({ label: op.label || op.rel, status: st, detail: st === "error" ? String(d?.message || d) : "" }); });
+      entry.status = "ok";
+      await OA.toLink();
+    } catch (e) {
+      entry.status = "error";
+      O.error = explainDepsError(String(e.message || e));
+      O.busy = false;
+      renderOnboard();
+    }
   },
   async install() {
     O.busy = true; O.error = null; renderOnboard();

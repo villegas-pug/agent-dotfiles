@@ -27,6 +27,9 @@ export function parseDoctor(out) {
   return rows;
 }
 
+/** Filas de la auditoría que pertenecen al perfil y al tema de PowerShell (origen bajo `powershell/`). Pura. */
+export const psLinkRows = (rows) => (rows || []).filter((r) => r.source && r.source.startsWith("powershell/"));
+
 const VERBS = {
   "would-link": "enlazar", "would-replace": "reemplazar", "would-unlink": "quitar enlace", "would-materialize": "materializar como copia",
   linked: "enlazado", unlinked: "enlace quitado", materialized: "materializado", OK: "ya enlazado", skip: "omitido",
@@ -50,8 +53,19 @@ export const setSkipSupported = (on) => { skipSupported = !!on; };
 export const withoutSkipped = (rows) => rows.filter((r) => !skipSources.includes(r.source));
 export const setSkip = (list) => { skipSources = [...new Set((list || []).filter((s) => /^[A-Za-z0-9_./-]+$/.test(s)))]; };
 export const getSkip = () => [...skipSources];
-/** Destinos que la app no puede modificar en Windows: el error cita «punto de montaje» bajo AppData. */
-export const APPDATA_SOURCES = ["herdr/config.toml"];
+/**
+ * Orígenes del mapeo cuyo destino (bajo AppData) cita el error de «punto de montaje»: son los que la app no puede modificar.
+ * Se deducen de las filas de auditoría; si el error no cita ninguno conocido, devuelve []. Pura.
+ */
+export function appDataSourcesIn(text, rows) {
+  const t = norm(text).toLowerCase();
+  if (!/(punto de montaje|mount point)/i.test(t) || !/appdata/i.test(t)) return [];
+  const found = (rows || []).filter((r) => r.source && /\/AppData\//i.test(r.target) && t.includes(r.target.toLowerCase())).map((r) => r.source);
+  return [...new Set(found)];
+}
+
+/** Nombre corto de un origen para botones y avisos: «herdr», «jandedobbeleer.omp.json». */
+export const sourceLabel = (source) => (/^herdr\//.test(source) ? "herdr" : String(source).split("/").pop());
 
 export const pwshArgs = (repo, flags = []) => ["-NoProfile", "-File", join(repo, "install.ps1"), ...flags, ...(skipSources.length && skipSupported ? ["-Skip", skipSources.join(",")] : [])];
 

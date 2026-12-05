@@ -5,6 +5,8 @@ import {
   skillTemplate, commandTemplate, checkSkillCompat, validateOutput,
 } from "./convert.js";
 import { pwshArgs } from "./links.js";
+import { depCommand } from "./deps.js";
+import { FONTS_SCRIPT, FONTS_RESTART_NOTE, newFontsScriptPath, fontsArgs } from "./fonts.js";
 
 export const HARNESS = { oc: "OpenCode", cx: "Codex", cl: "Claude Code" };
 
@@ -150,6 +152,39 @@ export function planAdopt(ext, files, repo) {
   ops.push({ verb: "run", file: "pwsh", args: pwshArgs(repo), cwd: repo, label: "install.ps1 (enlazar)", timeout: 120000 });
   const warnings = ext.isLink ? [`${ext.display} es un enlace gestionado por otra herramienta (${ext.realPath}). Tras adoptarla, esa herramienta ya no la actualizará aquí.`] : [];
   return { title: `Adoptar ${ext.name} al repo`, ops, warnings, notes: ["Queda lista para commit en la sección Git."] };
+}
+
+/** Instala solo lo que falta o tiene otra versión. `outside`: winget instala bajo AppData, que la app puede no poder tocar. */
+export function planDeps(repo, items) {
+  const pending = items.filter((d) => d.state !== "ok");
+  return {
+    title: "Instalar dependencias de PowerShell",
+    ops: pending.map((d) => {
+      const command = depCommand(d);
+      return { verb: "run", file: "pwsh", args: ["-NoProfile", "-Command", command], cwd: repo, label: command, timeout: 600000, outside: true };
+    }),
+    previewTitle: "Se instalará",
+    preview: pending.map((d) => ({ verb: "would-install", label: d.state === "version-mismatch" ? "otra versión" : "instalar", target: d.version ? `${d.name} ${d.version}` : d.name })),
+    warnings: ["Descarga de winget o PSGallery: necesita red. Si falla por TLS o proxy, la hoja indica la alternativa manual."],
+    notes: ["Los módulos se instalan para tu usuario (-Scope CurrentUser); no hace falta administrador."],
+  };
+}
+
+/** Instala TODAS las fuentes del repo que falten o estén desactualizadas, con un script temporal que se muestra en «Ver cambio». */
+export function planFonts(repo, fonts) {
+  const pending = fonts.items.filter((f) => f.state !== "installed");
+  const script = newFontsScriptPath();
+  return {
+    title: "Instalar fuentes del repo",
+    ops: [
+      { verb: "create", path: script, text: FONTS_SCRIPT, rel: "script temporal de instalación de fuentes" },
+      { verb: "run", file: "pwsh", args: fontsArgs(script, "install", repo), cwd: repo, label: `Instalar ${pending.length} fuentes (por usuario)`, timeout: 180000, outside: true },
+    ],
+    previewTitle: "Se copiarán y registrarán",
+    preview: pending.map((f) => ({ verb: "would-copy", label: f.state === "outdated" ? "actualizar" : "instalar", target: f.rel })),
+    warnings: [],
+    notes: ["Se instalan solo para tu usuario (carpeta Fonts de AppData y registro HKCU); no se desinstala ninguna fuente.", FONTS_RESTART_NOTE],
+  };
 }
 
 export function planInstall(repo, dry, { uninstall = false } = {}) {

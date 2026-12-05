@@ -106,6 +106,10 @@ winget install JanDeDobbeleer.OhMyPosh
 Get-Content powershell/modules.json | ConvertFrom-Json | ForEach-Object { Install-Module $_.name -RequiredVersion $_.version -Scope CurrentUser -Force }
 ```
 
+**Con Dotfiles Manager** (menú **PowerShell**, solo en Windows, o el paso equivalente del asistente de equipo nuevo) no hace falta nada de lo anterior a mano: audita `oh-my-posh`, los módulos y las fuentes, y con «Instalar faltantes» instala lo pendiente tras mostrar la lista y pedir confirmación («Configurar todo» añade los enlaces, con una confirmación por etapa).
+
+**Fuentes (`powershell/fonts/`)**: deja ahí los `.ttf`, `.otf` y `.ttc` (admite subcarpetas, p. ej. `powershell/fonts/FiraCode/`; los nombres de archivo no deben repetirse). La app instala todas **por usuario, sin administrador**: las copia a `%LOCALAPPDATA%\Microsoft\Windows\Fonts` y las registra en `HKCU:\Software\Microsoft\Windows NT\CurrentVersion\Fonts`. Es idempotente (compara nombre y hash) y **nunca desinstala** ninguna fuente. Reinicia las apps que ya estuvieran abiertas para ver las nuevas. Si la carpeta no existe o está vacía, la app muestra «Sin fuentes en el repo» y sigue.
+
 `powershell/windows-terminal.fragment.json` es solo el fragmento (fuentes y perfil de pwsh) para fusionar a mano en el `settings.json` de Windows Terminal; el archivo completo contiene perfiles propios de cada equipo y no se enlaza.
 
 ### Comandos de Claude Code
@@ -144,8 +148,9 @@ Las skills `git-push-cloud` y `kill-session-processes` también tienen entradas 
 - **Inicio**: estado de los tres tramos (GitHub → clon → este equipo) y lista de lo que requiere atención.
 - **Skills, Comandos, Agentes, Configuración**: cada elemento frente a OpenCode, Codex y Claude Code, con diff lado a lado y botones para sincronizar en la dirección elegida, crear, editar y crear lo que falta.
 - **Enlaces**: `install.ps1 -Doctor`, enlazar o quitar enlaces (siempre tras ver el `-DryRun`) y adoptar al repo las skills que aparecen en un equipo fuera de él.
+- **PowerShell** (solo Windows): dependencias (`oh-my-posh` y módulos), fuentes de `powershell/fonts/`, estado del perfil y del tema, y el fragmento de Windows Terminal (se copia para fusionarlo a mano; la app no lo modifica).
 - **Git**: comprobar GitHub, traer cambios, crear commits y publicarlos.
-- **Equipo nuevo**: asistente que clona el repo, comprueba `git`, `pwsh` y el Modo Desarrollador, y enlaza.
+- **Equipo nuevo**: asistente que clona el repo, comprueba `git`, `pwsh`, `winget` y el Modo Desarrollador, instala dependencias y fuentes (Windows) y enlaza.
 
 Toda escritura muestra antes un plan con sus diffs; lo reemplazado va a la papelera y cada paso queda en Actividad. Se instala desde el artefacto en Claude Desktop con «Instalar como app» y necesita el permiso de acceso completo. La fuente y su especificación (`SPEC.md`) están en `tools/dotfiles-manager/`; las pruebas de la lógica se ejecutan con `node --test` dentro de `tools/dotfiles-manager/`. Servida en `localhost` sin Claude, la app abre un modo demo con datos simulados.
 

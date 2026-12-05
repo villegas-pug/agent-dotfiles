@@ -230,7 +230,7 @@ export function openSheet(plan, { loadPreview, onApply, extra = null, confirmTex
       blocked ? notice("bad", "El resultado no es válido para el harness destino, por eso no se puede aplicar:", h("ul", { class: "plain-list" }, plan.errors.map((e) => h("li", null, e)))) : null,
       (plan.warnings || []).map((w) => notice("warn", w)),
       (plan.notes || []).map((n) => notice("info", n)),
-      plan.preview?.length ? h("div", { class: "dry" }, h("h3", null, "Simulación de install.ps1"),
+      plan.preview?.length ? h("div", { class: "dry" }, h("h3", null, plan.previewTitle || "Simulación de install.ps1"),
         plan.preview.map((l) => h("div", { class: "dry-line" }, chip(l.verb.startsWith("would") ? "warn" : "ok", l.label), h("span", { class: "op-path" }, l.target)))) : null,
       extra,
       plan.critical ? h("label", { class: "ack" }, h("input", { type: "checkbox", id: "ack-critical", onchange: (e) => { ack = e.target.checked; apply.disabled = !ack || blocked; } }),

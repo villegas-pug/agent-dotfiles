@@ -51,6 +51,9 @@ function fixture() {
   for (const d of ["opencode/agents", "codex/agents", "claude/agents"]) put(`${REPO}/${d}/.gitkeep`, "");
   put(`${REPO}/AGENTS.md`, "# Global Agent Rules\n");
   put(`${REPO}/install.ps1`, "# install.ps1\n");
+  put(`${REPO}/powershell/windows-terminal.fragment.json`, JSON.stringify({ profiles: { defaults: { cursorShape: "filledBox", font: { face: "MesloLGS NF", weight: "semi-bold" } }, list: [{ guid: "{574e775e-4f2a-5b96-ac1e-a2962a402336}", name: "PowerShell", source: "Windows.Terminal.PowershellCore", font: { face: "FiraCode Nerd Font Mono" } }] } }, null, 2));
+  put(`${REPO}/powershell/modules.json`, JSON.stringify([{ name: "posh-git", version: "1.1.0" }, { name: "Terminal-Icons", version: "0.11.0" }, { name: "z", version: "1.1.14" }], null, 2));
+  for (const f of ["FiraCode/FiraCodeNerdFont-Regular.ttf", "FiraCode/FiraCodeNerdFont-Bold.ttf", "Meslo/MesloLGS NF Regular.ttf"]) put(`${REPO}/powershell/fonts/${f}`, "demo-font");
   put(`${REPO}/claude/settings.json`, '{\n  "model": "haiku"\n}\n');
   put(`${REPO}/tools/dotfiles-manager/dotfiles-manager.json`, JSON.stringify({ intentionalDivergences: ["skill:prompt-augmenter"] }));
   put(`${HOME}/.agents/skills/herdr/SKILL.md`, skillMd("herdr", "Controla Herdr, un multiplexor de terminal para agentes."));
@@ -64,7 +67,7 @@ const CONFIG_LINKS = [
   ["opencode/commands", ".config/opencode/commands"], ["opencode/themes", ".config/opencode/themes"],
   ["claude/agents", ".claude/agents"], ["claude/commands", ".claude/commands"], ["claude/statusline.js", ".claude/statusline.js"],
   ["claude/settings.json", ".claude/settings.json"], ["opencode/opencode.jsonc", ".config/opencode/opencode.jsonc"],
-  ["opencode/dcp.jsonc", ".config/opencode/dcp.jsonc"], ["herdr/config.toml", "AppData/Roaming/herdr/config.toml"],
+  ["opencode/dcp.jsonc", ".config/opencode/dcp.jsonc"], ["herdr/config.toml", "AppData/Roaming/herdr/config.toml"], ["powershell/Microsoft.PowerShell_profile.ps1", "Documents/PowerShell/Microsoft.PowerShell_profile.ps1"], ["powershell/themes/jandedobbeleer.omp.json", "AppData/Local/oh-my-posh/themes/jandedobbeleer.omp.json"],
 ];
 
 export function createMockHost() {
@@ -97,7 +100,7 @@ export function createMockHost() {
   const doctorOut = () => {
     const out = [];
     for (const [src, tgt] of CONFIG_LINKS) {
-      out.push(src === "herdr/config.toml" ? `WARN ${HOME}/${tgt} (missing; origen esperado: ${src})` : `OK ${HOME}/${tgt} -> ${src}`);
+      out.push(src === "herdr/config.toml" || src.startsWith("powershell/themes/") ? `WARN ${HOME}/${tgt} (missing; origen esperado: ${src})` : `OK ${HOME}/${tgt} -> ${src}`);
     }
     for (const k of files.keys()) {
       const m = k.match(new RegExp(`^${REPO}/opencode/skills/([^/]+)/SKILL\\.md$`));
@@ -106,6 +109,18 @@ export function createMockHost() {
     }
     return out.join("\n");
   };
+
+  // Dependencias y fuentes simuladas: un módulo ausente, uno con otra versión y una fuente ya instalada, para ver todos los estados.
+  const machine = {
+    omp: [],
+    modules: { "posh-git": ["1.1.0"], "Terminal-Icons": ["0.10.0"], z: [] },
+    fonts: new Map([["Meslo/MesloLGS NF Regular.ttf", true]]),
+  };
+  const fontsReport = () => JSON.stringify([...files.keys()].filter((k) => k.startsWith(`${REPO}/powershell/fonts/`)).sort().map((k) => {
+    const rel = k.slice(`${REPO}/powershell/fonts/`.length);
+    const on = machine.fonts.get(rel);
+    return { rel, family: rel.startsWith("Meslo") ? "MesloLGS NF" : "FiraCode Nerd Font Mono", regName: `${rel} (TrueType)`, hash: "aa", destHash: on ? "aa" : null, registered: !!on };
+  }));
 
   return {
     kind: "mock",
@@ -152,6 +167,19 @@ export function createMockHost() {
         if (a.includes("-DryRun")) {
           const lines = doctorOut().split("\n").filter((l) => l.startsWith("WARN")).map((l) => l.replace(/^WARN (.+?) \((\w+);.*$/, "would-link $1 ($2; reemplazo sin respaldo)"));
           return ok(lines.join("\n"));
+        }
+        const cmd = a[a.indexOf("-Command") + 1] || "";
+        if (a.includes("-Command") && cmd.includes("Get-Module")) return ok(JSON.stringify({ modules: machine.modules, omp: machine.omp }));
+        if (a.includes("-Command") && cmd.startsWith("winget install")) { await delay(600); machine.omp = ["24.0.0"]; return ok(); }
+        if (a.includes("-Command") && cmd === "winget --version") return ok("v1.9.25200\n");
+        const mod = cmd.match(/^Install-Module (\S+) -RequiredVersion (\S+)/);
+        if (mod) { await delay(600); machine.modules[mod[1]] = [mod[2]]; return ok(); }
+        if (a.includes("-Mode")) {
+          const mode = a[a.indexOf("-Mode") + 1];
+          if (mode === "check") return ok(fontsReport());
+          await delay(800);
+          for (const k of files.keys()) if (k.startsWith(`${REPO}/powershell/fonts/`)) machine.fonts.set(k.slice(`${REPO}/powershell/fonts/`.length), true);
+          return ok("installed");
         }
         if (a.includes("-Command")) return ok("7\n");
         for (const k of files.keys()) { const m = k.match(new RegExp(`^${REPO}/opencode/skills/([^/]+)/`)); if (m) linked.add(m[1]); }
