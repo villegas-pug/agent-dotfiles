@@ -3,7 +3,7 @@ import type { EngineInterface } from 'claude-code'
 import type { Busy, Confirm, DiffView, Notice, PaneView, RepoSnapshot, Suggestion, SyncStatus } from '../../types'
 import { evaluate, type Plan } from '../domain/recommend'
 import { countKinds } from '../git/parse'
-import { selectedFiles } from '../git/operations'
+import { discardTargets, selectedFiles } from '../git/operations'
 import { getBusy, getConfirm, getDiff, getDiffKey, getDraft, getFocusHint, getIsGenerating, getNotice, getNow, getSnapshot, getSuggestion, getSync, getToggled, getView } from '../state'
 
 export type ViewModel = {
@@ -42,7 +42,7 @@ export async function loadViewModel($: EngineInterface): Promise<ViewModel | nul
     counts: countKinds(snap.files),
     selectedCount,
     toggled,
-    plan: evaluate(snap, selectedCount),
+    plan: evaluate(snap, selectedCount, discardTargets(snap, toggled).length),
     sync,
     suggestion,
     message: draft ?? suggestion?.message ?? null,

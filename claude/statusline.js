@@ -2,7 +2,8 @@
 // Status line HUD con marco (╭╮╰╯). Requiere una Nerd Font en el terminal.
 //   título  usuario ➜ proyecto, git, host, repo…                    PR #n
 //   fila 1  modelo · medidor de esfuerzo ◆ costo ◆ líneas ◆ duración
-//   fila 2  ctx barra %/máx del modelo (24%/1M) ◆ "79k/397k" tokens en uso / límite (mismo denominador que el %)
+//   fila 2  ctx barra % sobre la ventana total ◆ "203k/1M"
+//   fila 2b cmp barra % hasta la auto-compactación ◆ "203k/399k" (solo si hay auto-compact)
 //   fila 3  5h  barra % restante ◆ ▓▓░░░ tiempo transcurrido ↻ reinicio (color por uso), proyección de agotamiento
 //   fila 4  7d  barra % restante ◆ ▓▓░░░ tiempo transcurrido ↻ reinicio (color por uso), proyección de agotamiento
 //   fila 5  spend limit (solo con gateway)
@@ -45,7 +46,9 @@ const GLYPHS = {
   duration: '',
   api: '',
   ctx: '',
-  tokens: '',
+  tokensTotal: '\uf1c0', // capacidad total del modelo (nf-fa-database)
+  tokensCompact: '\uf0e4', // avance hacia la compactación (nf-fa-tachometer)
+  compact: '\uf066', // fila cmp (nf-fa-compress)
   cache: '',
   ttl: '',
   five: '',
@@ -325,6 +328,14 @@ const contextBudget = (data) => {
   return { used: formatTokens(used), limit: formatTokens(limit), auto };
 };
 
+// Uso sobre la ventana total del modelo (como Codex/OpenCode): { pct, used, size } o null.
+const contextTotal = (data) => {
+  const used = num(data?.context_window?.total_input_tokens);
+  const size = num(data?.context_window?.context_window_size);
+  if (used === null || used < 0 || size === null || size <= 0) return null;
+  return { pct: clamp(Math.round((used / size) * 100), 0, 100), used: formatTokens(used), size: formatTokens(size) };
+};
+
 // Medidor de esfuerzo "▰▰▰▱▱ high"; nivel desconocido: solo el texto.
 const effortMeter = (level) => {
   const style = EFFORTS[level];
@@ -461,35 +472,33 @@ const buildModelParts = (data) => {
   return parts;
 };
 
-// Fila 2: contexto (barra, %, tamaño, tokens) | prompt cache.
-const buildContextParts = (data) => {
-  const parts = [];
-  const label = `${ic(GLYPHS.ctx, COLORS.accent)}${gridLabel('ctx')}`;
-  const used = ctxUsedPct(data);
-  if (used !== null) {
-    const state = ctxState(used);
-    const alert = data?.exceeds_200k_tokens === true ? ` ${paint(COLORS.crit, '>200k')}` : '';
-    // Tokens máximos que soporta el modelo como sufijo del %: "24%/1M" (no mueve la columna).
-    const size = formatTokens(num(data?.context_window?.context_window_size));
-    const sizeText = size && size !== '0' ? paint(COLORS.muted, `/${size}`) : '';
-    parts.push({
-      priority: 1,
-      text: `${label} ${contextBar(used)} ${paint(STATE_COLORS[state], pct3(used))}${sizeText}${stateFlag(state)}${alert}`,
-    });
-  } else {
-    parts.push({ priority: 1, text: `${label} -` });
-  }
-
-  // Tokens en contexto sobre el mismo límite que el % (auto-compact o ventana): "79k/397k".
-  const budget = contextBudget(data);
-  if (budget) {
-    parts.push({
-      priority: 2,
-      text: `${ic(GLYPHS.tokens, COLORS.muted)}${paint(COLORS.muted, `${budget.used}/${budget.limit}`)}`,
-    });
-  }
-
+// Fila de rejilla "etiqueta barra %" + cifra de tokens con icono en el color del estado.
+const gridParts = (icon, label, pct, tokensIcon, tokensText, alert = '') => {
+  const head = `${ic(icon, COLORS.accent)}${gridLabel(label)}`;
+  if (pct === null) return [{ priority: 1, text: `${head} -` }];
+  const state = ctxState(pct);
+  const color = STATE_COLORS[state];
+  const parts = [{ priority: 1, text: `${head} ${contextBar(pct)} ${paint(color, pct3(pct))}${stateFlag(state)}${alert}` }];
+  if (tokensText) parts.push({ priority: 2, text: `${ic(tokensIcon, color)}${paint(COLORS.muted, tokensText)}` });
   return parts;
+};
+
+// Fila ctx: uso sobre la ventana total del modelo ("20% ◆ 203k/1M"). Sin tamaño de ventana,
+// cae al % de Claude Code con su propio denominador.
+const buildContextParts = (data) => {
+  const alert = data?.exceeds_200k_tokens === true ? ` ${paint(COLORS.crit, '>200k')}` : '';
+  const total = contextTotal(data);
+  if (total) return gridParts(GLYPHS.ctx, 'ctx', total.pct, GLYPHS.tokensTotal, `${total.used}/${total.size}`, alert);
+  const budget = contextBudget(data);
+  return gridParts(GLYPHS.ctx, 'ctx', ctxUsedPct(data), GLYPHS.tokensTotal, budget && `${budget.used}/${budget.limit}`, alert);
+};
+
+// Fila cmp: uso hasta la auto-compactación ("51% ◆ 203k/399k"); null si no hay
+// auto-compactación (el límite coincide con la ventana) o si ctx ya cayó al % de Claude Code.
+const buildCompactParts = (data) => {
+  const budget = contextBudget(data);
+  if (!budget || !budget.auto || !contextTotal(data)) return null;
+  return gridParts(GLYPHS.compact, 'cmp', ctxUsedPct(data), GLYPHS.tokensCompact, `${budget.used}/${budget.limit}`);
 };
 
 // Fila del prompt cache con etiquetas en lenguaje claro; null si Claude Code no lo informa.
@@ -658,6 +667,7 @@ const render = (data) => {
   const titleParts = buildTitleParts(data);
   const modelParts = buildModelParts(data);
   const contextParts = buildContextParts(data);
+  const compactParts = buildCompactParts(data);
   const metaParts = buildMetaParts(data);
   const cacheParts = buildCacheParts(data);
   const fixedRows = [
@@ -677,6 +687,7 @@ const render = (data) => {
       minWidth(titleParts, ' ') + titleReserve,
       minWidth(modelParts, SEP),
       minWidth(contextParts, SEP),
+      compactParts ? minWidth(compactParts, SEP) : 0,
       cacheParts ? minWidth(cacheParts, SEP) : 0,
       minWidth(metaParts, SEP) + metaReserve,
       ...fixedRows.map((row) => cellWidth(row.text)),
@@ -691,7 +702,8 @@ const render = (data) => {
     extra && (!(inner > 0) || cellWidth(text + extra) <= inner) ? text + extra : text,
   );
   const cacheRow = cacheParts ? fitParts(cacheParts, SEP, inner) : null;
-  const body = [fitParts(modelParts, SEP, inner), fitParts(contextParts, SEP, inner), ...limitRows, cacheRow].filter(Boolean);
+  const compactRow = compactParts ? fitParts(compactParts, SEP, inner) : null;
+  const body = [fitParts(modelParts, SEP, inner), fitParts(contextParts, SEP, inner), compactRow, ...limitRows, cacheRow].filter(Boolean);
   const meta = fitParts(metaParts, SEP, inner - metaReserve);
 
   // Divisor entre el título y la fila del modelo: ├───┤ con marco; regla tenue sin él.

@@ -19,6 +19,7 @@ const ACTION_ORDER: readonly GitAction[] = ['pull', 'commit', 'push', 'commitPus
 function actionColor(p: Palette, action: GitAction): string {
   if (action === 'pull') return p.incoming
   if (action === 'push' || action === 'publish') return p.outgoing
+  if (action === 'discard') return p.deleted
   return p.accent
 }
 
@@ -253,7 +254,7 @@ function hintText(ctx: Ctx): string {
 }
 
 export function actionsRow(ctx: Ctx) {
-  const { Box, Text, Progress } = ctx.ui
+  const { Box, Text, Button, Progress } = ctx.ui
   const { p, vm } = ctx
   if (vm.busy) return <Progress label={vm.busy.label} color={p.accent} />
   const confirm = confirmRow(ctx)
@@ -264,9 +265,13 @@ export function actionsRow(ctx: Ctx) {
     <Box flexDirection="column">
       <Box flexDirection="row" flexWrap="wrap" columnGap={1}>
         {order.map(action => actionButton(ctx, action, vm.plan.gates[action]))}
+        {actionButton(ctx, 'discard', vm.plan.gates.discard)}
       </Box>
       <Text color={p.muted} wrap="truncate-end">{hintText(ctx)}</Text>
       {vm.notice ? <Text color={toneColor(p, vm.notice.tone)} wrap="wrap">{`${vm.notice.tone === 'success' ? '✔' : vm.notice.tone === 'error' ? '✖' : '⚠'} ${vm.notice.text}`}</Text> : null}
+      {vm.notice?.undoSha
+        ? <Button key="undo" hotkey="z" onPress={() => ctx.act.requestAction('undo')}>{ACTION_LABELS.undo.label}</Button>
+        : null}
     </Box>
   )
 }
@@ -288,7 +293,7 @@ export function footer(ctx: Ctx) {
         </Box>
       </Box>
       {ctx.inner >= 70
-        ? <Text color={p.muted} dimColor wrap="truncate-end">keys: p pull · c commit · u push · a commit&push · r regenerate · e edit · d diff · f fetch · g compact</Text>
+        ? <Text color={p.muted} dimColor wrap="truncate-end">keys: p pull · c commit · u push · a commit&push · x discard · z undo · r regenerate · e edit · d diff · f fetch · g compact</Text>
         : null}
     </Box>
   )
@@ -319,6 +324,11 @@ export function filesView(ctx: Ctx) {
                 <Text color={p.text}>{clip(file.origPath ? `${file.origPath} → ${file.path}` : file.path, Math.max(10, ctx.inner - 22))}</Text>
               </Button>
               {isSensitive(file.path) ? <Text color={p.modified}>⚠ sensitive</Text> : null}
+              {!file.isUntracked && file.kind !== 'conflict' && file.kind !== 'added'
+                ? <Button key={`discard:${file.path}`} plain onPress={() => act.requestAction('discard', [file.path])}>
+                    <Text color={p.deleted}>↺</Text>
+                  </Button>
+                : null}
             </Box>
           )
         })}

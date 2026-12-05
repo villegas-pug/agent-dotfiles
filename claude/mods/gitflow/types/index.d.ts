@@ -42,7 +42,7 @@ export type SyncStatus = {
 }
 
 /** Acciones que modifican el repositorio. */
-export type GitAction = 'pull' | 'commit' | 'push' | 'publish' | 'commitPush'
+export type GitAction = 'pull' | 'commit' | 'push' | 'publish' | 'commitPush' | 'discard' | 'undo'
 
 /** Mensaje sugerido, ligado al diff del que salió. */
 export type Suggestion = {
@@ -61,10 +61,19 @@ export type Confirm = {
   /** Aviso que exige un segundo clic (p. ej. hooks que no se ejecutarán). */
   warning: string | null
   step: 1 | 2
+  /** discard: rutas exactas que el usuario vio al confirmar. */
+  paths?: string[]
+  /** undo: commit del stash con la copia de seguridad. */
+  sha?: string
 } | null
 
 /** Mensaje contextual tras una operación. */
-export type Notice = { tone: 'info' | 'success' | 'warning' | 'error'; text: string } | null
+export type Notice = {
+  tone: 'info' | 'success' | 'warning' | 'error'
+  text: string
+  /** Tras un discard: copia de seguridad que Undo puede reaplicar. */
+  undoSha?: string
+} | null
 
 /** Vista activa del panel expandido. */
 export type PaneView = 'summary' | 'files' | 'diff' | 'edit'

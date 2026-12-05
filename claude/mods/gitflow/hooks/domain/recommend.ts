@@ -25,13 +25,17 @@ function blocker(s: RepoSnapshot): string | null {
   return null
 }
 
-export function evaluate(s: RepoSnapshot, selectedCount: number): Plan {
+/**
+ * @param selectedCount archivos seleccionados para commit
+ * @param discardCount archivos rastreados que un discard restauraría (0: Discard deshabilitado)
+ */
+export function evaluate(s: RepoSnapshot, selectedCount: number, discardCount = 0): Plan {
   const block = blocker(s)
   if (block) {
     const gate = disabled(block)
     return {
       recommended: null,
-      gates: { pull: gate, commit: gate, push: gate, publish: gate, commitPush: gate },
+      gates: { pull: gate, commit: gate, push: gate, publish: gate, commitPush: gate, discard: gate, undo: gate },
       banner: { tone: 'error', text: block },
     }
   }
@@ -81,7 +85,14 @@ export function evaluate(s: RepoSnapshot, selectedCount: number): Plan {
           ? disabled(`${plural(s.behind, 'incoming commit')} pending: pull first`)
           : enabled(`Commit ${plural(selectedCount, 'file')} and push to ${target}`)
 
-  const gates = { pull, commit, push, publish, commitPush }
+  const hasTracked = s.files.some(file => !file.isUntracked && file.kind !== 'added')
+  // Discard nunca es la acción recomendada: solo se ofrece.
+  const discard = discardCount > 0
+    ? enabled(`Discard ${plural(discardCount, 'file')} back to HEAD (backup kept in git stash)`)
+    : disabled(hasTracked ? 'No tracked files selected' : 'No changes to discard (new files are never removed)')
+  const undo = enabled('Re-apply the backup stored before the last discard')
+
+  const gates = { pull, commit, push, publish, commitPush, discard, undo }
 
   const recommended: GitAction | null = pull.isEnabled
     ? 'pull'
@@ -116,4 +127,6 @@ export const ACTION_LABELS: Record<GitAction, { label: string; hotkey: string }>
   push: { label: '↑ Push', hotkey: 'u' },
   publish: { label: '↑ Publish', hotkey: 'u' },
   commitPush: { label: 'Commit & Push', hotkey: 'a' },
+  discard: { label: '↺ Discard', hotkey: 'x' },
+  undo: { label: '↶ Undo', hotkey: 'z' },
 }

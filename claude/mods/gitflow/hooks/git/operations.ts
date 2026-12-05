@@ -29,7 +29,60 @@ export const commands = {
   push: (remote: string, branch: string) => ['push', remote, `HEAD:refs/heads/${branch}`],
   publish: (remote: string) => ['push', '-u', remote, 'HEAD'],
   fetch: () => ['fetch', '--quiet'],
+  // Discard reversible: `stash push` con pathspec guarda y revierte a HEAD solo esas rutas, en un paso.
+  discard: (label: string) => ['stash', 'push', '-m', label, '--pathspec-from-file=-', '--pathspec-file-nul'],
+  unstage: () => ['restore', '--staged', '--pathspec-from-file=-', '--pathspec-file-nul'],
+  lastStash: () => ['stash', 'list', '-n', '1', '--format=%H %gs'],
+  undo: (sha: string) => ['stash', 'apply', sha],
 } as const
+
+/**
+ * Archivos que un discard restauraría: los indicados o, sin rutas, la selección. Los archivos nuevos
+ * (no rastreados o añadidos al index) nunca se tocan, como en `git restore`.
+ */
+export function discardTargets(
+  snapshot: RepoSnapshot,
+  toggled: readonly string[],
+  paths?: readonly string[],
+): FileChange[] {
+  const tracked = snapshot.files.filter(file => !file.isUntracked && file.kind !== 'conflict' && file.kind !== 'added')
+  return paths
+    ? tracked.filter(file => paths.includes(file.path))
+    : tracked.filter(file => isSelected(file.path, toggled))
+}
+
+/**
+ * Como `git restore` sobre esas rutas pero reversible: `git stash push -- <rutas>` guarda su estado
+ * en el stash y las devuelve a HEAD en un solo paso, así Undo (`stash apply`) solo toca esas rutas.
+ * Los archivos nuevos no se tocan: nunca se borra del disco contenido que HEAD no tenga.
+ */
+async function discard(
+  $: EngineInterface,
+  repo: RepoContext,
+  files: readonly FileChange[],
+  now: number,
+): Promise<OpResult & { undoSha?: string }> {
+  const label = `gitflow: backup before discard ${new Date(now).toISOString()}`
+  // Un renombrado en el index se separa primero (solo el index, sin tocar archivos): el original
+  // queda como borrado, que el stash sí acepta, y el destino como archivo nuevo, que se conserva.
+  const renamed = files.flatMap(file => (file.origPath ? [file.path, file.origPath] : []))
+  if (renamed.length > 0) {
+    const split = await runGit($, repo.root, commands.unstage(), { stdin: renamed.join('\0') })
+    if (!split.isOk) return { isOk: false, text: `Cancelled: ${split.message}` }
+  }
+  const paths = files.map(file => file.origPath ?? file.path)
+  const done = await runGit($, repo.root, commands.discard(label), { stdin: paths.join('\0'), timeoutMs: 60_000 })
+  if (!done.isOk) return { isOk: false, text: `Cancelled: ${done.message}` }
+
+  // La entrada recién creada debe ser la nuestra; si no, no se ofrece Undo sobre otra.
+  const last = await runGit($, repo.root, commands.lastStash(), { isReadOnly: true })
+  const [sha = '', ...subject] = last.stdout.trim().split(' ')
+  if (!last.isOk || !/^[0-9a-f]{7,64}$/.test(sha) || !subject.join(' ').endsWith(label)) {
+    return { isOk: true, text: `Discarded ${files.length} file${files.length === 1 ? '' : 's'} · backup "${label}" in git stash` }
+  }
+  const n = files.length
+  return { isOk: true, text: `Discarded ${n} file${n === 1 ? '' : 's'} · backup ${sha.slice(0, 7)} in git stash`, undoSha: sha }
+}
 
 async function commit(
   $: EngineInterface,
@@ -85,15 +138,29 @@ export async function executeAction(
   $: EngineInterface,
   repo: RepoContext,
   action: GitAction,
-  input: { message: string; toggled: readonly string[] },
-): Promise<OpResult> {
+  input: { message: string; toggled: readonly string[]; paths?: readonly string[]; sha?: string; now?: number },
+): Promise<OpResult & { undoSha?: string }> {
   const fresh = await readSnapshot($, repo)
   if (!fresh) return { isOk: false, text: 'Repository not readable' }
   const files = selectedFiles(fresh, input.toggled)
-  const gate = evaluate(fresh, files.length).gates[action]
+  const targets = action === 'discard' ? discardTargets(fresh, input.toggled, input.paths) : []
+  const gate = evaluate(fresh, files.length, targets.length).gates[action]
   if (!gate.isEnabled) return { isOk: false, text: `Cancelled: ${gate.reason}` }
 
   switch (action) {
+    case 'discard':
+      // Solo lo que el usuario vio al confirmar: si algo cambió desde entonces, no se adivina.
+      if (input.paths && targets.length !== input.paths.length) {
+        return { isOk: false, text: 'Cancelled: the files changed since you confirmed. Review and try again' }
+      }
+      return discard($, repo, targets, input.now ?? Date.now())
+    case 'undo': {
+      if (!input.sha) return { isOk: false, text: 'Nothing to undo' }
+      const done = await runGit($, repo.root, commands.undo(input.sha), { timeoutMs: 60_000 })
+      return done.isOk
+        ? { isOk: true, text: `Restored the changes from backup ${input.sha.slice(0, 7)}` }
+        : { isOk: false, text: `${done.message} (backup ${input.sha.slice(0, 7)} is still in git stash)` }
+    }
     case 'pull': {
       const done = await runGit($, repo.root, commands.pull(), { timeoutMs: NETWORK_TIMEOUT })
       return done.isOk

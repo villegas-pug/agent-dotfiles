@@ -3,7 +3,7 @@
 import { expect, mock, test } from 'claude-code/testing'
 import type { Engine } from 'claude-code/testing'
 import type { On } from 'claude-code'
-import { HEADER, installFakeEngine, mutations, porcelain, type FakeRepo } from './fake-engine'
+import { FAKE_STASH_SHA, HEADER, installFakeEngine, mutations, porcelain, type FakeRepo } from './fake-engine'
 
 const BAND_PROPS = { hasSurvey: false, isCollapsed: false, isWorking: false, maxRows: 8, bodyColumns: 100, scroll: { offset: 0, bodyRows: 8 }, view: {} }
 const paneProps = (bodyColumns: number) => ({
@@ -153,5 +153,34 @@ test('archivos: selección por clic y diff por archivo', async ($, on) => {
   expect(await pane.find({ type: 'Text', text: /2\/2 selected/ })).toBeDefined()
   await pane.press({ key: 'diff:src/a.ts' })
   expect(await pane.find({ type: 'Code' })).toBeDefined()
+  await pane.unmount()
+})
+
+test('discard: tres pasos, solo los archivos vistos y Undo tras el resultado', async ($, on) => {
+  const { rec } = await boot($, on, {
+    root: '/repo',
+    status: porcelain(...HEADER('main', 'origin/main', 0, 0), '1 .M N... 100644 100644 100644 aaaa bbbb src/a.ts', '? notes.md'),
+  })
+  const pane = await $.ui.mount({ plugin: 'gitflow', surface: 'terminal', component: 'Pane', requestId: 'gitflow', props: paneProps(100) })
+  await pane.press({ key: 'discard' })
+  expect(await pane.find({ type: 'Text', text: /Discard changes in 1 file \(src\/a\.ts\)/ })).toBeDefined()
+  await pane.press({ key: 'confirm' })
+  expect(mutations(rec)).toEqual([])
+  await pane.press({ key: 'confirm' })
+  expect(rec.git.find(call => call.argv[0] === 'stash' && call.argv[1] === 'push')?.stdin).toBe('src/a.ts')
+  // Undo: Cancel conserva el botón; después tres pasos y stash apply de esa copia.
+  await pane.press({ key: 'undo' })
+  await pane.press({ key: 'cancel' })
+  await pane.press({ key: 'undo' })
+  await pane.press({ key: 'confirm' })
+  await pane.press({ key: 'confirm' })
+  expect(mutations(rec).at(-1)).toBe(`stash apply ${FAKE_STASH_SHA}`)
+  await pane.unmount()
+})
+
+test('discard: sin cambios rastreados no hay botón', async ($, on) => {
+  await boot($, on, { root: '/repo', status: porcelain(...HEADER('main', 'origin/main', 0, 0), '? notes.md') })
+  const pane = await $.ui.mount({ plugin: 'gitflow', surface: 'terminal', component: 'Pane', requestId: 'gitflow', props: paneProps(100) })
+  expect(await pane.find({ key: 'discard' })).toBeUndefined()
   await pane.unmount()
 })

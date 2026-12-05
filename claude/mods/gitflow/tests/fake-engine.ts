@@ -46,6 +46,8 @@ export function newRecorder(): Recorder {
   return { git: [], toasts: [], prompts: [], opened: [], modelCalls: 0 }
 }
 
+export const FAKE_STASH_SHA = 'feedfacefeedfacefeedfacefeedfacefeedface'
+
 /** Responde a un `git ...` como lo haría el repositorio simulado, y lo registra. */
 export function answerGit(repo: FakeRepo, rec: Recorder, argv: readonly string[], init?: ProcessRunInit): ProcessRunResult {
   const args = argv.slice(1)
@@ -59,6 +61,11 @@ export function answerGit(repo: FakeRepo, rec: Recorder, argv: readonly string[]
   if (line === 'remote') return result(0, (repo.remotes ?? ['origin']).join('\n'))
   if (line.startsWith('config --get core.hooksPath')) return repo.hooksPath ? result(0, `${repo.hooksPath}\n`) : result(1)
   if (line.includes('status --porcelain=v2')) return result(0, repo.status)
+  if (line.startsWith('stash list')) {
+    // La entrada más reciente es la del último `stash push` registrado (su -m).
+    const pushed = [...rec.git].reverse().find(call => call.argv[0] === 'stash' && call.argv[1] === 'push')
+    return result(0, pushed ? `${FAKE_STASH_SHA} On main: ${pushed.argv[3] ?? ''}\n` : '')
+  }
   return result(0)
 }
 
@@ -142,5 +149,5 @@ export function fakeDollar(repo: FakeRepo): { $: EngineInterface; rec: Recorder 
 export function mutations(rec: Recorder): string[] {
   return rec.git
     .map(call => call.argv.join(' '))
-    .filter(line => /^(commit|push|pull|add|merge|reset|checkout|clean|rebase|stash)\b/.test(line))
+    .filter(line => /^(commit|push|pull|add|merge|reset|checkout|clean|rebase|stash|restore)\b/.test(line))
 }

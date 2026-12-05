@@ -5,11 +5,11 @@ import type { GitAction, RepoSnapshot } from '../types'
 import { heuristicMessage, suggest, diffKeyOf } from './ai/suggest'
 import { evaluate } from './domain/recommend'
 import { isSensitive } from './domain/sensitive'
-import { executeAction, selectedFiles } from './git/operations'
+import { discardTargets, executeAction, selectedFiles } from './git/operations'
 import { runGit } from './git/run'
 import type { Monitor } from './monitor'
 import { PANE_ID, type Runtime } from './runtime'
-import { getConfirm, getDraft, getIsGenerating, getIsPaneOpen, getSnapshot, getSuggestion, getToggled, setBusy, setConfirm, setDiff, setDiffKey, setDraft, setIsGenerating, setIsPaneOpen, setNotice, setSuggestion, setToggled, setView } from './state'
+import { getConfirm, getNotice, getDraft, getIsGenerating, getIsPaneOpen, getSnapshot, getSuggestion, getToggled, setBusy, setConfirm, setDiff, setDiffKey, setDraft, setIsGenerating, setIsPaneOpen, setNotice, setSuggestion, setToggled, setView } from './state'
 
 const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`
 
@@ -187,12 +187,19 @@ export function createActions($: EngineInterface, rt: Runtime, monitor: Monitor)
     await setView($, () => 'summary' as const)
   }
 
-  /** Primer paso de la aprobación: describe exactamente lo que se va a ejecutar. */
-  async function requestAction(action: GitAction): Promise<void> {
+  /**
+   * Primer paso de la aprobación: describe exactamente lo que se va a ejecutar.
+   * `paths`: discard de archivos concretos (la casilla ↺ de la vista de archivos).
+   */
+  async function requestAction(action: GitAction, paths?: readonly string[]): Promise<void> {
     const current = await selection()
     if (!current) return
     const { snap, files } = current
-    const gate = evaluate(snap, files.length).gates[action]
+    const targets = discardTargets(snap, await getToggled($), paths)
+    const undoSha = (await getNotice($))?.undoSha
+    const gate = action === 'undo' && !undoSha
+      ? { isEnabled: false as const, reason: 'Nothing to undo' }
+      : evaluate(snap, files.length, targets.length).gates[action]
     if (!gate.isEnabled) {
       await setNotice($, () => ({ tone: 'warning' as const, text: gate.reason }))
       return
@@ -205,15 +212,29 @@ export function createActions($: EngineInterface, rt: Runtime, monitor: Monitor)
       push: `Push ${plural(snap.ahead, 'commit')} → ${target}`,
       publish: `Publish ${snap.branch} → ${snap.remote} and track it`,
       commitPush: `Commit ${plural(files.length, 'file')} and push → ${target}: "${message}"`,
+      discard: `Discard changes in ${plural(targets.length, 'file')} (${targets.slice(0, 3).map(file => file.path).join(', ')}${targets.length > 3 ? ', …' : ''}) back to HEAD`,
+      undo: `Re-apply the changes saved in backup ${undoSha?.slice(0, 7) ?? ''}`,
     }[action]
 
     const warnings: string[] = []
-    if (snap.hookSource) warnings.push(`repo hooks (${snap.hookSource}) will NOT run`)
+    if (action === 'discard') warnings.push('their uncommitted edits are replaced by HEAD; a backup is kept in git stash and new files are kept')
+    if (action === 'undo') warnings.push('the backup is applied on top of your current files')
+    if (snap.hookSource && action !== 'discard' && action !== 'undo') warnings.push(`repo hooks (${snap.hookSource}) will NOT run`)
     const sensitive = (action === 'commit' || action === 'commitPush') ? files.filter(file => isSensitive(file.path)) : []
     if (sensitive.length > 0) warnings.push(`includes sensitive ${sensitive.map(file => file.path).join(', ')}`)
 
-    await setNotice($, () => null)
-    await setConfirm($, () => ({ action, summary, warning: warnings.length ? warnings.join(' · ') : null, step: 1 as const }))
+    // El aviso guarda el sha de Undo: se conserva al confirmar un undo (un Cancel no lo pierde).
+    if (action !== 'undo') await setNotice($, () => null)
+    await setConfirm($, () => ({
+      action,
+      summary,
+      warning: warnings.length ? warnings.join(' · ') : null,
+      step: 1 as const,
+      ...(action === 'discard' ? { paths: targets.map(file => file.path) } : {}),
+      ...(action === 'undo' && undoSha ? { sha: undoSha } : {}),
+    }))
+    // La fila de confirmación vive en el resumen: el ↺ por archivo se pulsa desde la vista de archivos.
+    if (paths) await setView($, () => 'summary' as const)
   }
 
   async function cancelAction(): Promise<void> {
@@ -229,15 +250,25 @@ export function createActions($: EngineInterface, rt: Runtime, monitor: Monitor)
       return
     }
     await setConfirm($, () => null)
-    const labels = { pull: 'Pulling…', commit: 'Committing…', push: 'Pushing…', publish: 'Publishing…', commitPush: 'Committing & pushing…' }
+    const labels = { pull: 'Pulling…', commit: 'Committing…', push: 'Pushing…', publish: 'Publishing…', commitPush: 'Committing & pushing…', discard: 'Backing up and discarding…', undo: 'Restoring backup…' }
     await setBusy($, () => ({ action: pending.action, label: labels[pending.action] }))
     try {
       const toggled = await getToggled($)
       const current = await selection()
       const message = (await getDraft($)) ?? (await getSuggestion($))?.message
         ?? heuristicMessage(current?.files ?? [], rt.options.language)
-      const result = await executeAction($, rt.repo, pending.action, { message, toggled })
-      await setNotice($, () => ({ tone: result.isOk ? 'success' as const : 'error' as const, text: result.text }))
+      const result = await executeAction($, rt.repo, pending.action, {
+        message,
+        toggled,
+        now: await $.clock.now(),
+        ...(pending.paths ? { paths: pending.paths } : {}),
+        ...(pending.sha ? { sha: pending.sha } : {}),
+      })
+      await setNotice($, () => ({
+        tone: result.isOk ? 'success' as const : 'error' as const,
+        text: result.text,
+        ...(result.undoSha ? { undoSha: result.undoSha } : {}),
+      }))
       $.ui.toast(`GitFlow: ${result.isOk ? '✔' : '✖'} ${result.text}`, { place: 'bar', key: 'gitflow-result' })
       if (result.isOk && (pending.action === 'commit' || pending.action === 'commitPush')) {
         await setDraft($, () => null)

@@ -4,7 +4,7 @@
 //
 // Uso:  bun claude/mods/gitflow/sandbox/real-git.ts
 // Aislamiento: GIT_CONFIG_GLOBAL vacío, GIT_CONFIG_NOSYSTEM=1, identidad por variables de entorno.
-import { existsSync, mkdirSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import type { EngineInterface, ProcessRunInit } from 'claude-code'
@@ -193,6 +193,42 @@ try {
   mkdirSync(join(pathA, '.husky'))
   const withHooks = await detectRepo($, pathA)
   check('hooks (.husky) detectados para el aviso de doble confirmación', withHooks?.hookSource === '.husky', String(withHooks?.hookSource))
+
+  // ── 10. Discard reversible (equivalente a git restore . con copia) y Undo ──
+  const readme = readFileSync(join(pathA, 'README.md'), 'utf8')
+  writeFileSync(join(pathA, 'README.md'), 'editado sin commitear\n')
+  rmSync(join(pathA, 'b.txt'))
+  writeFileSync(join(pathA, 'staged.txt'), 'nuevo en el index\n')
+  git(pathA, 'add', 'staged.txt')
+  writeFileSync(join(pathA, 'loose.txt'), 'no rastreado\n')
+  snap = await snapshotOf(repoA)
+  const tracked = snap.files.filter(file => !file.isUntracked && file.kind !== 'added').map(file => file.path)
+  check('discard habilitado con cambios rastreados', evaluate(snap, 0, tracked.length).gates.discard.isEnabled, tracked.join(','))
+  const discarded = await executeAction($, repoA, 'discard', { message: '', toggled: [], paths: tracked })
+  snap = await snapshotOf(repoA)
+  check('discard: README y b.txt vuelven a HEAD', discarded.isOk
+    && readFileSync(join(pathA, 'README.md'), 'utf8') === readme && existsSync(join(pathA, 'b.txt')), discarded.text)
+  check('discard: los archivos nuevos (no rastreado y añadido al index) se conservan', existsSync(join(pathA, 'loose.txt')) && existsSync(join(pathA, 'staged.txt'))
+    && snap.files.every(file => file.kind === 'added'), snap.files.map(file => file.path).join(','))
+  check('discard: copia de seguridad en git stash', git(pathA, 'stash', 'list').includes('gitflow: backup before discard'))
+  // (caso real: staged.txt sigue en disco como no rastreado)
+  const undone = await executeAction($, repoA, 'undo', { message: '', toggled: [], ...(discarded.undoSha ? { sha: discarded.undoSha } : {}) })
+  check('undo: los cambios descartados vuelven', undone.isOk
+    && readFileSync(join(pathA, 'README.md'), 'utf8') === 'editado sin commitear\n' && !existsSync(join(pathA, 'b.txt'))
+    && existsSync(join(pathA, 'staged.txt')), undone.text)
+  check('undo: la copia sigue en el stash (nunca se borra)', git(pathA, 'stash', 'list').includes('gitflow: backup before discard'))
+
+  // ── 11. Discard parcial (↺ por archivo) con un renombrado y Undo: solo toca esas rutas ──
+  git(pathA, 'mv', 'docs/new page.md', 'docs/moved.md')
+  snap = await snapshotOf(repoA)
+  const partial = await executeAction($, repoA, 'discard', { message: '', toggled: [], paths: ['README.md', 'docs/moved.md'] })
+  check('discard parcial: README y el original del renombrado vuelven; b.txt sigue borrado', partial.isOk && Boolean(partial.undoSha)
+    && readFileSync(join(pathA, 'README.md'), 'utf8') === readme && existsSync(join(pathA, 'docs/new page.md'))
+    && existsSync(join(pathA, 'docs/moved.md')) && !existsSync(join(pathA, 'b.txt')), partial.text)
+  const partialUndo = await executeAction($, repoA, 'undo', { message: '', toggled: [], ...(partial.undoSha ? { sha: partial.undoSha } : {}) })
+  check('undo parcial: vuelven la edición y el renombrado, sin chocar con lo no descartado', partialUndo.isOk
+    && readFileSync(join(pathA, 'README.md'), 'utf8') === 'editado sin commitear\n'
+    && !existsSync(join(pathA, 'docs/new page.md')) && existsSync(join(pathA, 'docs/moved.md')) && !existsSync(join(pathA, 'b.txt')), partialUndo.text)
 } catch (error) {
   failures++
   console.log(`FAIL  excepción: ${error instanceof Error ? error.message : String(error)}`)

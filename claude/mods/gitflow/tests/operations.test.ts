@@ -123,3 +123,48 @@ test('sin conexión: el error se clasifica como remoto inalcanzable', async () =
   const result = await executeAction($, REPO, 'pull', { message: '', toggled: [] })
   expect(result.text).toMatch(/Remote unreachable/)
 })
+
+const SHA = '0123456789abcdef0123456789abcdef01234567'
+
+const STASH_LIST = { 'stash list': { stdout: `${SHA} On main: gitflow: backup before discard 1970-01-01T00:00:00.000Z\n` } }
+
+test('discard: stash push limitado a las rutas (copia y restore en un paso); los nuevos no se tocan', async () => {
+  const { $, rec } = fakeDollar({ root: '/repo', status: DIRTY, replies: STASH_LIST })
+  const result = await executeAction($, REPO, 'discard', { message: '', toggled: [], paths: ['src/app.ts', 'lib/new.ts'], now: 0 })
+  expect(result.isOk).toBe(true)
+  expect(result.undoSha).toBe(SHA)
+  expect(mutations(rec)).toEqual([
+    'restore --staged --pathspec-from-file=- --pathspec-file-nul',
+    'stash push -m gitflow: backup before discard 1970-01-01T00:00:00.000Z --pathspec-from-file=- --pathspec-file-nul',
+    'stash list -n 1 --format=%H %gs',
+  ])
+  // El renombrado se separa en el index; vuelve el original y el destino queda como archivo nuevo.
+  expect(rec.git.find(call => call.argv[0] === 'restore')?.stdin).toBe('lib/new.ts\0lib/old.ts')
+  const stdins = rec.git.filter(call => call.argv[1] === 'push').map(call => call.stdin)
+  expect(stdins).toEqual(['lib/old.ts\0src/app.ts'])
+  assertSafe(rec)
+})
+
+test('discard: si stash push falla no hay Undo y se informa', async () => {
+  const { $ } = fakeDollar({ root: '/repo', status: DIRTY, replies: { 'stash push': { exitCode: 1, stderr: 'fatal: x' } } })
+  const result = await executeAction($, REPO, 'discard', { message: '', toggled: [], paths: ['src/app.ts'] })
+  expect(result.isOk).toBe(false)
+  expect(result.undoSha).toBeUndefined()
+  expect(result.text).toMatch(/^Cancelled/)
+})
+
+test('discard: cancelado si los archivos cambiaron desde la confirmación o solo hay no rastreados', async () => {
+  const { $, rec } = fakeDollar({ root: '/repo', status: DIRTY, replies: STASH_LIST })
+  const changed = await executeAction($, REPO, 'discard', { message: '', toggled: [], paths: ['src/app.ts', 'gone.ts'] })
+  expect(changed.text).toMatch(/changed since you confirmed/)
+  const untracked = await executeAction($, REPO, 'discard', { message: '', toggled: [], paths: ['docs/new page.md'] })
+  expect(untracked.isOk).toBe(false)
+  expect(mutations(rec)).toEqual([])
+})
+
+test('undo: reaplica la copia con stash apply, sin borrarla', async () => {
+  const { $, rec } = fakeDollar({ root: '/repo', status: porcelain(...HEADER('main', 'origin/main', 0, 0)) })
+  const result = await executeAction($, REPO, 'undo', { message: '', toggled: [], sha: SHA })
+  expect(result.isOk).toBe(true)
+  expect(mutations(rec)).toEqual([`stash apply ${SHA}`])
+})
