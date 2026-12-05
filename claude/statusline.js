@@ -7,7 +7,7 @@
 //   fila 4  7d  barra % restante ◆ ▓▓░░░ tiempo transcurrido ↻ reinicio (color por uso), proyección de agotamiento
 //   fila 5  spend limit (solo con gateway)
 //   fila 6  pc  barra % aciertos del prompt cache ◆ expira ◆ fallos ◆ recarga ◆ llamadas (solo iconos + cifras)
-//   pie     sesión (o ID corto) | thinking | style | versión | reloj
+//   pie     sesión (o "sesión nueva") | thinking | style | versión | reloj
 // ctx/5h/7d/usd comparten rejilla: etiqueta de 3 celdas y barra de 10, así barras y % alinean.
 // Política: nunca se trunca texto; se descartan partes de menor prioridad y el
 // marco crece para alojar lo imprescindible (p. ej. un nombre de sesión largo).
@@ -53,7 +53,7 @@ const GLYPHS = {
   reset: '',
   spend: '',
   think: '',
-  session: '',
+  session: '📌', // 📌 sesión con nombre
   style: '',
   version: '',
   clock: '',
@@ -67,7 +67,7 @@ const GLYPHS = {
   recache: '',
   burn: '',
   repo: '\u{1f4e6}', // 📦
-  sessionId: '',
+  sessionNew: '🌱', // 🌱 sesión aún sin nombre
 };
 
 // Esfuerzo: medidor de texto de 5 segmentos (se ve al tamaño de las letras, a diferencia
@@ -600,9 +600,8 @@ const buildMetaParts = (data) => {
 
   const session = str(data?.session_name);
   if (session) add(1, `${ic(GLYPHS.session, COLORS.session)}${paint(COLORS.session, session)}`);
-  // Sin nombre de sesión: ID corto como respaldo para identificarla.
-  const sessionId = session ? null : str(data?.session_id);
-  if (sessionId) add(1, `${ic(GLYPHS.sessionId, COLORS.session)}${paint(COLORS.session, `#${sessionId.slice(0, 6)}`)}`);
+  // Sin nombre de sesión: etiqueta provisional en gris (se reemplaza al usar /rename).
+  if (!session) add(1, `${ic(GLYPHS.sessionNew, COLORS.muted)}${paint(COLORS.muted, 'sesión nueva')}`);
   const thinking = data?.thinking?.enabled;
   if (typeof thinking === 'boolean') {
     const color = thinking ? COLORS.ok : COLORS.muted;
@@ -694,10 +693,12 @@ const render = (data) => {
   const body = [fitParts(modelParts, SEP, inner), fitParts(contextParts, SEP, inner), ...limitRows, cacheRow].filter(Boolean);
   const meta = fitParts(metaParts, SEP, inner - metaReserve);
 
-  if (!framed) return [right ? `${title} ${right}` : title, ...body, meta].filter(Boolean).join('\n');
+  // Línea separadora entre el título y la fila del modelo. Sin marco usa un espacio, porque
+  // una línea vacía podría descartarse.
+  if (!framed) return [right ? `${title} ${right}` : title, ' ', ...body, meta].filter(Boolean).join('\n');
 
   const frame = makeFrame(STATE_COLORS[severity(data)], inner);
-  return [frame.top(title, right), ...body.map(frame.row), frame.bottom(meta)].join('\n');
+  return [frame.top(title, right), frame.row(''), ...body.map(frame.row), frame.bottom(meta)].join('\n');
 };
 
 let raw = '';
