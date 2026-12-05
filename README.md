@@ -16,7 +16,7 @@ codex/skills/             Skills de Codex, espejos semánticos de las compatible
 codex/agents/             Agentes TOML de Codex
 claude/agents/            Agentes Markdown con frontmatter de Claude Code
 claude/commands/          Comandos slash nativos de Claude Code (adaptaciones de OpenCode)
-claude/statusline.js      Status line de dos líneas de Claude Code (Node)
+claude/statusline.js      Status line HUD con marco de Claude Code (Node)
 claude/mods/gitflow/      Mod GitFlow: asistente Git en la terminal de Claude Code
 herdr/config.toml         Configuración portable del multiplexor herdr
 powershell/               Perfil de PowerShell 7, tema oh-my-posh, modules.json y fragmento de Windows Terminal

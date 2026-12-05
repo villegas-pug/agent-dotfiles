@@ -1,9 +1,14 @@
 #!/usr/bin/env node
-// Status line de hasta cuatro líneas:
-//   1) usuario ➜ proyecto, rama git y estado de sesión
-//   2) modelo · esfuerzo | contexto | costo | cache
-//   3) límite de 5h (barra, % restante, reinicio)
-//   4) límite de 7d (barra, % restante, reinicio)
+// Status line HUD con marco (╭╮╰╯):
+//   título  ◈ usuario ➜ proyecto ⎇ rama …                         PR #n
+//   fila 1  modelo · esfuerzo | costo, líneas, duración
+//   fila 2  ctx barra % /tamaño (tokens) | cache
+//   fila 3  5h  barra % restante, reinicio
+//   fila 4  7d  barra % restante, reinicio
+//   fila 5  spend limit (solo con gateway)
+//   pie     thinking | sesión | output style | versión
+// El color del marco refleja la gravedad (cian, ámbar, rojo). Con menos de
+// MIN_FRAME_COLUMNS columnas degrada a líneas sin marco.
 const os = require('os');
 const fs = require('fs');
 const path = require('path');
@@ -14,14 +19,60 @@ const ESC = '\x1b';
 const RESET = `${ESC}[0m`;
 const paint = (code, text) => `${ESC}[${code}m${text}${RESET}`;
 const DAYS = ['dom', 'lun', 'mar', 'mié', 'jue', 'vie', 'sáb'];
-const RESET_ICON = '↻';
-const SEP = paint('90', ' | ');
+
+// Todos los iconos en un solo lugar: si la fuente rinde mal alguno, se cambia aquí.
+const GLYPHS = {
+  user: '◈',
+  model: '◆',
+  effort: '⟡',
+  fast: '⚡',
+  to: '➜',
+  sub: '↳',
+  branch: '⎇',
+  reset: '↻',
+  time: '▸',
+  cache: '◷',
+  on: '●',
+  off: '○',
+  sep: '│',
+  barFull: '━',
+  barEmpty: '╌',
+};
+
+const SEP = paint('90', ` ${GLYPHS.sep} `);
+const DIM = '90';
+
+// Marco: ancho interior entre MIN_INNER y MAX_INNER; por debajo, sin marco.
+const MIN_INNER = 44;
+const MAX_INNER = 76;
+const DEFAULT_COLUMNS = 80;
+const FRAME_PADDING = 4; // "│ " + " │"
+const MIN_FRAME_COLUMNS = MIN_INNER + FRAME_PADDING;
+// Cian neón sano, ámbar en aviso, rojo en crítico.
+const FRAME_COLORS = ['38;5;45', '33', '31'];
 
 const num = (v) => (typeof v === 'number' && Number.isFinite(v) ? v : null);
 const str = (v) => (typeof v === 'string' && v.trim() ? v : null);
 const pad = (n) => String(n).padStart(2, '0');
 const hhmm = (d) => `${pad(d.getHours())}:${pad(d.getMinutes())}`;
-const visibleLength = (s) => s.replace(/\x1b\[[0-9;]*m/g, '').length;
+const clamp = (n, lo, hi) => Math.min(hi, Math.max(lo, n));
+const pct3 = (n) => `${String(n).padStart(3)}%`;
+
+// Ancho visible en celdas: sin ANSI ni OSC 8, y con iconos anchos (⚡, emojis) como 2.
+const ANSI_RE = /\x1b\[[0-9;]*m|\x1b\]8;;[^\x1b\x07]*(?:\x07|\x1b\\)/g;
+const WIDE_RE = /[☔☕⚡✅❌\u{1f300}-\u{1faff}]/u;
+const cellWidth = (s) => {
+  let width = 0;
+  for (const ch of s.replace(ANSI_RE, '')) width += WIDE_RE.test(ch) ? 2 : 1;
+  return width;
+};
+
+// Enlace clicable (OSC 8); los terminales sin soporte lo ignoran.
+const hyperlink = (url, text) => `${ESC}]8;;${url}${ESC}\\${text}${ESC}]8;;${ESC}\\`;
+
+// Recorta texto plano a `n` caracteres: conserva el final (rutas) o el inicio (nombres).
+const ellipsizeStart = (s, n) => (s.length > n ? `…${s.slice(s.length - n + 1)}` : s);
+const ellipsizeEnd = (s, n) => (s.length > n ? `${s.slice(0, n - 1)}…` : s);
 
 // Nivel de esfuerzo: más intenso cuanto mayor es el razonamiento.
 const EFFORT_COLORS = { low: '90', medium: '36', high: '33', xhigh: '38;5;208', max: '31' };
@@ -32,12 +83,11 @@ const pctColor = (p) => (p >= 40 ? '32' : p >= 15 ? '33' : '31');
 // Barra fina (glifo, no fondo) para que las filas contiguas no se fundan en un bloque.
 // Semáforo del contexto según uso: color de primer plano.
 const BAR_CELLS = 10;
-const BAR_GLYPH = '━';
 const barTheme = (usedPct) => (usedPct < 50 ? '32' : usedPct < 80 ? '33' : '31');
 const bar = (pct, fg) => {
   const filled = Math.round((pct / 100) * BAR_CELLS);
-  const part = (color, n) => (n > 0 ? paint(color, BAR_GLYPH.repeat(n)) : '');
-  return part(fg, filled) + part('90', BAR_CELLS - filled);
+  const part = (color, glyph, n) => (n > 0 ? paint(color, glyph.repeat(n)) : '');
+  return part(fg, GLYPHS.barFull, filled) + part(DIM, GLYPHS.barEmpty, BAR_CELLS - filled);
 };
 
 // 1000000 -> "1M", 200000 -> "200k".
@@ -125,56 +175,97 @@ const gitInfo = (cwd) => {
   return info;
 };
 
-const buildLine1 = (data) => {
+// Une partes con prioridad (menor = se conserva primero) descartando las de mayor
+// prioridad hasta caber en `max` celdas. Devuelve null si no queda ninguna parte.
+const fitParts = (parts, sep, max) => {
+  const kept = parts.slice();
+  const width = () => cellWidth(kept.map((p) => p.text).join(sep));
+  while (max > 0 && kept.length > 1 && width() > max) {
+    const worst = Math.max(...kept.map((p) => p.priority));
+    if (worst <= 1) break;
+    kept.splice(kept.map((p) => p.priority).lastIndexOf(worst), 1);
+  }
+  return kept.length ? kept.map((p) => p.text).join(sep) : null;
+};
+
+// Porcentaje de contexto usado (0-100) o null.
+const ctxUsedPct = (data) => {
+  const used = num(data?.context_window?.used_percentage);
+  const remaining = num(data?.context_window?.remaining_percentage);
+  const value = used !== null ? used : remaining !== null ? 100 - remaining : null;
+  return value === null ? null : clamp(Math.round(value), 0, 100);
+};
+
+// Porcentaje restante (0-100) de una ventana de límite o null.
+const limitLeft = (limit) => {
+  const used = num(limit?.used_percentage);
+  return used === null ? null : clamp(Math.round(100 - used), 0, 100);
+};
+
+// Título (borde superior): usuario ➜ proyecto, git y estado de sesión.
+const buildTitle = (data, max) => {
   const user = (os.userInfo().username || process.env.USERNAME || '').split('\\').pop();
   const cwd = str(data?.workspace?.current_dir) || str(data?.cwd);
   const proj = str(data?.workspace?.project_dir) || cwd || '';
-  let line = `${paint('38;5;209', `@${user}`)} ${paint('32', '➜')} ${paint('36', shortenHome(proj))}`;
+  const prefix = `${GLYPHS.user} @${user} ${GLYPHS.to} `;
+  const projText = ellipsizeStart(shortenHome(proj), Math.max(8, max - cellWidth(prefix)));
+  const parts = [
+    {
+      priority: 1,
+      text: `${paint(FRAME_COLORS[0], GLYPHS.user)} ${paint('38;5;209', `@${user}`)} ${paint('32', GLYPHS.to)} ${paint('36', projText)}`,
+    },
+  ];
+  const add = (priority, text) => text && parts.push({ priority, text });
 
   const sub = cwd && proj ? relativeSubdir(cwd, proj) : null;
-  if (sub) line += ` ${paint('90', '↳')} ${paint('36', sub)}`;
+  if (sub) add(3, `${paint(DIM, GLYPHS.sub)} ${paint('36', sub)}`);
 
   const git = gitInfo(cwd);
   if (git) {
-    line += ` ${paint('35', `⎇ ${git.branch}`)}`;
-    if (git.dirty > 0) line += ` ${paint('33', `±${git.dirty}`)}`;
+    const dirty = git.dirty > 0 ? ` ${paint('33', `±${git.dirty}`)}` : '';
+    add(2, `${paint('35', `${GLYPHS.branch} ${git.branch}`)}${dirty}`);
   }
 
   const worktree = str(data?.workspace?.git_worktree);
-  if (worktree) line += ` ${paint('90', `wt:${worktree}`)}`;
+  if (worktree) add(4, paint(DIM, `wt:${worktree}`));
   const agent = str(data?.agent?.name);
-  if (agent) line += ` ${paint('90', `agent:${agent}`)}`;
+  if (agent) add(4, paint(DIM, `agent:${agent}`));
   const vim = str(data?.vim?.mode);
-  if (vim) line += ` ${paint('90', vim.toLowerCase())}`;
-  return line;
+  if (vim) add(4, paint(DIM, vim.toLowerCase()));
+  const extraDirs = Array.isArray(data?.workspace?.added_dirs) ? data.workspace.added_dirs.length : 0;
+  if (extraDirs > 0) add(5, paint(DIM, `+${extraDirs} dirs`));
+
+  return fitParts(parts, ' ', max);
 };
 
-// Segmentos de la línea 2 con prioridad (menor = se conserva primero).
-const buildSegments = (data) => {
-  const segments = [];
-  const add = (priority, text) => text && segments.push({ priority, text });
+// Insignia del PR/MR abierto (borde superior derecho).
+const PR_STATES = {
+  approved: ['32', '✓'],
+  pending: ['33', '…'],
+  changes_requested: ['31', '✗'],
+  draft: [DIM, '◌'],
+};
+const buildPullRequest = (data) => {
+  const n = num(data?.pr?.number);
+  if (n === null) return null;
+  const label = `${data.pr.kind === 'mr' ? 'MR' : 'PR'} #${n}`;
+  const url = str(data.pr.url);
+  const [color, icon] = PR_STATES[data.pr.review_state] || [null, null];
+  const badge = paint('35', url ? hyperlink(url, label) : label);
+  return icon ? `${badge} ${paint(color, icon)}` : badge;
+};
 
+// Fila 1: modelo · esfuerzo | costo, líneas y duración.
+const buildModelRow = (data, max) => {
+  const parts = [];
   const model = str(data?.model?.display_name);
-  const effort = str(data?.effort?.level);
-  const fast = data?.fast_mode === true ? ` ${paint('33', '⚡')}` : '';
   if (model) {
-    const effortText = effort ? ` ${paint('90', '·')} ${paint(EFFORT_COLORS[effort] || '37', effort)}` : '';
-    add(1, `${model}${effortText}${fast}`);
+    const effort = str(data?.effort?.level);
+    const effortText = effort ? ` ${paint(DIM, GLYPHS.effort)} ${paint(EFFORT_COLORS[effort] || '37', effort)}` : '';
+    const fast = data?.fast_mode === true ? ` ${paint('33', GLYPHS.fast)}` : '';
+    parts.push({ priority: 1, text: `${paint(FRAME_COLORS[0], GLYPHS.model)} ${paint('1', model)}${effortText}${fast}` });
   }
 
-  const ctxUsedRaw = num(data?.context_window?.used_percentage);
-  const ctxRemaining = num(data?.context_window?.remaining_percentage);
-  const ctxUsed = ctxUsedRaw !== null ? ctxUsedRaw : ctxRemaining !== null ? 100 - ctxRemaining : null;
-  if (ctxUsed !== null) {
-    const used = Math.min(100, Math.max(0, Math.round(ctxUsed)));
-    const fg = barTheme(used);
-    const size = formatSize(num(data?.context_window?.context_window_size));
-    add(1, `ctx ${bar(used, fg)} ${paint(fg, `${used}%`)}${size ? paint('90', `/${size}`) : ''}`);
-  } else {
-    add(1, 'ctx -');
-  }
-
-  // Sesión: costo, líneas cambiadas y duración.
   const session = [];
   const cost = num(data?.cost?.total_cost_usd);
   if (cost !== null) session.push(`$${cost.toFixed(2)}`);
@@ -182,52 +273,139 @@ const buildSegments = (data) => {
   const removed = num(data?.cost?.total_lines_removed) || 0;
   if (added || removed) session.push(`${paint('32', `+${added}`)} ${paint('31', `−${removed}`)}`);
   const duration = num(data?.cost?.total_duration_ms);
-  if (duration !== null) session.push(paint('90', formatDuration(duration)));
-  if (session.length) add(4, session.join(' '));
+  if (duration !== null) {
+    const api = num(data?.cost?.total_api_duration_ms);
+    session.push(paint(DIM, `${GLYPHS.time} ${formatDuration(duration)}${api ? ` (api ${formatDuration(api)})` : ''}`));
+  }
+  if (session.length) parts.push({ priority: 2, text: session.join(' ') });
 
-  // Prompt cache: verde si está caliente, amarillo si expiró.
+  return fitParts(parts, SEP, max);
+};
+
+// Fila 2: contexto (barra, %, tamaño, tokens) | prompt cache.
+const buildContextRow = (data, max) => {
+  const parts = [];
+  const label = paint(DIM, 'ctx');
+  const used = ctxUsedPct(data);
+  if (used !== null) {
+    const fg = barTheme(used);
+    const size = formatSize(num(data?.context_window?.context_window_size));
+    const tokens = formatSize(num(data?.context_window?.total_input_tokens));
+    const sizeText = size ? paint(DIM, `/${size}`) : '';
+    const tokensText = tokens ? ` ${paint(DIM, `(${tokens})`)}` : '';
+    const alert = data?.exceeds_200k_tokens === true ? ` ${paint('31', '!')}` : '';
+    parts.push({ priority: 1, text: `${label} ${bar(used, fg)} ${paint(fg, pct3(used))}${sizeText}${tokensText}${alert}` });
+  } else {
+    parts.push({ priority: 1, text: `${label} -` });
+  }
+
+  // Prompt cache: verde si está caliente, amarillo si expiró; muestra el TTL restante.
   const ratio = num(data?.prompt_cache?.hit_ratio);
   if (ratio !== null) {
-    add(5, `cache ${paint(data.prompt_cache.warm === false ? '33' : '32', `${Math.round(ratio * 100)}%`)}`);
+    const warm = data.prompt_cache.warm !== false;
+    const expires = warm ? toDate(data.prompt_cache.expires_at) : null;
+    const left = expires ? formatCountdown(expires) : null;
+    const ttl = left ? ` ${paint(DIM, `${GLYPHS.cache}${left}`)}` : '';
+    parts.push({ priority: 3, text: `cache ${paint(warm ? '32' : '33', `${Math.round(ratio * 100)}%`)}${ttl}` });
   }
 
-  return segments;
+  return fitParts(parts, SEP, max);
 };
 
-// Une segmentos descartando los de menor prioridad hasta caber en el ancho disponible.
-const fitLine2 = (segments) => {
-  const columns = Number.parseInt(process.env.COLUMNS, 10);
-  const join = (list) => list.map((s) => s.text).join(SEP);
-  let kept = segments.slice();
-  while (columns > 0 && kept.length > 1 && visibleLength(join(kept)) > columns) {
-    const worst = Math.max(...kept.map((s) => s.priority));
-    if (worst <= 1) break;
-    const idx = kept.map((s) => s.priority).lastIndexOf(worst);
-    kept.splice(idx, 1);
-  }
-  return join(kept);
-};
-
-// Líneas de límites (5h y 7d): "| etiqueta barra % restante reinicio", con columnas alineadas.
-const buildLimitLine = (label, limit, formatReset) => {
-  const used = num(limit?.used_percentage);
-  if (used === null) return null;
-  const left = Math.min(100, Math.max(0, Math.round(100 - used)));
+// Filas 3 y 4: "etiqueta barra % restante reinicio", con columnas alineadas.
+const buildLimitRow = (label, limit, formatReset) => {
+  const left = limitLeft(limit);
+  if (left === null) return null;
   const fg = pctColor(left);
   const reset = toDate(limit.resets_at);
   const when = reset ? formatReset(reset) : null;
-  const pct = paint(fg, `${String(left).padStart(3)}%`);
-  return `${paint('90', '|')} ${label} ${bar(left, fg)} ${pct} ${paint('90', 'left')}${when ? ` ${paint('90', `${RESET_ICON}${when}`)}` : ''}`;
+  const resetText = when ? ` ${paint(DIM, `${GLYPHS.reset}${when}`)}` : '';
+  return `${paint(DIM, label)} ${bar(left, fg)} ${paint(fg, pct3(left))} ${paint(DIM, 'left')}${resetText}`;
 };
 
-const buildLimitLines = (data) => [
-  buildLimitLine('5h', data?.rate_limits?.five_hour, (d) => formatCountdown(d) || hhmm(d)),
-  buildLimitLine('7d', data?.rate_limits?.seven_day, (d) => `${DAYS[d.getDay()]} ${hhmm(d)}`),
-];
+// Fila opcional: spend limit del gateway (porcentaje usado, que puede superar 100).
+const buildSpendRow = (data) => {
+  const spend = data?.rate_limits?.spend_limit;
+  const used = num(spend?.used_percentage);
+  if (used === null) return null;
+  const rounded = Math.round(used);
+  const fg = pctColor(100 - rounded);
+  const usedUsd = num(spend.used_usd);
+  const limitUsd = num(spend.limit_usd);
+  const amount = usedUsd !== null && limitUsd !== null ? ` ${paint(DIM, `$${usedUsd.toFixed(2)}/$${limitUsd.toFixed(2)}`)}` : '';
+  const reset = toDate(spend.resets_at);
+  const when = reset ? formatCountdown(reset) || `${DAYS[reset.getDay()]} ${hhmm(reset)}` : null;
+  const resetText = when ? ` ${paint(DIM, `${GLYPHS.reset}${when}`)}` : '';
+  return `${paint(DIM, ' $ ')} ${bar(clamp(rounded, 0, 100), fg)} ${paint(fg, pct3(rounded))} ${paint(DIM, 'used')}${amount}${resetText}`;
+};
 
-// Distribución: 1) ubicación y git, 2) modelo | contexto | sesión | cache, 3) límite 5h, 4) límite 7d.
-const render = (data) =>
-  [buildLine1(data), fitLine2(buildSegments(data)), ...buildLimitLines(data)].filter(Boolean).join('\n');
+// Pie: thinking | sesión | output style | versión.
+const buildMeta = (data, max) => {
+  const parts = [];
+  const thinking = data?.thinking?.enabled;
+  if (typeof thinking === 'boolean') {
+    parts.push({ priority: 1, text: thinking ? `think ${paint('32', GLYPHS.on)}` : paint(DIM, `think ${GLYPHS.off}`) });
+  }
+  const session = str(data?.session_name);
+  if (session) parts.push({ priority: 2, text: paint(DIM, `sesión ${ellipsizeEnd(session, 24)}`) });
+  const style = str(data?.output_style?.name);
+  if (style && style.toLowerCase() !== 'default') parts.push({ priority: 3, text: paint(DIM, `style ${style}`) });
+  const version = str(data?.version);
+  if (version) parts.push({ priority: 4, text: paint(DIM, `v${version}`) });
+  return fitParts(parts, SEP, max);
+};
+
+// Gravedad global: 0 sano, 1 aviso, 2 crítico (contexto, límites o más de 200k tokens).
+const severity = (data) => {
+  const ctx = ctxUsedPct(data);
+  const lefts = [limitLeft(data?.rate_limits?.five_hour), limitLeft(data?.rate_limits?.seven_day)].filter((v) => v !== null);
+  if (data?.exceeds_200k_tokens === true || (ctx !== null && ctx >= 80) || lefts.some((v) => v < 15)) return 2;
+  if ((ctx !== null && ctx >= 50) || lefts.some((v) => v < 40)) return 1;
+  return 0;
+};
+
+// Ensamblado del marco; todas las líneas miden `inner + FRAME_PADDING` celdas.
+const makeFrame = (color, inner) => {
+  const edge = (glyph) => paint(color, glyph);
+  const rule = (n) => paint(color, '─'.repeat(Math.max(0, n)));
+  return {
+    top: (title, right) => {
+      const rightWidth = right ? cellWidth(right) + 3 : 0;
+      const fill = inner - 1 - cellWidth(title) - rightWidth;
+      const rightText = right ? ` ${right} ${rule(1)}` : '';
+      return `${edge('╭─')} ${title} ${rule(fill)}${rightText}${edge('╮')}`;
+    },
+    row: (content) => `${edge('│')} ${content}${' '.repeat(Math.max(0, inner - cellWidth(content)))} ${edge('│')}`,
+    bottom: (meta) => {
+      if (!meta) return `${edge('╰')}${rule(inner + 2)}${edge('╯')}`;
+      return `${edge('╰─')} ${meta} ${rule(inner - cellWidth(meta) - 1)}${edge('╯')}`;
+    },
+  };
+};
+
+const render = (data) => {
+  const columns = Number.parseInt(process.env.COLUMNS, 10);
+  const framed = !(columns > 0 && columns < MIN_FRAME_COLUMNS);
+  const inner = framed ? clamp((columns > 0 ? columns : DEFAULT_COLUMNS) - FRAME_PADDING, MIN_INNER, MAX_INNER) : columns;
+
+  const right = buildPullRequest(data);
+  const rightWidth = right ? cellWidth(right) : 0;
+  const titleMax = framed ? inner - 2 - (right ? rightWidth + 3 : 0) : inner - (right ? rightWidth + 1 : 0);
+  const title = buildTitle(data, titleMax);
+  const body = [
+    buildModelRow(data, inner),
+    buildContextRow(data, inner),
+    buildLimitRow(' 5h', data?.rate_limits?.five_hour, (d) => formatCountdown(d) || hhmm(d)),
+    buildLimitRow(' 7d', data?.rate_limits?.seven_day, (d) => `${DAYS[d.getDay()]} ${hhmm(d)}`),
+    buildSpendRow(data),
+  ].filter(Boolean);
+  const meta = buildMeta(data, framed ? inner - 2 : inner);
+
+  if (!framed) return [right ? `${title} ${right}` : title, ...body, meta].filter(Boolean).join('\n');
+
+  const frame = makeFrame(FRAME_COLORS[severity(data)], inner);
+  return [frame.top(title, right), ...body.map(frame.row), frame.bottom(meta)].join('\n');
+};
 
 let raw = '';
 process.stdin.setEncoding('utf8');
