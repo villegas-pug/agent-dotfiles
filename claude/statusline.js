@@ -1,12 +1,14 @@
 #!/usr/bin/env node
 // Status line HUD con marco (╭╮╰╯). Requiere una Nerd Font en el terminal.
-//   título  usuario ➜ proyecto, git, host…                          PR #n
-//   fila 1  modelo · esfuerzo | costo | líneas | duración
-//   fila 2  ctx barra % /tamaño tokens | cache
-//   fila 3  5h  barra % restante, reinicio
-//   fila 4  7d  barra % restante, reinicio
+//   título  usuario ➜ proyecto, git, host, repo…                    PR #n
+//   fila 1  modelo · medidor de esfuerzo ◆ costo ◆ líneas ◆ duración
+//   fila 2  ctx barra %/máx del modelo (24%/1M) ◆ "79k/397k" tokens en uso / límite (mismo denominador que el %)
+//   fila 3  5h  barra % restante ◆ ▓▓░░░ tiempo transcurrido ↻ reinicio (color por uso), proyección de agotamiento
+//   fila 4  7d  barra % restante ◆ ▓▓░░░ tiempo transcurrido ↻ reinicio (color por uso), proyección de agotamiento
 //   fila 5  spend limit (solo con gateway)
-//   pie     sesión | thinking | style | versión | reloj
+//   fila 6  pc  barra % aciertos del prompt cache ◆ expira ◆ fallos ◆ recarga ◆ llamadas (solo iconos + cifras)
+//   pie     sesión (o ID corto) | thinking | style | versión | reloj
+// ctx/5h/7d/usd comparten rejilla: etiqueta de 3 celdas y barra de 10, así barras y % alinean.
 // Política: nunca se trunca texto; se descartan partes de menor prioridad y el
 // marco crece para alojar lo imprescindible (p. ej. un nombre de sesión largo).
 // El color del marco refleja la gravedad. Con menos de MIN_FRAME_COLUMNS
@@ -36,7 +38,7 @@ const GLYPHS = {
   host: '',
   dirs: '',
   pr: '',
-  model: '',
+  model: '\u{f09d1}', // cerebro (nf-md-brain)
   fast: '',
   cost: '',
   lines: '',
@@ -57,21 +59,28 @@ const GLYPHS = {
   clock: '',
   warn: '',
   to: '➜',
-  sep: '│',
   barFull: '━',
-  barEmpty: '╌',
+  // Mismo glifo que el tramo lleno: así todas las barras miden lo mismo y alinean en columna.
+  barEmpty: '━',
+  requests: '',
+  sessionWorktree: '',
+  recache: '',
+  burn: '',
+  repo: '',
+  sessionId: '',
 };
 
-// Esfuerzo: el icono (termómetro) y el color suben con el nivel de razonamiento.
+// Esfuerzo: medidor de texto de 5 segmentos (se ve al tamaño de las letras, a diferencia
+// de un glifo Nerd Font); los segmentos llenos y el color suben con el nivel.
 const fg = (n) => `38;5;${n}`;
+const EFFORT_SEGMENTS = 5;
 const EFFORTS = {
-  low: { icon: '', color: fg(244) },
-  medium: { icon: '', color: fg(75) },
-  high: { icon: '', color: fg(141) },
-  xhigh: { icon: '', color: fg(177) },
-  max: { icon: '', color: fg(213) },
+  low: { filled: 1, color: fg(244) },
+  medium: { filled: 2, color: fg(75) },
+  high: { filled: 3, color: fg(141) },
+  xhigh: { filled: 4, color: fg(177) },
+  max: { filled: 5, color: fg(213) },
 };
-const EFFORT_FALLBACK = { icon: '', color: fg(255) };
 
 // Paleta "neón accesible" (apta para daltonismo): sin depender de verde/rojo.
 const COLORS = {
@@ -95,7 +104,9 @@ const COLORS = {
 };
 const STATE_COLORS = [COLORS.ok, COLORS.warn, COLORS.crit];
 
-const SEP = paint(COLORS.muted, ` ${GLYPHS.sep} `);
+// Separador entre grupos: rombo tenue (no se confunde con los bordes verticales
+// del marco) rodeada de espacio doble.
+const SEP = `  ${paint(COLORS.empty, '◆')}  `;
 
 // Marco: ancho interior entre MIN_INNER y MAX_INNER; por debajo, sin marco.
 const MIN_INNER = 44;
@@ -106,6 +117,15 @@ const MIN_FRAME_COLUMNS = MIN_INNER + FRAME_PADDING;
 
 // Burn rate: solo con al menos 5 minutos de sesión para que la cifra sea estable.
 const BURN_RATE_MIN_MS = 5 * 60000;
+
+// Proyección de agotamiento de límites: umbrales mínimos para no alarmar con pocos datos.
+const FIVE_HOUR_MS = 5 * 3600000;
+const SEVEN_DAY_MS = 7 * 24 * 3600000;
+const PROJECTION_MIN_ELAPSED_MS = 10 * 60000;
+const PROJECTION_MIN_USED = 5;
+
+// Aviso de re-cache cuando al cache le queda menos de este tiempo.
+const RECACHE_WARN_MS = 60000;
 
 const num = (v) => (typeof v === 'number' && Number.isFinite(v) ? v : null);
 const str = (v) => (typeof v === 'string' && v.trim() ? v : null);
@@ -133,6 +153,10 @@ const hyperlink = (url, text) => `${ESC}]8;;${url}${ESC}\\${text}${ESC}]8;;${ESC
 const ctxState = (used) => (used < 50 ? 0 : used < 80 ? 1 : 2);
 const leftState = (left) => (left >= 40 ? 0 : left >= 15 ? 1 : 2);
 const stateFlag = (state) => (state === 2 ? ` ${paint(COLORS.crit, GLYPHS.warn)}` : '');
+
+// Etiqueta de la rejilla ctx/5h/7d/usd con ancho fijo para que barras y % alineen en columna.
+const GRID_LABEL_CELLS = 3;
+const gridLabel = (text) => paint(COLORS.muted, text.padEnd(GRID_LABEL_CELLS));
 
 // Barra fina (glifo, no fondo) para que las filas contiguas no se fundan en un bloque.
 const BAR_CELLS = 10;
@@ -271,6 +295,47 @@ const limitLeft = (limit) => {
   return used === null ? null : clamp(Math.round(100 - used), 0, 100);
 };
 
+// Conteo de tokens compacto: 340 -> "340", 12400 -> "12k", 1200000 -> "1.2M".
+const formatTokens = (n) => (n === null || n < 0 ? null : n < 1000 ? String(Math.round(n)) : formatSize(n));
+
+// Tokens en contexto y el límite sobre el que se mide el %, para que ambos usen el mismo
+// denominador. `used_percentage` se mide sobre la ventana de auto-compact (Claude Code
+// ≥ 2.1.336), así que límite = en uso / (uso% / 100). `auto` es false si el límite coincide
+// con la ventana completa (auto-compact desactivado).
+const AUTO_COMPACT_TOLERANCE = 0.02;
+const contextBudget = (data) => {
+  const used = num(data?.context_window?.total_input_tokens);
+  const pct = num(data?.context_window?.used_percentage);
+  if (used === null || used <= 0 || pct === null || pct <= 0) return null;
+  const limit = Math.round(used / (pct / 100));
+  const size = num(data?.context_window?.context_window_size);
+  const auto = !(size !== null && size > 0 && Math.abs(limit - size) / size <= AUTO_COMPACT_TOLERANCE);
+  return { used: formatTokens(used), limit: formatTokens(limit), auto };
+};
+
+// Medidor de esfuerzo "▰▰▰▱▱ high"; nivel desconocido: solo el texto.
+const effortMeter = (level) => {
+  const style = EFFORTS[level];
+  if (!style) return paint(COLORS.muted, level);
+  const filled = paint(style.color, '▰'.repeat(style.filled));
+  const empty = paint(COLORS.empty, '▱'.repeat(EFFORT_SEGMENTS - style.filled));
+  return `${filled}${empty} ${paint(style.color, level)}`;
+};
+
+// Tiempo hasta agotar un límite al ritmo lineal actual; null si no se agotaría antes del reinicio
+// o si aún hay pocos datos (poca ventana transcurrida o poco uso).
+const projectExhaustion = (limit, windowMs) => {
+  const used = num(limit?.used_percentage);
+  const reset = toDate(limit?.resets_at);
+  if (used === null || reset === null || used < PROJECTION_MIN_USED || used >= 100) return null;
+  const now = Date.now();
+  const elapsed = windowMs - (reset.getTime() - now);
+  if (elapsed < PROJECTION_MIN_ELAPSED_MS) return null;
+  const msToEmpty = ((100 - used) * elapsed) / used;
+  if (now + msToEmpty >= reset.getTime()) return null;
+  return formatDuration(msToEmpty);
+};
+
 // Título (borde superior): usuario ➜ proyecto, git, host y estado de sesión.
 const buildTitleParts = (data) => {
   const user = (os.userInfo().username || process.env.USERNAME || '').split('\\').pop();
@@ -300,14 +365,33 @@ const buildTitleParts = (data) => {
   if (process.env.SSH_CONNECTION || process.env.SSH_TTY) {
     add(3, `${ic(GLYPHS.host, COLORS.muted)}${paint(COLORS.muted, os.hostname())}`);
   }
+  // Worktree de sesión (--worktree) con su rama de origen; si no, el worktree de git.
+  const sessionWorktree = str(data?.worktree?.name);
   const worktree = str(data?.workspace?.git_worktree);
-  if (worktree) add(4, `${ic(GLYPHS.worktree, COLORS.muted)}${paint(COLORS.muted, `wt:${worktree}`)}`);
+  if (sessionWorktree) {
+    const origin = str(data.worktree.original_branch);
+    const originText = origin ? ` ← ${origin}` : '';
+    add(4, `${ic(GLYPHS.sessionWorktree, COLORS.muted)}${paint(COLORS.muted, `wt:${sessionWorktree}${originText}`)}`);
+  } else if (worktree) {
+    add(4, `${ic(GLYPHS.worktree, COLORS.muted)}${paint(COLORS.muted, `wt:${worktree}`)}`);
+  }
   const agent = str(data?.agent?.name);
   if (agent) add(4, `${ic(GLYPHS.agent, COLORS.muted)}${paint(COLORS.muted, `agent:${agent}`)}`);
   const vim = str(data?.vim?.mode);
   if (vim) add(4, `${ic(GLYPHS.vim, COLORS.muted)}${paint(COLORS.muted, vim.toLowerCase())}`);
   const extraDirs = Array.isArray(data?.workspace?.added_dirs) ? data.workspace.added_dirs.length : 0;
   if (extraDirs > 0) add(5, `${ic(GLYPHS.dirs, COLORS.muted)}${paint(COLORS.muted, `+${extraDirs} dirs`)}`);
+
+  // Repositorio remoto (origin) como enlace clicable.
+  const repo = data?.workspace?.repo;
+  const owner = str(repo?.owner);
+  const name = str(repo?.name);
+  if (owner && name) {
+    const host = str(repo.host);
+    const label = `${owner}/${name}`;
+    const text = host ? hyperlink(`https://${host}/${label}`, label) : label;
+    add(5, `${ic(GLYPHS.repo, COLORS.muted)}${paint(COLORS.muted, text)}`);
+  }
 
   return parts;
 };
@@ -337,8 +421,7 @@ const buildModelParts = (data) => {
   const model = str(data?.model?.display_name);
   if (model) {
     const effort = str(data?.effort?.level);
-    const style = EFFORTS[effort] || EFFORT_FALLBACK;
-    const effortText = effort ? ` ${paint(style.color, `${style.icon} ${effort}`)}` : '';
+    const effortText = effort ? `  ${effortMeter(effort)}` : '';
     const fast = data?.fast_mode === true ? ` ${paint(COLORS.money, GLYPHS.fast)}` : '';
     add(1, `${ic(GLYPHS.model, COLORS.accent)}${paint(COLORS.model, model)}${effortText}${fast}`);
   }
@@ -369,52 +452,115 @@ const buildModelParts = (data) => {
 // Fila 2: contexto (barra, %, tamaño, tokens) | prompt cache.
 const buildContextParts = (data) => {
   const parts = [];
-  const label = `${ic(GLYPHS.ctx, COLORS.accent)}${paint(COLORS.muted, 'ctx')}`;
+  const label = `${ic(GLYPHS.ctx, COLORS.accent)}${gridLabel('ctx')}`;
   const used = ctxUsedPct(data);
   if (used !== null) {
     const state = ctxState(used);
-    const size = formatSize(num(data?.context_window?.context_window_size));
-    const tokens = formatSize(num(data?.context_window?.total_input_tokens));
-    const sizeText = size ? paint(COLORS.muted, `/${size}`) : '';
-    const tokensText = tokens ? ` ${paint(COLORS.muted, `${GLYPHS.tokens} ${tokens}`)}` : '';
     const alert = data?.exceeds_200k_tokens === true ? ` ${paint(COLORS.crit, '>200k')}` : '';
+    // Tokens máximos que soporta el modelo como sufijo del %: "24%/1M" (no mueve la columna).
+    const size = formatTokens(num(data?.context_window?.context_window_size));
+    const sizeText = size && size !== '0' ? paint(COLORS.muted, `/${size}`) : '';
     parts.push({
       priority: 1,
-      text: `${label} ${contextBar(used)} ${paint(STATE_COLORS[state], pct3(used))}${stateFlag(state)}${sizeText}${tokensText}${alert}`,
+      text: `${label} ${contextBar(used)} ${paint(STATE_COLORS[state], pct3(used))}${sizeText}${stateFlag(state)}${alert}`,
     });
   } else {
     parts.push({ priority: 1, text: `${label} -` });
   }
 
-  // Prompt cache: cian si está caliente, ámbar si expiró; TTL restante y misses.
-  const ratio = num(data?.prompt_cache?.hit_ratio);
-  if (ratio !== null) {
-    const warm = data.prompt_cache.warm !== false;
-    const expires = warm ? toDate(data.prompt_cache.expires_at) : null;
-    const left = expires ? formatCountdown(expires) : null;
-    const ttl = left ? ` ${paint(COLORS.muted, `${GLYPHS.ttl} ${left}`)}` : '';
-    const misses = num(data.prompt_cache.misses) || 0;
-    const missText = misses > 0 ? ` ${paint(COLORS.warn, `${GLYPHS.warn} ${misses}`)}` : '';
-    const color = warm ? COLORS.cache : COLORS.warn;
+  // Tokens en contexto sobre el mismo límite que el % (auto-compact o ventana): "79k/397k".
+  const budget = contextBudget(data);
+  if (budget) {
     parts.push({
-      priority: 3,
-      text: `${ic(GLYPHS.cache, color)}${paint(COLORS.muted, 'cache')} ${paint(color, `${Math.round(ratio * 100)}%`)}${ttl}${missText}`,
+      priority: 2,
+      text: `${ic(GLYPHS.tokens, COLORS.muted)}${paint(COLORS.muted, `${budget.used}/${budget.limit}`)}`,
     });
   }
 
   return parts;
 };
 
+// Fila del prompt cache con etiquetas en lenguaje claro; null si Claude Code no lo informa.
+const buildCacheParts = (data) => {
+  const cache = data?.prompt_cache;
+  if (!cache || typeof cache !== 'object') return null;
+  const parts = [];
+  const add = (priority, text) => text && parts.push({ priority, text });
+
+  const warm = cache.warm !== false;
+  const color = warm ? COLORS.cache : COLORS.warn;
+  const ratio = num(cache.hit_ratio);
+  // Tasa de aciertos como fila de rejilla "pc" (prompt cache), alineada con ctx/5h/7d.
+  const label = `${ic(GLYPHS.cache, color)}${gridLabel('pc')}`;
+  const cold = warm ? '' : ` ${paint(COLORS.warn, 'frío')}`;
+  if (ratio !== null) {
+    const pct = clamp(Math.round(ratio * 100), 0, 100);
+    add(1, `${label} ${solidBar(pct, color)} ${paint(color, pct3(pct))}${cold}`);
+  } else {
+    add(1, `${label} -${cold}`);
+  }
+
+  // Tiempo hasta que expira el cache caliente.
+  const expires = warm ? toDate(cache.expires_at) : null;
+  const left = expires ? formatCountdown(expires) : null;
+  if (left) add(2, `${ic(GLYPHS.ttl, COLORS.muted)}${paint(COLORS.muted, left)}`);
+
+  // Fallos de cache y su causa principal.
+  const misses = num(cache.misses) || 0;
+  if (misses > 0) {
+    const cause = str(cache.last_miss_cause?.causes?.[0]);
+    const label = `${misses}${cause ? `: ${cause}` : ''}`;
+    add(2, `${ic(GLYPHS.warn, COLORS.warn)}${paint(COLORS.warn, label)}`);
+  }
+
+  // Costo de recargar el cache si está frío o a punto de expirar.
+  const recache = formatTokens(num(cache.recache_tokens_if_cold));
+  const expiring = !warm || (expires !== null && expires.getTime() - Date.now() < RECACHE_WARN_MS);
+  if (recache && recache !== '0' && expiring) {
+    add(3, `${ic(GLYPHS.recache, COLORS.warn)}${paint(COLORS.warn, recache)}`);
+  }
+
+  // Llamadas a la API de la sesión.
+  const requests = num(cache.requests);
+  if (requests !== null && requests > 0) {
+    add(3, `${ic(GLYPHS.requests, COLORS.muted)}${paint(COLORS.muted, String(requests))}`);
+  }
+
+  return parts;
+};
+
+// Rampa gradual por % usado: cian → amarillo → ámbar → rojo (sin depender de verde/rojo).
+const USAGE_RAMP = [fg(45), fg(81), fg(229), fg(220), fg(214), fg(208), fg(203)];
+const usageColor = (used) => USAGE_RAMP[clamp(Math.floor((clamp(used, 0, 100) / 100) * USAGE_RAMP.length), 0, USAGE_RAMP.length - 1)];
+
+// Medidor de texto (tamaño de letra) del tiempo transcurrido de la ventana: ▓ pasado, ░ restante.
+const TIME_SEGMENTS = 5;
+const timeMeter = (reset, windowMs, color) => {
+  const elapsed = clamp(1 - (reset.getTime() - Date.now()) / windowMs, 0, 1);
+  const filled = Math.round(elapsed * TIME_SEGMENTS);
+  return `${paint(color, '▓'.repeat(filled))}${paint(COLORS.empty, '░'.repeat(TIME_SEGMENTS - filled))}`;
+};
+
+// Reinicio de un límite: ↻ con color de la rampa y hora en gris.
+const resetLabel = (when, color) => (when ? `${paint(color, GLYPHS.reset)} ${paint(COLORS.muted, when)}` : '');
+
 // Filas 3 y 4: "icono etiqueta barra % restante reinicio", con columnas alineadas.
-const buildLimitRow = (icon, label, limit, formatReset) => {
+// `extra` (proyección de agotamiento) solo se añade si cabe en el marco.
+const buildLimitRow = (icon, label, limit, windowMs, formatReset) => {
   const left = limitLeft(limit);
   if (left === null) return null;
   const state = leftState(left);
   const color = STATE_COLORS[state];
   const reset = toDate(limit.resets_at);
   const when = reset ? formatReset(reset) : null;
-  const resetText = when ? ` ${paint(COLORS.muted, `${GLYPHS.reset} ${when}`)}` : '';
-  return `${ic(icon, COLORS.accent)}${paint(COLORS.muted, label)} ${solidBar(left, color)} ${paint(color, pct3(left))}${stateFlag(state)} ${paint(COLORS.muted, 'left')}${resetText}`;
+  // "◆ ▓▓░░░ ↻ 1h06m": tiempo transcurrido de la ventana y reinicio, coloreados por uso.
+  const rampColor = usageColor(100 - left);
+  const resetText = reset ? `${SEP}${timeMeter(reset, windowMs, rampColor)} ${resetLabel(when, rampColor)}` : '';
+  const projection = projectExhaustion(limit, windowMs);
+  return {
+    text: `${ic(icon, COLORS.accent)}${gridLabel(label)} ${solidBar(left, color)} ${paint(color, pct3(left))}${stateFlag(state)}${resetText}`,
+    extra: projection ? ` ${ic(GLYPHS.burn, COLORS.warn)}${paint(COLORS.warn, `~agota ${projection}`)}` : '',
+  };
 };
 
 // Fila opcional: spend limit del gateway (porcentaje usado, que puede superar 100).
@@ -430,8 +576,9 @@ const buildSpendRow = (data) => {
   const amount = usedUsd !== null && limitUsd !== null ? ` ${paint(COLORS.muted, `$${usedUsd.toFixed(2)}/$${limitUsd.toFixed(2)}`)}` : '';
   const reset = toDate(spend.resets_at);
   const when = reset ? formatCountdown(reset) || `${DAYS[reset.getDay()]} ${hhmm(reset)}` : null;
-  const resetText = when ? ` ${paint(COLORS.muted, `${GLYPHS.reset} ${when}`)}` : '';
-  return `${ic(GLYPHS.spend, COLORS.money)}${paint(COLORS.muted, 'usd')} ${solidBar(clamp(rounded, 0, 100), color)} ${paint(color, pct3(rounded))}${stateFlag(state)} ${paint(COLORS.muted, 'used')}${amount}${resetText}`;
+  const resetText = when ? ` ${resetLabel(when, usageColor(rounded))}` : '';
+  const text = `${ic(GLYPHS.spend, COLORS.money)}${gridLabel('usd')} ${solidBar(clamp(rounded, 0, 100), color)} ${paint(color, pct3(rounded))}${stateFlag(state)}${amount}${resetText}`;
+  return { text, extra: '' };
 };
 
 // Pie: sesión (completa) | thinking | style | versión | reloj.
@@ -441,6 +588,9 @@ const buildMetaParts = (data) => {
 
   const session = str(data?.session_name);
   if (session) add(1, `${ic(GLYPHS.session, COLORS.session)}${paint(COLORS.session, session)}`);
+  // Sin nombre de sesión: ID corto como respaldo para identificarla.
+  const sessionId = session ? null : str(data?.session_id);
+  if (sessionId) add(1, `${ic(GLYPHS.sessionId, COLORS.session)}${paint(COLORS.session, `#${sessionId.slice(0, 6)}`)}`);
   const thinking = data?.thinking?.enabled;
   if (typeof thinking === 'boolean') {
     const color = thinking ? COLORS.ok : COLORS.muted;
@@ -497,9 +647,10 @@ const render = (data) => {
   const modelParts = buildModelParts(data);
   const contextParts = buildContextParts(data);
   const metaParts = buildMetaParts(data);
+  const cacheParts = buildCacheParts(data);
   const fixedRows = [
-    buildLimitRow(GLYPHS.five, '5h', data?.rate_limits?.five_hour, (d) => formatCountdown(d) || hhmm(d)),
-    buildLimitRow(GLYPHS.seven, '7d', data?.rate_limits?.seven_day, (d) => `${DAYS[d.getDay()]} ${hhmm(d)}`),
+    buildLimitRow(GLYPHS.five, '5h', data?.rate_limits?.five_hour, FIVE_HOUR_MS, (d) => formatCountdown(d) || hhmm(d)),
+    buildLimitRow(GLYPHS.seven, '7d', data?.rate_limits?.seven_day, SEVEN_DAY_MS, (d) => `${DAYS[d.getDay()]} ${hhmm(d)}`),
     buildSpendRow(data),
   ].filter(Boolean);
 
@@ -514,15 +665,21 @@ const render = (data) => {
       minWidth(titleParts, ' ') + titleReserve,
       minWidth(modelParts, SEP),
       minWidth(contextParts, SEP),
+      cacheParts ? minWidth(cacheParts, SEP) : 0,
       minWidth(metaParts, SEP) + metaReserve,
-      ...fixedRows.map(cellWidth),
+      ...fixedRows.map((row) => cellWidth(row.text)),
     );
     const cap = columns > 0 ? columns - FRAME_PADDING : Infinity;
     inner = Math.max(base, Math.min(required, cap));
   }
 
   const title = fitParts(titleParts, ' ', inner - titleReserve);
-  const body = [fitParts(modelParts, SEP, inner), fitParts(contextParts, SEP, inner), ...fixedRows].filter(Boolean);
+  // Filas fijas: la proyección de agotamiento solo se añade si cabe (nunca se trunca).
+  const limitRows = fixedRows.map(({ text, extra }) =>
+    extra && (!(inner > 0) || cellWidth(text + extra) <= inner) ? text + extra : text,
+  );
+  const cacheRow = cacheParts ? fitParts(cacheParts, SEP, inner) : null;
+  const body = [fitParts(modelParts, SEP, inner), fitParts(contextParts, SEP, inner), ...limitRows, cacheRow].filter(Boolean);
   const meta = fitParts(metaParts, SEP, inner - metaReserve);
 
   if (!framed) return [right ? `${title} ${right}` : title, ...body, meta].filter(Boolean).join('\n');
