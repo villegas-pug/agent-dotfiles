@@ -640,6 +640,7 @@ const makeFrame = (color, inner) => {
       const rightText = right ? ` ${right} ${rule(1)}` : '';
       return `${edge('╭─')} ${title} ${rule(fill)}${rightText}${edge('╮')}`;
     },
+    divider: () => `${edge('├')}${rule(inner + 2)}${edge('┤')}`,
     row: (content) => `${edge('│')} ${content}${' '.repeat(Math.max(0, inner - cellWidth(content)))} ${edge('│')}`,
     bottom: (meta) => {
       if (!meta) return `${edge('╰')}${rule(inner + 2)}${edge('╯')}`;
@@ -693,12 +694,15 @@ const render = (data) => {
   const body = [fitParts(modelParts, SEP, inner), fitParts(contextParts, SEP, inner), ...limitRows, cacheRow].filter(Boolean);
   const meta = fitParts(metaParts, SEP, inner - metaReserve);
 
-  // Línea separadora entre el título y la fila del modelo. Sin marco usa un espacio, porque
-  // una línea vacía podría descartarse.
-  if (!framed) return [right ? `${title} ${right}` : title, ' ', ...body, meta].filter(Boolean).join('\n');
+  // Divisor entre el título y la fila del modelo: ├───┤ con marco; regla tenue sin él.
+  if (!framed) {
+    const head = right ? `${title} ${right}` : title;
+    const rule = paint(COLORS.empty, '─'.repeat(Math.max(1, cellWidth(head))));
+    return [head, rule, ...body, meta].filter(Boolean).join('\n');
+  }
 
   const frame = makeFrame(STATE_COLORS[severity(data)], inner);
-  return [frame.top(title, right), frame.row(''), ...body.map(frame.row), frame.bottom(meta)].join('\n');
+  return [frame.top(title, right), frame.divider(), ...body.map(frame.row), frame.bottom(meta)].join('\n');
 };
 
 let raw = '';
