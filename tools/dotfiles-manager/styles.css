@@ -384,7 +384,7 @@ input[type="checkbox"] { accent-color: var(--accent); width: 15px; height: 15px;
 .grow-panel > .panel-head, .grow-panel > .notice, .grow-panel > p { flex: none; }
 .cols { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 14px; min-height: 0; }
 /* Menú PowerShell: dos columnas de paneles apilados que crecen con su contenido (la página hace scroll). */
-.page.scroll { flex: 1 1 auto; min-height: 0; overflow-y: auto; }
+.page.scroll { flex: 1 1 auto; min-height: 0; overflow-y: auto; max-width: none; margin: 0; }
 .ps-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 14px; align-items: start; }
 .ps-col { display: flex; flex-direction: column; gap: 14px; min-width: 0; }
 @media (max-width: 900px) { .ps-grid { grid-template-columns: minmax(0, 1fr); } }
