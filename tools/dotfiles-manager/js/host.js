@@ -96,10 +96,12 @@ export function createDesktopHost(desktop, platform) {
       const out = `C:/Users/Public/dfm-${Date.now()}-${Math.random().toString(36).slice(2, 8)}.log`;
       const inner = `& ${q(exe)} ${args.map(q).join(" ")} *> ${q(out)}; Set-Content -LiteralPath ${q(`${out}.code`)} -Value $LASTEXITCODE`;
       const b64 = btoa(String.fromCharCode(...new Uint8Array(new Uint16Array([...inner].map((c) => c.charCodeAt(0))).buffer)));
-      const cmdline = `"${exe}" -NoProfile -EncodedCommand ${b64}`;
+      const cmdline = `"${exe}" -NoProfile -WindowStyle Hidden -EncodedCommand ${b64}`;
       const script = [
         "$ErrorActionPreference = 'Stop'",
-        `$r = Invoke-CimMethod -ClassName Win32_Process -MethodName Create -Arguments @{ CommandLine = ${q(cmdline)}${cwd ? `; CurrentDirectory = ${q(cwd.split("/").join("\\"))}` : ""} }`,
+        // ShowWindow = 0 (SW_HIDE): sin esto el proceso creado por WMI puede abrir una consola que parpadea al iniciar.
+        "$startup = New-CimInstance -ClassName Win32_ProcessStartup -ClientOnly -Property @{ ShowWindow = [uint16]0 }",
+        `$r = Invoke-CimMethod -ClassName Win32_Process -MethodName Create -Arguments @{ CommandLine = ${q(cmdline)}; ProcessStartupInformation = $startup${cwd ? `; CurrentDirectory = ${q(cwd.split("/").join("\\"))}` : ""} }`,
         "if ($r.ReturnValue -ne 0) { Write-Output ('No se pudo crear el proceso (' + $r.ReturnValue + ')'); exit 125 }",
         // Si en 6 s el proceso no ha creado ni su registro, no arrancó: se abandona para no dejar la app esperando.
         `$start = (Get-Date).AddSeconds(6); while (-not (Test-Path -LiteralPath ${q(out)}) -and -not (Test-Path -LiteralPath ${q(`${out}.code`)}) -and (Get-Date) -lt $start) { Start-Sleep -Milliseconds 200 }`,

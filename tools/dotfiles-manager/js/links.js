@@ -78,14 +78,15 @@ export function explainInstallError(text) {
   return t.trim();
 }
 
-export async function doctor(host, repo) {
+/** `recheck`: reconfirma en un proceso independiente las filas de AppData dudosas (más lento; no se usa al iniciar). */
+export async function doctor(host, repo, { recheck = false } = {}) {
   setSkipSupported(/[$]Skip\b/.test((await host.readText(join(repo, "install.ps1")).catch(() => "")) || ""));
   const r = await host.exec("pwsh", pwshArgs(repo, ["-Doctor"]), { cwd: repo, timeout: 60000 });
   if (r.code !== 0) throw new Error(explainInstallError(r.err || r.out || `pwsh terminó con código ${r.code}`));
   let rows = parseDoctor(r.out);
   // Desde la app, las rutas de AppData pueden verse mal (Windows las virtualiza): se reconfirman en un proceso independiente.
   const doubtful = (x) => x.state !== "linked" && /\/AppData\//i.test(x.target);
-  if (host.execOutside && rows.some(doubtful)) {
+  if (recheck && host.execOutside && rows.some(doubtful)) {
     const o = await host.execOutside("pwsh", pwshArgs(repo, ["-Doctor"]), { cwd: repo, timeout: 20000 }).catch(() => null);
     if (o && !o.unavailable && o.code === 0) {
       const real = new Map(parseDoctor(o.out).map((x) => [x.target, x]));

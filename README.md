@@ -18,6 +18,7 @@ claude/agents/            Agentes Markdown con frontmatter de Claude Code
 claude/commands/          Comandos slash nativos de Claude Code (adaptaciones de OpenCode)
 claude/statusline.js      Status line de dos líneas de Claude Code (Node)
 herdr/config.toml         Configuración portable del multiplexor herdr
+powershell/               Perfil de PowerShell 7, tema oh-my-posh, modules.json y fragmento de Windows Terminal
 ```
 
 Claude Code invoca las skills directamente con `/nombre`. Por convención, **toda skill de `opencode/skills/` es compartida por defecto** y se enlaza individualmente a `~/.claude/skills/<nombre>/`; OpenCode también la descubre allí. No se crean copias bajo `claude/skills/`. Las skills que jamás deban presentarse a Claude se listan en `$openCodeOnly` dentro de `install.ps1` y se enlazan solo en `~/.config/opencode/skills/`. Añadir una skill compartida no requiere editar el script: basta crear su directorio y reinstalar.
@@ -71,6 +72,8 @@ Criterio: un archivo de configuración se versiona **solo si no contiene datos d
 | `opencode/opencode.jsonc` | `~/.config/opencode/opencode.jsonc` | Las claves van por `{env:...}`; el bloque comentado usa `<USERPROFILE>` |
 | `opencode/dcp.jsonc` | `~/.config/opencode/dcp.jsonc` | Solo `$schema` |
 | `herdr/config.toml` | `%APPDATA%\herdr\config.toml` | Ver «herdr» |
+| `powershell/Microsoft.PowerShell_profile.ps1` | `$PROFILE.CurrentUserCurrentHost` | Ver «PowerShell» |
+| `powershell/themes/jandedobbeleer.omp.json` | `%LOCALAPPDATA%\oh-my-posh\themes\jandedobbeleer.omp.json` | Solo el archivo; ver «PowerShell» |
 
 No se versionan: `~/.config/opencode/tui.jsonc` (referencia el plugin `herdr-tui-session.js`, generado por herdr; en un PC sin herdr rompería la TUI), `plugins/`, `node_modules`, `~/.codex/config.toml` y `hooks.json` (rutas absolutas), credenciales e historial. De `plugins/` solo se versiona `session-rename.ts`.
 
@@ -90,6 +93,20 @@ herdr server reload-config
 ```
 
 `herdr integration install claude` reescribe el hook de `settings.json` con la ruta absoluta del usuario: revisa `git diff` y restaura la forma `$HOME/.claude/hooks/herdr-agent-state.ps1` antes de commitear. En Linux, macOS o WSL herdr lee `~/.config/herdr/config.toml`; el instalador solo cubre Windows.
+
+### PowerShell
+
+El perfil se versiona tal cual y asume `oh-my-posh` y los módulos de `powershell/modules.json` (solo nombre y versión; no se copian los módulos). **La instalación reemplaza sin respaldo el perfil existente**: en una PC con perfil propio, guárdalo antes o usa `-Skip powershell/Microsoft.PowerShell_profile.ps1`. Sin las dependencias, cada sesión de pwsh mostrará errores de importación.
+
+En una PC nueva, antes de `install.ps1`:
+
+```powershell
+winget install JanDeDobbeleer.OhMyPosh
+# Fuentes: FiraCode Nerd Font y MesloLGS NF (no se versionan)
+Get-Content powershell/modules.json | ConvertFrom-Json | ForEach-Object { Install-Module $_.name -RequiredVersion $_.version -Scope CurrentUser -Force }
+```
+
+`powershell/windows-terminal.fragment.json` es solo el fragmento (fuentes y perfil de pwsh) para fusionar a mano en el `settings.json` de Windows Terminal; el archivo completo contiene perfiles propios de cada equipo y no se enlaza.
 
 ### Comandos de Claude Code
 

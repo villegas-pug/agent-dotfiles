@@ -44,12 +44,13 @@ const isAppDataBlock = (text) => /(punto de montaje|mount point)/i.test(text) &&
 const settle = (p) => p.then((v) => [v, null], (e) => [null, String(e?.message || e)]);
 
 /* ================= datos ================= */
-async function refresh() {
+// `recheck`: acción explícita del usuario; al iniciar y al volver a la ventana se omite la reconfirmación lenta de AppData.
+async function refresh({ recheck = false } = {}) {
   S.loading = true;
   render();
   try {
     const [[repoData, scanErr], [doc, docErr], [git, gitErr]] = await Promise.all([
-      settle(scanRepo(S.host, S.repo)), settle(doctor(S.host, S.repo)), settle(readStatus(S.host, S.repo)),
+      settle(scanRepo(S.host, S.repo)), settle(doctor(S.host, S.repo, { recheck })), settle(readStatus(S.host, S.repo)),
     ]);
     if (scanErr) throw new Error(scanErr);
     S.scan = repoData.scan;
@@ -100,6 +101,30 @@ async function fetchNow({ quiet = false } = {}) {
   if (err && !quiet) toast("No se pudo contactar con GitHub. Revisa la conexión o las credenciales.", "bad");
 }
 
+/**
+ * Trae de GitHub lo que falte sin pedir confirmación: es un `pull --ff-only`, que nunca pisa trabajo propio
+ * (si hay commits locales sin publicar, el clon diverge o git detecta solapes, no se toca nada y se avisa).
+ */
+async function autoPull() {
+  const g = S.git;
+  if (S.autoPulling || !g || !g.behind || g.ahead || isDiverged(g) || !branchPolicy(g).ok) return;
+  if (g.files.some((f) => f.label === "en conflicto")) return;
+  S.autoPulling = true;
+  const entry = logStart(`Traer ${plural(g.behind, "commit", "commits")} de GitHub (automático)`);
+  try {
+    await execute(S.host, { ops: [pullOp(S.repo)] }, (op, st, d) => { entry.steps.push({ label: op.label, status: st, detail: st === "error" ? String(d?.message || d) : "" }); });
+    entry.status = "ok";
+    await refresh({ recheck: true });
+    toast("Clon actualizado desde GitHub.", "ok", S.model.unlinked.length ? { label: "Enlazar", run: A.link } : undefined);
+  } catch (e) {
+    entry.status = "error";
+    toast(`No se pudo traer de GitHub: ${String(e.message || e)}`, "bad", { label: "Ver actividad", run: () => go("actividad") });
+  } finally {
+    S.autoPulling = false;
+    render();
+  }
+}
+
 /* ================= planes y actividad ================= */
 function logStart(title) {
   const entry = { time: Date.now(), title, status: "running", steps: [] };
@@ -133,7 +158,7 @@ function runPlan(plan, opts = {}) {
           }
         });
         entry.status = "ok";
-        await refresh();
+        await refresh({ recheck: true });
         await after?.(results);
         toast(success || `${plan.title}: hecho.`, "ok", { label: "Ver actividad", run: () => go("actividad") });
       } catch (e) {
@@ -160,7 +185,7 @@ function openDetail(item, extra = {}) {
 
 const A = {
   go,
-  refresh: () => refresh().then(() => fetchNow({ quiet: true })),
+  refresh: () => refresh({ recheck: true }).then(() => fetchNow({ quiet: true })).then(autoPull),
   fetch: () => fetchNow(),
   setFilter(kind, v) { S.filter[kind] = v; S.page[`list-${kind}`] = 0; render(); },
   setQuery(v) { S.query = v; for (const k of Object.keys(S.page)) if (k.startsWith("list-")) S.page[k] = 0; renderContent(); },
@@ -484,8 +509,8 @@ function enterApp(repo) {
   S.repo = norm(repo).replace(/\/+$/, "");
   store.set("dfm.repo", S.repo);
   go(location.hash.slice(1) || "inicio");
-  // Al abrir solo se lee el clon: GitHub se consulta con «Actualizar» o «Comprobar GitHub».
-  refresh();
+  // Al abrir se lee el clon (la pantalla aparece ya) y después, en segundo plano, se consulta GitHub y se trae lo nuevo.
+  refresh().then(() => fetchNow({ quiet: true })).then(autoPull);
 }
 
 function renderOnboard() { app.replaceChildren(onboardScreen(O, OA)); }

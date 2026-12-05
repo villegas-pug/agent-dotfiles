@@ -55,8 +55,15 @@ $targets = @(
     # Solo el archivo: el directorio de herdr contiene sockets, logs y sesiones.
     @{ Source = 'herdr/config.toml'; Target = (Join-Path $herdrConfigDir 'config.toml'); Materialize = $true },
     # Solo el archivo: ~/.config/opencode/plugins es de herdr y de la máquina; enlazar el directorio lo borraría.
-    @{ Source = 'opencode/plugins/session-rename.ts'; Target = (Join-Path $HOME '.config/opencode/plugins/session-rename.ts') }
+    @{ Source = 'opencode/plugins/session-rename.ts'; Target = (Join-Path $HOME '.config/opencode/plugins/session-rename.ts') },
+    # Perfil de PowerShell 7 del usuario actual (respeta un Documents redirigido a OneDrive).
+    @{ Source = 'powershell/Microsoft.PowerShell_profile.ps1'; Target = $PROFILE.CurrentUserCurrentHost; Materialize = $true }
 )
+
+# Solo el archivo del tema: %LOCALAPPDATA%\oh-my-posh\themes contiene los demás temas de la máquina.
+if ($IsWindows) {
+    $targets += @{ Source = 'powershell/themes/jandedobbeleer.omp.json'; Target = (Join-Path $env:LOCALAPPDATA 'oh-my-posh/themes/jandedobbeleer.omp.json'); Materialize = $true }
+}
 
 # Convención: toda skill de opencode/skills es compartida por defecto y se
 # instala una sola vez en ~/.claude/skills (OpenCode también lo descubre),
