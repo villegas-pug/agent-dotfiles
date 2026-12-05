@@ -17,6 +17,7 @@ codex/agents/             Agentes TOML de Codex
 claude/agents/            Agentes Markdown con frontmatter de Claude Code
 claude/commands/          Comandos slash nativos de Claude Code (adaptaciones de OpenCode)
 claude/statusline.js      Status line de dos líneas de Claude Code (Node)
+claude/mods/gitflow/      Mod GitFlow: asistente Git en la terminal de Claude Code
 herdr/config.toml         Configuración portable del multiplexor herdr
 powershell/               Perfil de PowerShell 7, tema oh-my-posh, modules.json y fragmento de Windows Terminal
 ```
@@ -60,6 +61,7 @@ El script solo instala las rutas que mapea. No reemplaza enteros `~/.codex/`, `~
 | `claude/agents/` | `~/.claude/agents/` |
 | `claude/commands/` | `~/.claude/commands/` |
 | `claude/statusline.js` | `~/.claude/statusline.js` |
+| `claude/mods/gitflow/` | `~/.claude/mods/gitflow/` (ver «Mod GitFlow») |
 | `claude/settings.json`, `opencode/opencode.jsonc`, `opencode/dcp.jsonc` | Ver «Archivos de configuración» |
 
 ### Archivos de configuración
@@ -68,7 +70,7 @@ Criterio: un archivo de configuración se versiona **solo si no contiene datos d
 
 | Fuente en el clon | Destino | Notas |
 |---|---|---|
-| `claude/settings.json` | `~/.claude/settings.json` | Incluye la `statusLine`; requiere `node` y `git` en el PATH de Git Bash |
+| `claude/settings.json` | `~/.claude/settings.json` | Incluye la `statusLine` (requiere `node` y `git` en el PATH de Git Bash) y `env.CLAUDE_CODE_PLUGIN_DIRS`, que carga el mod GitFlow desde `~/.claude/mods/gitflow` |
 | `opencode/opencode.jsonc` | `~/.config/opencode/opencode.jsonc` | Las claves van por `{env:...}`; el bloque comentado usa `<USERPROFILE>` |
 | `opencode/dcp.jsonc` | `~/.config/opencode/dcp.jsonc` | Solo `$schema` |
 | `herdr/config.toml` | `%APPDATA%\herdr\config.toml` | Ver «herdr» |
@@ -140,6 +142,22 @@ Ejemplo: invocar `/prompt-augmenter` → en «Revisar» elegir **Elegir cuáles*
 Para añadir un augmenter, crea `references/<nombre>.md` dentro de `prompt-augmenter` y una entrada en `SKILL.md`; copia el cambio a Codex para que ambas versiones queden idénticas. OpenCode y Claude Code ya comparten una sola fuente.
 
 Las skills `git-push-cloud` y `kill-session-processes` también tienen entradas directas para Codex (`$git-push-cloud`, `$kill-session-processes`) y Claude Code (`/git-push-cloud`, `/kill-session-processes`). En OpenCode siguen disponibles mediante `/push-cloud` y `/kill-servers`. Publicar commits o terminar procesos exige las confirmaciones descritas en cada skill; ninguna de esas acciones ocurre durante la sincronización o instalación.
+
+## Mod GitFlow
+
+`claude/mods/gitflow/` es un mod de Claude Code (hooks module TSX) que añade un asistente Git a la terminal. `install.ps1` lo enlaza en `~/.claude/mods/gitflow` y `claude/settings.json` lo carga con `CLAUDE_CODE_PLUGIN_DIRS`; tras instalar, **abre una sesión nueva** (la variable se lee al arrancar). En sesiones interactivas la carpeta se recarga en caliente al guardar.
+
+- **Compacto**: una fila sobre el prompt con rama, `+añadidos ~modificados -eliminados`, `↓entrantes ↑salientes`, estado (`● watching`, `◌ fetching`, `⚠ offline`, `✖ conflict`) y `[ ⤢ ]` para expandir.
+- **Expandido** (`/gitflow` o `[ ⤢ ]`): repositorio, working tree, sincronización remota, commit sugerido (`Regenerate`, `Edit`, `View diff →` con selección por archivo) y acciones `↓ Pull · Commit · ↑ Push · Commit & Push`, con la recomendada resaltada y las no seguras atenuadas (sin botón) con su motivo.
+- **Teclas** (con el panel enfocado): `p` pull · `c` commit · `u` push · `a` commit & push · `r` regenerate · `e` edit · `d` diff · `f` fetch · `g` compactar · `y`/`n` confirmar/cancelar. Los clics funcionan en el layout fullscreen (`"tui": "fullscreen"`).
+
+Seguridad: toda operación que modifica el repo exige un clic de confirmación (dos si el repo tiene hooks, porque el motor ejecuta git **con los hooks desactivados**, o si incluye archivos sensibles); se revalida el estado justo antes de ejecutar. Pull solo con `--ff-only`; push con refspec explícito; nunca `--force`, `reset --hard`, `clean` ni `checkout --`. Divergencias y conflictos se señalan pero no se resuelven solos. Los archivos sensibles (`.env*`, `*.pem`, `id_rsa`, `credentials*.json`, …) quedan fuera de la selección y del prompt de IA. `git fetch` corre cada 120 s sin prompts de credenciales, con backoff ante desconexión.
+
+IA: Haiku solo al abrir el panel sin sugerencia válida o al pulsar `Regenerate`, con caché por hash del diff (en `$.store`) y diff recortado y redactado; si está desactivada o falla, se usa una heurística local sin tokens. Opciones (`/config` → gitflow): `fetchIntervalSec`, `commitLanguage` (`es`/`en`), `palette` (`auto` sigue el `theme` de Claude Code; `dark`/`light` lo fuerzan), `ai` (`on`/`off`). En sesiones sin interfaz (`claude -p`, SDK) el mod no monitorea ni hace fetch.
+
+Pruebas: `claude plugin test claude/mods/gitflow` (unitarias y de UI con un git simulado) y, con `bun` instalado, `bun claude/mods/gitflow/sandbox/real-git.ts` (escenarios con git real en un directorio temporal aislado: dos dispositivos, cambios simultáneos, divergencia, conflicto, desconexión, lock, rama sin upstream, HEAD desacoplado y hooks). Comprobación estática: `claude plugin validate claude/mods/gitflow`.
+
+Checklist manual tras instalar: la banda aparece en un repo Git y no en otra carpeta · editar un archivo actualiza los contadores en ~3 s · un push desde otro equipo muestra `↓1` y un aviso discreto tras el siguiente fetch · Pull/Push piden confirmación y Cancel no cambia nada · el panel se adapta al estrechar la terminal.
 
 ## App Dotfiles Manager
 

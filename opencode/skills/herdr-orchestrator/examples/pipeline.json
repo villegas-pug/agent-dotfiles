@@ -1,0 +1,20 @@
+{
+  "objective": "Convertir la información actual del repositorio en recomendaciones concretas.",
+  "strategy": "Pipeline",
+  "agents": [
+    {
+      "name": "inventory",
+      "harness": "opencode",
+      "mode": "Plan",
+      "task": "Identifica los componentes del repositorio y sus puntos de entrada.",
+      "deliverable": "Inventario breve con rutas verificables."
+    },
+    {
+      "name": "review",
+      "harness": "opencode",
+      "mode": "Plan",
+      "task": "Contrasta el inventario y prioriza las ambigüedades de la documentación.",
+      "deliverable": "Lista priorizada de recomendaciones con evidencia."
+    }
+  ]
+}

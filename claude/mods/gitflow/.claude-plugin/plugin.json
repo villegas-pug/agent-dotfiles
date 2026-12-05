@@ -1,0 +1,35 @@
+{
+  "name": "gitflow",
+  "version": "0.1.0",
+  "description": "Asistente Git en la terminal: monitoreo, sincronización y commits sugeridos con aprobación por clic",
+  "types": "./types/index.d.ts",
+  "userConfig": {
+    "fetchIntervalSec": {
+      "type": "number",
+      "title": "Intervalo de fetch (s)",
+      "description": "Cada cuántos segundos se ejecuta git fetch en segundo plano (mínimo 30).",
+      "default": 120
+    },
+    "commitLanguage": {
+      "type": "string",
+      "title": "Idioma del commit",
+      "description": "Idioma de la descripción del commit sugerido; el tipo y el scope quedan en inglés.",
+      "options": ["es", "en"],
+      "default": "es"
+    },
+    "palette": {
+      "type": "string",
+      "title": "Paleta",
+      "description": "Variante de colores: auto sigue el tema de Claude Code (light si su nombre lo indica).",
+      "options": ["auto", "dark", "light"],
+      "default": "auto"
+    },
+    "ai": {
+      "type": "string",
+      "title": "Sugerencias con IA",
+      "description": "on: usa Haiku bajo demanda con caché; off: solo heurística local sin tokens.",
+      "options": ["on", "off"],
+      "default": "on"
+    }
+  }
+}

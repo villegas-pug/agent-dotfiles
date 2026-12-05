@@ -1,0 +1,27 @@
+{
+  "objective": "Mejorar el proyecto sin mezclar los cambios del backend con la auditoría del frontend.",
+  "strategy": "Parallel",
+  "agents": [
+    {
+      "name": "backend",
+      "harness": "codex",
+      "model": "gpt-6.1-sol",
+      "effort": "high",
+      "mode": "Build",
+      "permission": "Manual",
+      "scope": ["backend"],
+      "task": "Identifica y aplica una optimización acotada del backend.\nExplica el cambio y la forma de comprobarlo."
+    },
+    {
+      "name": "frontend",
+      "harness": "opencode",
+      "model": "openai/gpt-6.1-sol",
+      "effort": "medium",
+      "mode": "Plan",
+      "strict_read_only": true,
+      "permission": "Default",
+      "scope": ["frontend"],
+      "task": "Audita el frontend sin editar archivos.\nDevuelve hallazgos con rutas, prioridad y propuestas."
+    }
+  ]
+}

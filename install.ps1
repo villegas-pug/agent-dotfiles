@@ -47,6 +47,8 @@ $targets = @(
     @{ Source = 'claude/agents'; Target = (Join-Path $HOME '.claude/agents') },
     @{ Source = 'claude/commands'; Target = (Join-Path $HOME '.claude/commands') },
     @{ Source = 'claude/statusline.js'; Target = (Join-Path $HOME '.claude/statusline.js') },
+    # Mod GitFlow: claude/settings.json lo carga con CLAUDE_CODE_PLUGIN_DIRS desde esta ruta.
+    @{ Source = 'claude/mods/gitflow'; Target = (Join-Path $HOME '.claude/mods/gitflow') },
     # Configuración sin datos de la máquina. Al desinstalar se materializa como
     # copia para no dejar al arnés sin configuración.
     @{ Source = 'claude/settings.json'; Target = (Join-Path $HOME '.claude/settings.json'); Materialize = $true },
