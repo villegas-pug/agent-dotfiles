@@ -26,19 +26,19 @@ const DAYS = ['dom', 'lun', 'mar', 'mié', 'jue', 'vie', 'sáb'];
 
 // Todos los iconos (Nerd Font) en un solo lugar: si alguno no rinde bien, se cambia aquí.
 const GLYPHS = {
-  user: '',
-  project: '',
-  sub: '',
+  user: '\u{1f464}', // 👤 (emojis del título: más grandes que los glifos Nerd Font)
+  project: '\u{1f4c2}', // 📂
+  sub: '\u{1f4c1}', // 📁
   branch: '',
   ahead: '',
   behind: '',
-  worktree: '',
-  agent: '',
+  worktree: '\u{1f333}', // 🌳
+  agent: '\u{1f916}', // 🤖
   vim: '',
-  host: '',
+  host: '\u{1f4bb}', // 💻
   dirs: '',
   pr: '',
-  model: '\u{f09d1}', // cerebro (nf-md-brain)
+  model: '\u{1f9e0}', // emoji cerebro: más grande que el glifo MDI; ocupa 2 celdas (WIDE_RE)
   fast: '',
   cost: '',
   lines: '',
@@ -63,10 +63,10 @@ const GLYPHS = {
   // Mismo glifo que el tramo lleno: así todas las barras miden lo mismo y alinean en columna.
   barEmpty: '━',
   requests: '',
-  sessionWorktree: '',
+  sessionWorktree: '\u{1f333}', // 🌳
   recache: '',
   burn: '',
-  repo: '',
+  repo: '\u{1f4e6}', // 📦
   sessionId: '',
 };
 
