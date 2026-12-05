@@ -55,13 +55,13 @@ export function powershellView(S, A) {
     actions(btn(unlinked ? "Enlazar pendientes" : "Volver a enlazar", A.link, { iconName: "link" })));
 
   const wtPanel = panel("Windows Terminal", faces.length ? chip(faces.every((f) => faceInRepo(f, fonts?.items)) ? "ok" : "warn", plural(faces.length, "fuente usada", "fuentes usadas")) : null,
-    S.wtFragment == null ? h("p", { class: "muted small pad" }, "Falta powershell/windows-terminal.fragment.json en el clon.") : h("div", { class: "pad" },
+    S.wtFragment == null ? h("p", { class: "muted small pad" }, "Falta powershell/windows-terminal.fragment.json en el clon.") : h("div", { class: "pad ps-fill" },
       h("p", { class: "muted small" }, "Es solo un fragmento: fusiónalo a mano en el settings.json de Windows Terminal. La app no lo modifica."),
       faces.length ? h("div", { class: "row gap wrap" }, faces.map((f) => chip(faceInRepo(f, fonts?.items) ? "ok" : "warn", `${f} · ${faceInRepo(f, fonts?.items) ? "en powershell/fonts/" : "no está en el repo"}`))) : null,
-      h("pre", { class: "code-view full" }, S.wtFragment)),
+      h("pre", { class: "code-view" }, S.wtFragment)),
     S.wtFragment != null ? actions(btn("Copiar fragmento", A.copyWt, { iconName: "adopt" })) : null);
 
-  return h("div", { class: "page scroll" },
+  return h("div", { class: "page fit ps-page" },
     h("div", { class: "page-head" },
       h("div", null, h("h1", null, "PowerShell"), h("p", { class: "muted" }, "Dependencias, fuentes, perfil y tema de este equipo. Instalar siempre muestra antes lo que se hará y pide confirmación.")),
       h("div", { class: "head-actions" },

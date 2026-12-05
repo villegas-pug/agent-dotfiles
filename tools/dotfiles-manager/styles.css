@@ -282,7 +282,6 @@ input[type="checkbox"] { accent-color: var(--accent); width: 15px; height: 15px;
 .diff2 .gap { text-align: center; padding: 3px; color: var(--ink-3); background: var(--surface-2); border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); font: 11.5px var(--font-ui); }
 .diff-same { display: flex; gap: 8px; align-items: center; color: var(--ok); padding: 14px; background: var(--ok-bg); border-radius: 8px; }
 .code-view { margin: 0; padding: 12px 14px; background: var(--surface-2); border: 1px solid var(--line); border-radius: 8px; white-space: pre-wrap; overflow: auto; max-height: 50vh; }
-.code-view.full { max-height: none; overflow: visible; }
 
 /* ---------- cajón ---------- */
 .scrim { position: fixed; inset: 0; background: rgba(10, 16, 13, .38); z-index: 20; }
@@ -383,11 +382,15 @@ input[type="checkbox"] { accent-color: var(--accent); width: 15px; height: 15px;
 .grow-panel { display: flex; flex-direction: column; min-height: 0; }
 .grow-panel > .panel-head, .grow-panel > .notice, .grow-panel > p { flex: none; }
 .cols { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 14px; min-height: 0; }
-/* Menú PowerShell: dos columnas de paneles apilados que crecen con su contenido (la página hace scroll). */
-.page.scroll { flex: 1 1 auto; min-height: 0; overflow-y: auto; max-width: none; margin: 0; }
-.ps-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 14px; align-items: start; }
-.ps-col { display: flex; flex-direction: column; gap: 14px; min-width: 0; }
-@media (max-width: 900px) { .ps-grid { grid-template-columns: minmax(0, 1fr); } }
+/* Menú PowerShell: ocupa todo el ancho y se ajusta al alto de la ventana; el último panel de cada columna absorbe el resto. */
+.page.fit.ps-page { max-width: none; }
+.page.fit > .ps-grid { flex: 1 1 0; min-height: 0; grid-template-rows: minmax(0, 1fr); }
+.ps-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 14px; }
+.ps-col { display: flex; flex-direction: column; gap: 14px; min-width: 0; min-height: 0; }
+.ps-col > .panel:last-child { flex: 1 1 0; min-height: 0; display: flex; flex-direction: column; }
+.ps-fill { flex: 1 1 0; min-height: 0; display: flex; flex-direction: column; gap: 8px; }
+.ps-fill .code-view { flex: 1 1 0; min-height: 0; max-height: none; }
+@media (max-width: 900px) { .ps-grid, .page.fit > .ps-grid { grid-template-columns: minmax(0, 1fr); grid-template-rows: none; } }
 .paged { flex: 1 1 0; min-height: 0; display: flex; flex-direction: column; }
 .paged-body { flex: 1 1 0; min-height: 0; overflow: hidden; display: flex; flex-direction: column; }
 .paged-body > * { height: var(--rowh); flex: none; overflow: hidden; }
