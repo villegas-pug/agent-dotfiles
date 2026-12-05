@@ -26,8 +26,8 @@ const DAYS = ['dom', 'lun', 'mar', 'mié', 'jue', 'vie', 'sáb'];
 
 // Todos los iconos (Nerd Font) en un solo lugar: si alguno no rinde bien, se cambia aquí.
 const GLYPHS = {
-  user: '\u{1f464}', // 👤 (emojis del título: más grandes que los glifos Nerd Font)
-  project: '\u{1f4c2}', // 📂
+  user: '💻', // 💻 usuario en su PC
+  project: '\u{1f4c2}', // 📂 (emojis del título: más grandes que los glifos Nerd Font)
   sub: '\u{1f4c1}', // 📁
   branch: '',
   ahead: '',
@@ -35,7 +35,7 @@ const GLYPHS = {
   worktree: '\u{1f333}', // 🌳
   agent: '\u{1f916}', // 🤖
   vim: '',
-  host: '\u{1f4bb}', // 💻
+  host: '🖥️', // 🖥️ host (distinto del 💻 de usuario; VS16 no suma ancho)
   dirs: '',
   pr: '',
   model: '\u{1f9e0}', // emoji cerebro: más grande que el glifo MDI; ocupa 2 celdas (WIDE_RE)
@@ -140,9 +140,21 @@ const ic = (glyph, color) => `${paint(color, glyph)} `;
 // Ancho visible en celdas: sin ANSI ni OSC 8, y con emojis anchos como 2.
 const ANSI_RE = /\x1b\[[0-9;]*m|\x1b\]8;;[^\x1b\x07]*(?:\x07|\x1b\\)/g;
 const WIDE_RE = /[☔☕⚡✅❌\u{1f300}-\u{1faff}]/u;
+// Emojis compuestos: el ZWJ une el siguiente carácter al anterior (0 celdas) y VS16 no ocupa.
+const ZWJ = '‍';
+const VS16 = '️';
 const cellWidth = (s) => {
   let width = 0;
-  for (const ch of s.replace(ANSI_RE, '')) width += WIDE_RE.test(ch) ? 2 : 1;
+  let joined = false;
+  for (const ch of s.replace(ANSI_RE, '')) {
+    if (ch === ZWJ) {
+      joined = true;
+    } else if (joined) {
+      joined = false;
+    } else if (ch !== VS16) {
+      width += WIDE_RE.test(ch) ? 2 : 1;
+    }
+  }
   return width;
 };
 
