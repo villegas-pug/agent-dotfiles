@@ -1,26 +1,35 @@
-import { type Plugin, tool } from "@opencode-ai/plugin"
+// Plugin V2 de OpenCode: expone la tool session_rename para renombrar la sesión actual.
+// Sin imports a propósito: el archivo vive en el repo (vía symlink) y no tiene node_modules.
 
 // Formato validado por la skill session-rename: feature-action o feature-context-action.
 const TITLE_PATTERN = /^[a-z]+(-[a-z]+){1,2}$/
+const TITLE_MAX_LENGTH = 40
 
-// Solo renombra la sesión actual (context.sessionID). No acepta IDs por argumento.
-export const SessionRenamePlugin: Plugin = async ({ client }) => {
-  return {
-    tool: {
-      session_rename: tool({
-        description: "Aplica el título de la sesión actual. Formato feature-action en minúsculas, separado por guiones.",
-        args: {
-          title: tool.schema.string().regex(TITLE_PATTERN).max(40),
+export default {
+  id: "session-rename",
+  async setup(ctx: any) {
+    await ctx.tool.transform((editor: any) =>
+      editor.add({
+        name: "session_rename",
+        description:
+          "Aplica el título de la sesión actual. Formato feature-action en minúsculas, separado por guiones.",
+        input: {
+          type: "object",
+          properties: {
+            title: { type: "string", pattern: TITLE_PATTERN.source, maxLength: TITLE_MAX_LENGTH },
+          },
+          required: ["title"],
+          additionalProperties: false,
         },
-        async execute(args, context) {
-          const { error } = await client.session.update({
-            path: { id: context.sessionID },
-            body: { title: args.title },
-          })
-          if (error) throw new Error(`No se pudo renombrar la sesión: ${JSON.stringify(error)}`)
-          return `Título aplicado: ${args.title}`
+        // Solo renombra la sesión que invoca la tool (context.sessionID); no acepta IDs por argumento.
+        async execute(input: { title: string }, context: { sessionID: string }) {
+          // Validación defensiva: no confiar en que el validador del esquema aplique pattern/maxLength.
+          if (!TITLE_PATTERN.test(input.title) || input.title.length > TITLE_MAX_LENGTH)
+            throw new Error(`Título inválido: ${input.title}`)
+          await ctx.session.update({ sessionID: context.sessionID, title: input.title })
+          return { content: `Título aplicado: ${input.title}` }
         },
       }),
-    },
-  }
+    )
+  },
 }

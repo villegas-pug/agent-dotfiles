@@ -1,5 +1,5 @@
 {
-  "model": "sonnet",
+  "model": "haiku",
   "hooks": {
     "SessionStart": [
       {
@@ -47,7 +47,7 @@
       "effortLevel": "medium"
     },
     "claude-haiku-5-5": {
-      "effortLevel": "low"
+      "effortLevel": "medium"
     }
   },
   "advisorModel": "opus",
