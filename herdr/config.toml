@@ -169,3 +169,17 @@ delay_seconds = 1
 
 # Nuevos panes / tabs continúan desde el directorio actual.
 new_cwd = "follow"
+
+
+# ============================================================
+# ATAJOS
+# ============================================================
+
+# Agent Control Center (herdr/plugins/agent-control-center).
+# Herdr 0.9.5 no documenta un tipo de atajo para acciones de plugin:
+# se invoca la acción con la CLI. Requiere el plugin enlazado
+# (herdr plugin link); sin él, la acción no existe y el atajo no abre nada.
+[[keys.command]]
+key = "prefix+a"
+type = "shell"
+command = "herdr plugin action invoke open --plugin agent-control-center"

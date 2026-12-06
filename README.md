@@ -19,6 +19,7 @@ claude/commands/          Comandos slash nativos de Claude Code (adaptaciones de
 claude/statusline.js      Status line HUD con marco de Claude Code (Node, requiere Nerd Font)
 claude/mods/gitflow/      Mod GitFlow: asistente Git en la terminal de Claude Code
 herdr/config.toml         Configuración portable del multiplexor herdr
+herdr/plugins/            Plugins de herdr (agent-control-center: TUI para orquestar agentes)
 powershell/               Perfil de PowerShell 7, tema oh-my-posh, modules.json y fragmento de Windows Terminal
 ```
 
@@ -158,6 +159,17 @@ IA: Haiku solo al abrir el panel sin sugerencia válida o al pulsar `Regenerate`
 Pruebas: `claude plugin test claude/mods/gitflow` (unitarias y de UI con un git simulado) y, con `bun` instalado, `bun claude/mods/gitflow/sandbox/real-git.ts` (escenarios con git real en un directorio temporal aislado: dos dispositivos, cambios simultáneos, divergencia, conflicto, desconexión, lock, rama sin upstream, HEAD desacoplado y hooks). Comprobación estática: `claude plugin validate claude/mods/gitflow`.
 
 Checklist manual tras instalar: la banda aparece en un repo Git y no en otra carpeta · editar un archivo actualiza los contadores en ~3 s · un push desde otro equipo muestra `↓1` y un aviso discreto tras el siguiente fetch · Pull/Push piden confirmación y Cancel no cambia nada · el panel se adapta al estrechar la terminal.
+
+## Agent Control Center (plugin de herdr)
+
+`herdr/plugins/agent-control-center/` es un plugin TUI en Rust para crear, delegar, supervisar y aprobar agentes (Claude Code, Codex, OpenCode, Kimi) desde una sola interfaz con ratón. Incluye `herdr-orchestrator-core`, el motor determinista que también expone `acc core` con el mismo contrato JSON que la skill `herdr-orchestrator`.
+
+```powershell
+pwsh herdr/plugins/agent-control-center/scripts/build.ps1 -Test   # compila bin/acc (requiere rustup)
+herdr plugin link "$PWD/herdr/plugins/agent-control-center"       # una vez por equipo
+```
+
+`herdr/config.toml` asigna `prefix+a` a la acción `open`; requiere el plugin enlazado en ese equipo. `install.ps1` no enlaza el plugin: el binario se compila en cada equipo. Detalles, garantías de seguridad y estado de verificación en el [README del plugin](herdr/plugins/agent-control-center/README.md).
 
 ## App Dotfiles Manager
 

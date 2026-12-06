@@ -1,0 +1,47 @@
+# Agent Control Center: plugin TUI para crear, delegar, supervisar y aprobar agentes en Herdr.
+# Los comandos son relativos a la raíz del plugin [V S5]; `bin/acc` se genera con scripts/build.ps1.
+id = "agent-control-center"
+name = "Agent Control Center"
+version = "0.1.0"
+min_herdr_version = "0.9.5"
+platforms = ["windows", "linux", "macos"]
+
+[[actions]]
+id = "open"
+title = "Open Agent Control Center"
+command = ["bin/acc", "open", "main"]
+
+[[actions]]
+id = "inbox"
+title = "Agent Inbox"
+command = ["bin/acc", "open", "inbox"]
+
+[[actions]]
+id = "monitor"
+title = "Agent Monitor (split)"
+command = ["bin/acc", "open", "monitor"]
+
+[[panes]]
+id = "main"
+title = "Agent Control Center"
+placement = "overlay"
+command = ["bin/acc", "tui"]
+
+[[panes]]
+id = "inbox"
+title = "Agent Inbox"
+placement = "popup"
+width = "80%"
+height = "70%"
+command = ["bin/acc", "tui", "--view", "inbox", "--compact"]
+
+[[panes]]
+id = "monitor"
+title = "Agent Monitor"
+placement = "split"
+command = ["bin/acc", "tui", "--view", "agents", "--compact"]
+
+# Único escritor de cambios de estado en activity.jsonl; nunca responde a los agentes.
+[[events]]
+on = "pane.agent_status_changed"
+command = ["bin/acc", "hook", "event"]

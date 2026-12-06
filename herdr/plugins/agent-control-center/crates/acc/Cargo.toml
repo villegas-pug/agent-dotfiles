@@ -1,0 +1,16 @@
+[package]
+name = "acc"
+description = "Agent Control Center: plugin TUI para Herdr"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[[bin]]
+name = "acc"
+path = "src/main.rs"
+
+[dependencies]
+hoc = { package = "herdr-orchestrator-core", path = "../herdr-orchestrator-core" }
+serde.workspace = true
+serde_json.workspace = true
+ratatui.workspace = true
