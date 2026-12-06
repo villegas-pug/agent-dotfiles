@@ -2,7 +2,7 @@
 import { expect, test } from 'claude-code/testing'
 import type { AgentView, Envelope, InboxRequest, LiveAgent, PlanDoc, ResultItem } from '../types'
 import {
-  buildRows, classify, cycle, filterCounts, groupFields, matchesFilter, primaryAction, sortRows, visibleRows, type AgentState, type Links,
+  buildRows, classify, filterCounts, groupFields, matchesFilter, primaryAction, type AgentState, type Links,
 } from '../hooks/domain/agent-list'
 
 function view(name: string, status: string, over: Partial<AgentView> = {}, live: Partial<LiveAgent> = {}): AgentView {
@@ -63,39 +63,9 @@ test('filtros: pendientes = decisión del usuario; bloqueados incluyen aprobaci�
   expect(pick('all').length).toBe(states.length)
 })
 
-test('lista: filtros combinados, búsqueda por nombre y orden por prioridad', () => {
-  const agents = [
-    view('zeta', 'idle'), view('alpha', 'working'), view('beta', 'blocked'), view('gamma', 'idle', { harness: 'codex' }),
-    view('delta', 'done'),
-  ]
-  const rows = buildRows(agents, NO_LINKS, [])
-  const base = { filter: 'all', harness: null, workspace: null, query: '', sort: 'priority' } as const
-  expect(visibleRows(rows, base).map(r => r.view.name)).toEqual(['beta', 'alpha', 'delta', 'gamma', 'zeta'])
-  expect(visibleRows(rows, { ...base, filter: 'blocked' }).map(r => r.view.name)).toEqual(['beta'])
-  expect(visibleRows(rows, { ...base, harness: 'codex' }).map(r => r.view.name)).toEqual(['gamma'])
-  expect(visibleRows(rows, { ...base, query: 'ALP' }).map(r => r.view.name)).toEqual(['alpha'])
-  expect(visibleRows(rows, { ...base, sort: 'name' }).map(r => r.view.name)).toEqual(['alpha', 'beta', 'delta', 'gamma', 'zeta'])
-  expect(visibleRows(rows, { ...base, workspace: 'w9' })).toEqual([])
-})
-
-test('lista: orden por actividad usa la última entrada de auditoría del agente', () => {
-  const agents = [view('a', 'idle'), view('b', 'idle')]
-  const activity = [
-    { schema: 'acc/v1', kind: 'event', ts: 100, agent: 'a', pane_id: null, workspace_id: null, event: 'x', data: null },
-    { schema: 'acc/v1', kind: 'event', ts: 900, agent: 'b', pane_id: null, workspace_id: null, event: 'x', data: null },
-  ] as Envelope[]
-  const rows = buildRows(agents, NO_LINKS, activity)
-  expect(sortRows(rows, 'activity').map(r => r.view.name)).toEqual(['b', 'a'])
-})
-
-test('contadores de filtro y ciclo de opciones', () => {
+test('contadores de filtro', () => {
   const rows = buildRows([view('a', 'working'), view('b', 'blocked'), view('c', 'idle')], NO_LINKS, [])
   expect(filterCounts(rows)).toEqual({ all: 3, active: 1, pending: 1, blocked: 1, done: 0 })
-  expect(cycle(['claude', 'codex'], null)).toBe('claude')
-  expect(cycle(['claude', 'codex'], 'claude')).toBe('codex')
-  expect(cycle(['claude', 'codex'], 'codex')).toBeNull()
-  expect(cycle(['claude'], 'ya-no-existe')).toBeNull()
-  expect(cycle([], null)).toBeNull()
 })
 
 test('acción primaria: según el estado y sin lógica de aprobación', () => {

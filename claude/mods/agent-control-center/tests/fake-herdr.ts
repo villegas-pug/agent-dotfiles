@@ -18,6 +18,8 @@ export type FakeAgent = {
   workspace_id?: string
   cwd?: string
   completion_seq?: number
+  /** Título de la sesión que Herdr toma de la terminal. */
+  terminal_title_stripped?: string
 }
 
 export type FakePane = { pane_id: string; tab_id: string; workspace_id: string; cwd: string; width: number; height: number }
@@ -35,6 +37,9 @@ export type World = {
   isPromptFailing?: boolean
   /** Respuesta que el agente deja en pantalla al terminar un turno. */
   answer?: string
+  /** Etiquetas de `workspace list` / `tab list`; sin definir, Herdr "no las entrega" (error). */
+  workspaces?: { workspace_id: string; label: string; number: number }[]
+  tabs?: { tab_id: string; workspace_id: string; label: string; number: number }[]
 }
 
 export function newWorld(agents: FakeAgent[], panes: FakePane[] = []): World {
@@ -54,6 +59,8 @@ export function answerHerdr(world: World, argv: readonly string[]): ProcessRunRe
   const [noun, verb, target] = args
   const find = () => world.agents.find(agent => agent.pane_id === target || agent.terminal_id === target || agent.name === target)
   const paneJson = (pane: FakePane) => ({ pane_id: pane.pane_id, tab_id: pane.tab_id, workspace_id: pane.workspace_id, cwd: pane.cwd })
+  if (noun === 'workspace' && verb === 'list') return world.workspaces ? ok({ type: 'workspace_list', workspaces: world.workspaces }) : err('unexpected')
+  if (noun === 'tab' && verb === 'list') return world.tabs ? ok({ tabs: world.tabs }) : err('unexpected')
   if (noun === 'status') return ok({ server: { running: true, compatible: true }, client: { version: '0.9.5' } })
   if (noun === 'pane' && verb === 'get') {
     const pane = world.panes.find(item => item.pane_id === target)

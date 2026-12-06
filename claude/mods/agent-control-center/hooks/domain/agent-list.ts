@@ -1,6 +1,7 @@
-// Lista de agentes: clasificación de estado, filtros, búsqueda, orden, acción primaria y campos agrupados.
+// Lista de agentes: clasificación de estado, filtro por estado, acción primaria y campos agrupados.
+// El orden y la agrupación por workspace viven en agent-tree.ts.
 // Puro (sin $): solo consume la fotografía del monitor. Identidad siempre por terminal (R3), nunca por nombre.
-import type { AgentView, Envelope, InboxRequest, PaneUi, PlanDoc, Provenance, ResultItem, SortKey, StateFilter, Tab } from '../../types'
+import type { AgentView, Envelope, InboxRequest, PlanDoc, Provenance, ResultItem, StateFilter, Tab } from '../../types'
 import { resultKey } from './results'
 
 /** Estado clasificado de un agente (decide color, filtro y acción primaria). */
@@ -104,58 +105,12 @@ export function activityIndex(activity: readonly Envelope[]): Map<string, number
   return index
 }
 
-export function matchesQuery(row: AgentRow, query: string): boolean {
-  const text = query.trim().toLowerCase()
-  if (!text) return true
-  return `${row.view.name} ${row.view.harness} ${STATE_LABEL[row.state]} ${row.view.live.paneId}`.toLowerCase().includes(text)
-}
-
-const NATIVE_ORDER: Record<string, number> = { working: 0, blocked: 1, done: 2, idle: 3 }
-
-export function sortRows(rows: readonly AgentRow[], sort: SortKey): AgentRow[] {
-  const byName = (a: AgentRow, b: AgentRow) => a.view.name.localeCompare(b.view.name)
-  const compare: Record<SortKey, (a: AgentRow, b: AgentRow) => number> = {
-    priority: (a, b) => RANK[a.state] - RANK[b.state] || byName(a, b),
-    activity: (a, b) => (b.ts ?? 0) - (a.ts ?? 0) || RANK[a.state] - RANK[b.state] || byName(a, b),
-    name: byName,
-    status: (a, b) => (NATIVE_ORDER[a.view.live.status] ?? 9) - (NATIVE_ORDER[b.view.live.status] ?? 9) || byName(a, b),
-  }
-  return [...rows].sort(compare[sort])
-}
-
 /** Filas clasificadas (sin filtrar): base de contadores y de opciones de filtro. */
 export function buildRows(agents: readonly AgentView[], links: Links, activity: readonly Envelope[]): AgentRow[] {
   const seen = activityIndex(activity)
   return agents.map(view => ({ view, key: agentKey(view), state: classify(view, links), ts: seen.get(view.name) ?? null }))
 }
 
-/** Aplica filtro de estado, arnés, workspace y búsqueda, y ordena. */
-export function visibleRows(rows: readonly AgentRow[], ui: Pick<PaneUi, 'filter' | 'harness' | 'workspace' | 'query' | 'sort'>): AgentRow[] {
-  const kept = rows.filter(row =>
-    matchesFilter(row.state, ui.filter)
-    && (ui.harness === null || row.view.harness === ui.harness)
-    && (ui.workspace === null || row.view.live.workspaceId === ui.workspace)
-    && matchesQuery(row, ui.query))
-  return sortRows(kept, ui.sort)
-}
-
-export function harnessOptions(rows: readonly AgentRow[]): string[] {
-  return [...new Set(rows.map(row => row.view.harness))].sort()
-}
-
-export function workspaceOptions(rows: readonly AgentRow[]): string[] {
-  return [...new Set(rows.map(row => row.view.live.workspaceId).filter(Boolean))].sort()
-}
-
-/** Siguiente valor de un ciclo `null → a → b → … → null`. Un valor que ya no existe vuelve a `null`. */
-export function cycle<T>(options: readonly T[], current: T | null): T | null {
-  if (options.length === 0) return null
-  if (current === null) return options[0] ?? null
-  const at = options.indexOf(current)
-  return at < 0 || at === options.length - 1 ? null : options[at + 1] ?? null
-}
-
-export const SORT_ORDER: readonly SortKey[] = ['priority', 'activity', 'name', 'status']
 export const FILTER_ORDER: readonly StateFilter[] = ['all', 'active', 'pending', 'blocked', 'done']
 
 export function nextOf<T>(order: readonly T[], current: T): T {

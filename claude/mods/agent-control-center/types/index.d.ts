@@ -142,6 +142,12 @@ export type ResultItem = {
   isOperable: boolean
 }
 
+/** Etiqueta legible de un workspace o de un tab de Herdr: `label` y `number` tal como los informa la CLI. */
+export type Place = { label: string; number: number | null }
+
+/** Etiquetas por id. Vacío si Herdr no las entrega: nunca se inventan ni se derivan del id (es opaco). */
+export type Places = { workspaces: Record<string, Place>; tabs: Record<string, Place> }
+
 export type OrchestratorChoice = { terminalId: string; paneId: string; name: string }
 
 /** Fotografía que escribe el monitor; la UI solo la lee. */
@@ -154,6 +160,7 @@ export type Snapshot = {
   counters: Counters
   orchestrator: OrchestratorChoice | null
   hostPane: string | null
+  places: Places
   error: string | null
   at: number
   hash: string
@@ -243,23 +250,17 @@ export type PlanView = { key: string; version: number; isDiff: boolean } | null
 /** Filtro de estado de la lista de agentes. Pending = pide decisión del usuario; Blocked = bloqueo o fallo. */
 export type StateFilter = 'all' | 'active' | 'pending' | 'blocked' | 'done'
 
-/** Orden de la lista de agentes. */
-export type SortKey = 'priority' | 'activity' | 'name' | 'status'
-
 /** Filtro por tipo de la pestaña Activity. */
 export type ActivityKind = 'all' | 'event' | 'message' | 'decision' | 'plan'
 
 /** Estado solo de interfaz del panel (filtros, búsqueda, divulgación, ventana de la lista). Sin efectos en agentes. */
 export type PaneUi = {
   filter: StateFilter
-  /** Arnés elegido; null = todos. */
-  harness: string | null
-  /** Workspace elegido; null = todos. */
-  workspace: string | null
   query: string
   /** Campo de búsqueda visible. */
   isSearching: boolean
-  sort: SortKey
+  /** Workspaces colapsados por el usuario (id → true); ausente = expandido. */
+  collapsed: Record<string, boolean>
   activityKind: ActivityKind
   /** Detalle abierto por pestaña; ausente = valor por defecto de la pestaña. */
   detailOpen: Record<string, boolean>

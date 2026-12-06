@@ -1,5 +1,5 @@
 // Parseo puro de las respuestas de la CLI de Herdr (sin $): agentes, códigos de error y límites.
-import type { LiveAgent } from '../../types'
+import type { LiveAgent, Place } from '../../types'
 
 const str = (value: unknown): string | null => (typeof value === 'string' && value !== '' ? value : null)
 const num = (value: unknown): number | null => (typeof value === 'number' && Number.isFinite(value) ? value : null)
@@ -32,6 +32,23 @@ export function parseAgent(raw: unknown): LiveAgent | null {
 export function parseAgents(value: unknown): LiveAgent[] {
   return Array.isArray(value) ? value.map(parseAgent).filter((agent): agent is LiveAgent => agent !== null) : []
 }
+
+/** Convierte una lista de `workspace list` / `tab list` en etiquetas por id. Ignora entradas sin id o sin `label`. */
+function parsePlaces(value: unknown, idKey: string): Record<string, Place> {
+  const places: Record<string, Place> = {}
+  if (!Array.isArray(value)) return places
+  for (const raw of value) {
+    if (!raw || typeof raw !== 'object') continue
+    const item = raw as Record<string, unknown>
+    const id = str(item[idKey])
+    const label = str(item['label'])
+    if (id && label) places[id] = { label, number: num(item['number']) }
+  }
+  return places
+}
+
+export const parseWorkspaces = (value: unknown): Record<string, Place> => parsePlaces(value, 'workspace_id')
+export const parseTabs = (value: unknown): Record<string, Place> => parsePlaces(value, 'tab_id')
 
 /** Nombre visible: nombre de Herdr si existe; si no, el identificador del panel. */
 export function agentLabel(agent: LiveAgent): string {

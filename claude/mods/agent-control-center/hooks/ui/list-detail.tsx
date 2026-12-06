@@ -31,6 +31,10 @@ export type ListSpec<T> = {
   viewer: ((ctx: Ctx, item: T) => { title: string; body: Tree }) | null
   /** Texto cuando no hay elementos que mostrar. */
   empty: string
+  /** Selección inicial: el primer elemento que cumpla esto (por defecto, el primero). */
+  isPreferred?: (item: T) => boolean
+  /** Si el elemento tiene detalle y visor (un encabezado de grupo no); por defecto sí. */
+  hasDetail?: (item: T) => boolean
 }
 
 function listNav(ctx: Ctx, win: Windowed, shown: number, total: number): Tree {
@@ -49,13 +53,14 @@ function listNav(ctx: Ctx, win: Windowed, shown: number, total: number): Tree {
 function stripRow<T>(ctx: Ctx, spec: ListSpec<T>, item: T, isOpen: boolean, canToggle: boolean): Tree {
   const { Box, Text, Button } = ctx.ui
   const { p, tier, fx } = ctx
+  const hasDetail = spec.hasDetail?.(item) ?? true
   const notice = tier === 'compact' ? noticeButton(ctx) : null
   return (
     <Box flexDirection="row" justifyContent="space-between">
       {notice ?? <Text wrap="truncate-end">{spec.strip(ctx, item)}</Text>}
       <Box flexDirection="row" columnGap={1}>
-        {spec.viewer ? <Button key="zoom" hotkey="z" dimColor onPress={later(() => fx.ui.zoom(spec.tab))}>⤢</Button> : null}
-        {canToggle ? <Button key="detail-toggle" hotkey="t" dimColor onPress={later(() => fx.ui.toggleDetail(spec.tab))}>{isOpen ? '▾ Details' : '▸ Details'}</Button> : null}
+        {spec.viewer && hasDetail ? <Button key="zoom" hotkey="z" dimColor onPress={later(() => fx.ui.zoom(spec.tab))}>⤢</Button> : null}
+        {canToggle && hasDetail ? <Button key="detail-toggle" hotkey="t" dimColor onPress={later(() => fx.ui.toggleDetail(spec.tab))}>{isOpen ? '▾ Details' : '▸ Details'}</Button> : null}
       </Box>
     </Box>
   )
@@ -65,7 +70,7 @@ export function listDetail<T>(ctx: Ctx, spec: ListSpec<T>): Tree {
   const { Box, Text } = ctx.ui
   const { p, vm, pui, tier, cols, rows, viewport, fx } = ctx
   const bottom = bottomArea(ctx)
-  const selected = pickSelected(spec.items, spec.keyOf, vm.selected[spec.tab])
+  const selected = pickSelected(spec.items, spec.keyOf, vm.selected[spec.tab], spec.isPreferred)
 
   if (!selected) {
     return (
@@ -78,7 +83,7 @@ export function listDetail<T>(ctx: Ctx, spec: ListSpec<T>): Tree {
   }
 
   // Visor ampliado: ocupa todo el cuerpo; el único `overflowY` del árbol vive dentro.
-  if (pui.zoom === spec.tab && spec.viewer) {
+  if (pui.zoom === spec.tab && spec.viewer && (spec.hasDetail?.(selected) ?? true)) {
     const view = spec.viewer(ctx, selected)
     return <Box flexDirection="column">{viewerFrame(ctx, view.title, () => fx.ui.zoom(null), view.body)}{bottom}</Box>
   }
@@ -86,7 +91,7 @@ export function listDetail<T>(ctx: Ctx, spec: ListSpec<T>): Tree {
   const selectedKey = spec.keyOf(selected)
   const owner = `${spec.tab}:${selectedKey}`
   const isExpanded = tier === 'expanded'
-  const isOpen = isExpanded || isDetailOpen(pui, spec.tab)
+  const isOpen = (spec.hasDetail?.(selected) ?? true) && (isExpanded || isDetailOpen(pui, spec.tab))
   const menuExtra = !isExpanded && pui.menu === owner ? MENU_ROWS : 0
   const { listRows } = budget(tier, rows, { isDetailOpen: isOpen, dockExtra: isExpanded ? 0 : dockExtraRows(ctx) + menuExtra })
   viewport.listRows = listRows

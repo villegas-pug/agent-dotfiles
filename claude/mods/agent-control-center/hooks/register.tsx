@@ -10,7 +10,7 @@ import { registerPlans } from './features/plans'
 import { registerResults } from './features/results'
 import { createMonitor, type Monitor } from './monitor'
 import { createRuntime, PANE_ID, readOptions, type Runtime } from './runtime'
-import { getIsPaneOpen } from './state'
+import { getIsPaneOpen, getSnapshot } from './state'
 import { renderBand } from './ui/band'
 import { paletteFor } from './ui/palette'
 import { renderPane } from './ui/pane'
@@ -109,6 +109,9 @@ export const register: Register = (on, options) => {
   }).catch(($, e, next) => next(e))
 
   on('ui.render', { component: 'AbovePrompt' }, async ($, e, next) => {
+    // Leer el snapshot antes de cualquier retorno suscribe el redibujado: el primer dibujo ocurre con
+    // `actions` aún nulo y sin esta lectura la banda no reaparecería al llegar el primer sondeo.
+    await getSnapshot($)
     if (!actions || e.props.hasSurvey || (await getIsPaneOpen($))) return next(e)
     const tree = await renderBand($, $.ui.resolve(e) as Ui, e.props.bodyColumns, palette, actions)
     return tree ?? next(e)

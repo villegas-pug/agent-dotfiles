@@ -21,11 +21,9 @@ export const EMPTY_FORM: DelegateForm = { objective: '', strategy: 'Auto', agent
 const delegateAtom = atom({ plugin: 'agent-control-center', key: 'delegate' } as const, EMPTY_FORM, { shape: SHAPE })
 export const EMPTY_PANE_UI: PaneUi = {
   filter: 'all',
-  harness: null,
-  workspace: null,
   query: '',
   isSearching: false,
-  sort: 'priority',
+  collapsed: {},
   activityKind: 'all',
   detailOpen: {},
   sections: {},

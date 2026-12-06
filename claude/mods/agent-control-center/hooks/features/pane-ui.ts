@@ -5,7 +5,8 @@
 import type { EngineInterface } from 'claude-code'
 import type { ActivityKind, PaneUi, Snapshot, StateFilter, Tab } from '../../types'
 import { activityKey, activityRows } from '../domain/activity-list'
-import { buildRows, cycle, FILTER_ORDER, harnessOptions, nextOf, SORT_ORDER, visibleRows, workspaceOptions } from '../domain/agent-list'
+import { FILTER_ORDER, nextOf } from '../domain/agent-list'
+import { agentEntries } from '../domain/agent-tree'
 import { resultKey } from '../domain/results'
 import type { Actions } from '../actions'
 import { getConfirm, getDraft, getOutput, getPaneUi, getSelected, getSnapshot, getTab, setNotice, setPaneUi } from '../state'
@@ -21,15 +22,10 @@ export function isDetailOpen(ui: PaneUi, tab: Tab): boolean {
   return ui.detailOpen[tab] ?? DETAIL_DEFAULT[tab] ?? false
 }
 
-const NO_LINKS = { requests: [], plans: [], results: [] } as const
-
 /** Claves de la lista visible de una pestaña, en el orden en que se dibuja. */
 export function tabKeys(tab: Tab, snap: Snapshot, ui: PaneUi): string[] {
   switch (tab) {
-    case 'agents': {
-      const links = { requests: snap.requests, plans: snap.plans, results: snap.results }
-      return visibleRows(buildRows(snap.agents, links, snap.activity), ui).map(row => row.key)
-    }
+    case 'agents': return agentEntries(snap, ui).map(entry => entry.key)
     case 'inbox': return snap.requests.map(request => request.id)
     case 'plans': return snap.plans.map(doc => doc.key)
     case 'results': return snap.results.map(resultKey)
@@ -59,24 +55,14 @@ export function createPaneUi($: EngineInterface, act: Actions, viewport: Viewpor
     await patchList('agents', ui => ({ ...ui, filter: nextOf(FILTER_ORDER, ui.filter) }))
   }
 
-  async function cycleSort(): Promise<void> {
-    await patchList('agents', ui => ({ ...ui, sort: nextOf(SORT_ORDER, ui.sort) }))
-  }
-
   async function setActivityKind(activityKind: ActivityKind): Promise<void> {
     await patchList('activity', ui => ({ ...ui, activityKind }))
   }
 
-  async function cycleHarness(): Promise<void> {
-    const snap = await getSnapshot($)
-    const options = harnessOptions(buildRows(snap?.agents ?? [], NO_LINKS, []))
-    await patchList('agents', ui => ({ ...ui, harness: cycle(options, ui.harness) }))
-  }
-
-  async function cycleWorkspace(): Promise<void> {
-    const snap = await getSnapshot($)
-    const options = workspaceOptions(buildRows(snap?.agents ?? [], NO_LINKS, []))
-    await patchList('agents', ui => ({ ...ui, workspace: cycle(options, ui.workspace) }))
+  /** Colapsa o expande un workspace y deja el encabezado seleccionado (la selección no salta a otro agente). */
+  async function toggleGroup(workspaceId: string, key: string): Promise<void> {
+    await act.select('agents', key)
+    await patch(ui => ({ ...ui, collapsed: { ...ui.collapsed, [workspaceId]: !ui.collapsed[workspaceId] } }))
   }
 
   async function setQuery(query: string): Promise<void> {
@@ -163,9 +149,7 @@ export function createPaneUi($: EngineInterface, act: Actions, viewport: Viewpor
   return {
     setFilter,
     cycleFilter,
-    cycleSort,
-    cycleHarness,
-    cycleWorkspace,
+    toggleGroup,
     setQuery,
     toggleSearch,
     setActivityKind,

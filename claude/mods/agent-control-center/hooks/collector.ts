@@ -1,7 +1,7 @@
 // Recolección: agentes vivos, registro, inferencia, solicitudes, planes, resultados y actividad.
 // Produce una Snapshot inmutable. Las cachés son datos planos que guarda el monitor (se reinician al recargar).
 import type { EngineInterface } from 'claude-code'
-import type { Envelope, Snapshot } from '../types'
+import type { AgentView, Envelope, Snapshot } from '../types'
 import { statusChanges } from './domain/activity'
 import { buildViews, countAgents } from './domain/registry'
 import { buildResults } from './domain/results'
@@ -12,6 +12,7 @@ import { readActivity, recordActivity } from './sources/activity'
 import { collectRequests, type InboxCache } from './sources/inbox'
 import { listPlans, scanPlans, type PlanScanCache } from './sources/plans'
 import { inferCached, peekInferred, retainInferred, type InferenceCache } from './sources/inference'
+import { collectPlaces, newPlacesCache, type PlacesCache } from './sources/places'
 import { loadRuns } from './sources/runs'
 import { claimStatusMemo, loadOrchestrator } from './sources/store'
 import { hashText } from './util'
@@ -19,10 +20,16 @@ import { hashText } from './util'
 export const ACTIVITY_LIMIT = 300
 
 /** Cachés entre recolecciones (no se releen pantallas ni transcripciones sin cambios). */
-export type CollectorCache = { inference: InferenceCache; requests: InboxCache; planScans: PlanScanCache }
+export type CollectorCache = { inference: InferenceCache; requests: InboxCache; planScans: PlanScanCache; places: PlacesCache }
 
 export function newCollectorCache(): CollectorCache {
-  return { inference: new Map(), requests: new Map(), planScans: new Map() }
+  return { inference: new Map(), requests: new Map(), planScans: new Map(), places: newPlacesCache() }
+}
+
+/** Vista sin los campos volátiles (spinner del título, foco) para calcular el hash. */
+function stableView(view: AgentView) {
+  const title = view.live.title?.replace(/^[^\p{L}\p{N}]+/u, '') ?? null
+  return { ...view, live: { ...view.live, title, isFocused: false } }
 }
 
 export async function collectSnapshot($: EngineInterface, rt: Runtime, cache: CollectorCache): Promise<Snapshot> {
@@ -72,6 +79,7 @@ export async function collectSnapshot($: EngineInterface, rt: Runtime, cache: Co
     counters: { ...countAgents(agents), inbox: 0, plans: 0 },
     orchestrator,
     hostPane: rt.hostPane,
+    places: listed.isOk ? await collectPlaces($, cache.places, live, now) : cache.places.places,
     error,
     at: now,
     hash: '',
@@ -86,6 +94,8 @@ export async function collectSnapshot($: EngineInterface, rt: Runtime, cache: Co
   snapshot.plans = await listPlans($, rt.root)
   snapshot.counters.plans = snapshot.plans.filter(plan => plan.status === 'pending').length
   // El hash excluye la hora: solo cambia si cambia algo visible.
-  snapshot.hash = hashText(JSON.stringify({ ...snapshot, at: 0, hash: '' }))
+  // También ignora el glifo animado del título y el foco: cambian sin aportar nada a la banda y
+  // provocarían un redibujado en cada sondeo de cada sesión abierta.
+  snapshot.hash = hashText(JSON.stringify({ ...snapshot, agents: snapshot.agents.map(stableView), at: 0, hash: '' }))
   return snapshot
 }

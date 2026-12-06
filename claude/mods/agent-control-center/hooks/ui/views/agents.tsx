@@ -1,11 +1,13 @@
-// Pestaña Agents: la lista es la protagonista (una línea por agente); el detalle se despliega bajo demanda.
-// Filtros por estado, arnés y workspace, búsqueda por nombre y orden por prioridad, actividad, nombre o estado.
-import type { AgentView } from '../../../types'
+// Pestaña Agents: árbol por workspace de Herdr (una línea por agente) con el detalle bajo demanda.
+// El nombre de cada agente sale de datos verificables (alias, título de la sesión, carpeta); el workspace y el tab
+// llevan la etiqueta que el usuario ve en Herdr. Los ids técnicos (`w8:p1`) solo aparecen en Detalles.
+import type { AgentView, Places } from '../../../types'
 import {
-  agentKey, buildRows, filterCounts, FILTER_ORDER, groupFields, harnessOptions, primaryAction, STATE_LABEL, visibleRows, workspaceOptions,
+  agentKey, buildRows, filterCounts, FILTER_ORDER, groupFields, primaryAction, STATE_LABEL,
   type AgentRow, type Links, type Primary,
 } from '../../domain/agent-list'
-import { clip, formatAge, padEnd } from '../../util'
+import { agentEntries, identityOf, type AgentEntry, type GroupEntry, type TreeEntry } from '../../domain/agent-tree'
+import { clip, padEnd } from '../../util'
 import type { ActionItem, ActionSet } from '../action-bar'
 import { groupSections, metadataUnavailable } from '../disclosure'
 import { listDetail } from '../list-detail'
@@ -13,28 +15,58 @@ import { STATE_SHORT, stateColor, stateGlyph } from '../palette'
 import { later, type Ctx, type Tree } from '../sections'
 
 const FILTER_LABEL = { all: 'All', active: 'Active', pending: 'Pending', blocked: 'Blocked', done: 'Done' } as const
-const SORT_LABEL = { priority: 'Prio', activity: 'Activity', name: 'Name', status: 'Status' } as const
+const NO_PLACES: Places = { workspaces: {}, tabs: {} }
 
-/** Anchos de columna según el ancho de la lista (etiquetas cortas en listas estrechas). */
+const placesOf = (ctx: Ctx): Places => ctx.vm.snap?.places ?? NO_PLACES
+const isAgent = (entry: TreeEntry): entry is AgentEntry => entry.kind === 'agent'
+
+/** Anchos de columna según el ancho de la lista (etiquetas de estado cortas en listas estrechas). */
 function columns(width: number) {
   const isWide = width >= 70
-  const harness = isWide ? 9 : 8
+  const harness = 8
+  const tab = 4
   const state = isWide ? 17 : 9
-  const age = isWide ? 4 : 3
-  return { isWide, harness, state, age, name: Math.max(8, width - 3 - 1 - harness - 1 - state - 1 - age) }
+  // marca de selección (1) + glifo y espacio (2) + arnés + espacio + tab + espacio + nombre + espacio + estado
+  return { isWide, harness, tab, state, name: Math.max(8, width - (1 + 2 + harness + 1 + tab + 1 + 1 + state)) }
 }
 
 function head(_ctx: Ctx, width: number): string {
   const c = columns(width)
-  return `   ${padEnd('NAME', c.name)} ${padEnd('HARNESS', c.harness)} ${padEnd('STATE', c.state)} AGE`
+  return `   ${padEnd('HARNESS', c.harness)} ${padEnd('TAB', c.tab)} ${padEnd('AGENT', c.name)} STATE`
 }
 
-function row(ctx: Ctx, r: AgentRow, isSelected: boolean, width: number): Tree {
+/** «3 agents · ■ 1 · ● 1»: cuántos hay y qué pide atención o trabaja (la forma acompaña al color). */
+function groupSummary(group: GroupEntry): string {
+  return [
+    `${group.count} ${group.count === 1 ? 'agent' : 'agents'}`,
+    ...(group.attention > 0 ? [`■ ${group.attention}`] : []),
+    ...(group.working > 0 ? [`● ${group.working}`] : []),
+  ].join(' · ')
+}
+
+function groupRow(ctx: Ctx, group: GroupEntry, isSelected: boolean, width: number): Tree {
   const { Text, Button } = ctx.ui
-  const { p, act, vm } = ctx
+  const { p, fx } = ctx
+  const summary = groupSummary(group)
+  const tag = group.isCurrent ? ' · current' : ''
+  const left = padEnd(`${group.isCollapsed ? '▶' : '▼'} ${group.label}${tag}`, Math.max(8, width - summary.length - 1))
+  return (
+    <Button key={group.key} plain onPress={later(() => fx.ui.toggleGroup(group.workspaceId, group.key))}>
+      <Text wrap="truncate-end" backgroundColor={isSelected ? p.surface : undefined}>
+        <Text color={group.isCurrent ? p.accent : p.text} bold>{left}</Text>
+        <Text color={group.attention > 0 ? p.modified : p.muted}>{` ${summary}`}</Text>
+      </Text>
+    </Button>
+  )
+}
+
+function agentRow(ctx: Ctx, r: AgentRow, isSelected: boolean, width: number): Tree {
+  const { Text, Button } = ctx.ui
+  const { p, act } = ctx
   const c = columns(width)
-  const view = r.view
-  const tags = `${view.isOrchestrator ? ' ★' : ''}${view.isHost ? ' ◂you' : ''}`
+  const id = identityOf(r.view, placesOf(ctx))
+  const tag = r.view.isHost ? ' ◂you' : ''
+  const nameWidth = c.name - tag.length
   const color = stateColor(p, r.state)
   const label = c.isWide ? STATE_LABEL[r.state] : STATE_SHORT[r.state]
   return (
@@ -42,15 +74,18 @@ function row(ctx: Ctx, r: AgentRow, isSelected: boolean, width: number): Tree {
       <Text wrap="truncate-end" backgroundColor={isSelected ? p.surface : undefined}>
         <Text color={isSelected ? p.accent : p.muted}>{isSelected ? '▸' : ' '}</Text>
         <Text color={color}>{`${stateGlyph(r.state)} `}</Text>
-        <Text color={p.text} bold={isSelected}>{padEnd(view.name, c.name - tags.length)}</Text>
-        <Text color={p.accent}>{view.isOrchestrator ? ' ★' : ''}</Text>
-        <Text color={p.muted}>{view.isHost ? ' ◂you' : ''}</Text>
-        <Text color={p.muted}>{` ${padEnd(view.harness, c.harness)} `}</Text>
-        <Text color={color}>{padEnd(label, c.state)}</Text>
-        <Text color={p.muted}>{` ${r.ts === null ? '–' : formatAge(r.ts, vm.now)}`}</Text>
+        <Text color={p.text}>{padEnd(id.harness, c.harness)}</Text>
+        <Text color={p.muted}>{` ${padEnd(id.tab ?? '', c.tab)} `}</Text>
+        <Text color={id.isGeneric ? p.muted : p.text} bold={isSelected && !id.isGeneric}>{padEnd(clip(id.name, nameWidth), nameWidth)}</Text>
+        <Text color={p.muted}>{tag}</Text>
+        <Text color={color}>{` ${padEnd(label, c.state)}`}</Text>
       </Text>
     </Button>
   )
+}
+
+function row(ctx: Ctx, entry: TreeEntry, isSelected: boolean, width: number): Tree {
+  return isAgent(entry) ? agentRow(ctx, entry.row, isSelected, width) : groupRow(ctx, entry, isSelected, width)
 }
 
 function toolbar(ctx: Ctx, all: readonly AgentRow[]): Tree {
@@ -59,14 +94,12 @@ function toolbar(ctx: Ctx, all: readonly AgentRow[]): Tree {
   if (pui.isSearching) {
     return (
       <Box flexDirection="row" columnGap={1}>
-        <Input key="search" label="⌕" placeholder="name, harness or state" value={pui.query} submitLabel="ok" autoFocus onInput={value => void fx.ui.setQuery(value)} onSubmit={() => undefined} />
+        <Input key="search" label="⌕" placeholder="agent, harness, workspace or state" value={pui.query} submitLabel="ok" autoFocus onInput={value => void fx.ui.setQuery(value)} onSubmit={() => undefined} />
         <Button key="search-close" dimColor onPress={later(fx.ui.toggleSearch)}>✕</Button>
       </Box>
     )
   }
   const counts = filterCounts(all)
-  const harnesses = harnessOptions(all)
-  const workspaces = workspaceOptions(all)
   const hasChips = cols >= 78
   return (
     <Box flexDirection="row" columnGap={1}>
@@ -84,26 +117,29 @@ function toolbar(ctx: Ctx, all: readonly AgentRow[]): Tree {
             )
           })
         : <Button key="flt-cycle" plain onPress={later(fx.ui.cycleFilter)}><Text color={pui.filter === 'all' ? p.text : p.accent}>{`State: ${FILTER_LABEL[pui.filter]} ▸`}</Text></Button>}
-      {harnesses.length > 1
-        ? <Button key="flt-harness" plain onPress={later(fx.ui.cycleHarness)}><Text color={pui.harness ? p.accent : p.muted}>{`${pui.harness ?? 'Harness'} ▸`}</Text></Button>
-        : null}
-      {workspaces.length > 1 && cols >= 90
-        ? <Button key="flt-workspace" plain onPress={later(fx.ui.cycleWorkspace)}><Text color={pui.workspace ? p.accent : p.muted}>{`${pui.workspace ?? 'Workspace'} ▸`}</Text></Button>
-        : null}
-      <Button key="sort" hotkey="s" plain onPress={later(fx.ui.cycleSort)}><Text color={p.muted}>{`↕ ${SORT_LABEL[pui.sort]}`}</Text></Button>
     </Box>
   )
 }
 
-function strip(ctx: Ctx, r: AgentRow): Tree {
+function strip(ctx: Ctx, entry: TreeEntry): Tree {
   const { Text } = ctx.ui
   const { p } = ctx
+  if (!isAgent(entry)) {
+    return (
+      <Text wrap="truncate-end">
+        <Text color={p.text} bold>{`${entry.isCollapsed ? '▶' : '▼'} ${entry.label}`}</Text>
+        <Text color={p.muted}>{` · ${groupSummary(entry)}${entry.isCurrent ? ' · current workspace' : ''}`}</Text>
+      </Text>
+    )
+  }
+  const r = entry.row
+  const id = identityOf(r.view, placesOf(ctx))
   return (
     <Text wrap="truncate-end">
       <Text color={stateColor(p, r.state)}>{`${stateGlyph(r.state)} `}</Text>
-      <Text color={p.text} bold>{r.view.name}</Text>
+      <Text color={p.text} bold>{id.name}</Text>
       <Text color={p.accent}>{r.view.isOrchestrator ? ' ★' : ''}</Text>
-      <Text color={p.muted}>{` · ${r.view.harness} · ${STATE_LABEL[r.state]}${r.view.isHost ? ' · this session' : ''}`}</Text>
+      <Text color={p.muted}>{` · ${id.harness}${id.tab ? ` · ${id.tab}` : ''} · ${id.workspace} · ${STATE_LABEL[r.state]}${r.view.isHost ? ' · this session' : ''}`}</Text>
     </Text>
   )
 }
@@ -119,7 +155,18 @@ function runPrimary(ctx: Ctx, key: string, primary: Primary): () => Promise<unkn
   }
 }
 
-function actions(ctx: Ctx, r: AgentRow, links: Links): ActionSet {
+function groupActions(ctx: Ctx, group: GroupEntry): ActionSet {
+  const { fx } = ctx
+  return {
+    primary: { key: 'group-toggle', label: group.isCollapsed ? '▼ Expand' : '▶ Collapse', hotkey: 'c', tone: 'primary', run: () => fx.ui.toggleGroup(group.workspaceId, group.key) },
+    quick: [],
+    menu: [],
+  }
+}
+
+function actions(ctx: Ctx, entry: TreeEntry, links: Links): ActionSet {
+  if (!isAgent(entry)) return groupActions(ctx, entry)
+  const r = entry.row
   const { act, vm } = ctx
   const view: AgentView = r.view
   const key = agentKey(view)
@@ -140,14 +187,19 @@ function actions(ctx: Ctx, r: AgentRow, links: Links): ActionSet {
   return { primary: { key: `primary:${primary.id}`, label: primary.label, tone: 'primary', run: runPrimary(ctx, key, primary) }, quick, menu }
 }
 
-function detail(ctx: Ctx, r: AgentRow, width: number): Tree[] {
+function detail(ctx: Ctx, entry: TreeEntry, width: number): Tree[] {
+  if (!isAgent(entry)) return []
+  const r = entry.row
   const grouped = groupFields(r.view)
   return [...groupSections(ctx, 'agents', grouped.groups, width), metadataUnavailable(ctx, 'agents', grouped.unavailable, width)]
 }
 
-function viewer(ctx: Ctx, r: AgentRow): { title: string; body: Tree } {
+function viewer(ctx: Ctx, entry: TreeEntry): { title: string; body: Tree } {
   const { Box, Text } = ctx.ui
   const { p } = ctx
+  if (!isAgent(entry)) return { title: entry.label, body: <Box flexDirection="column" /> }
+  const r = entry.row
+  const id = identityOf(r.view, placesOf(ctx))
   const grouped = groupFields(r.view)
   const lines = (name: string, value: string, provenance: string | null) => (
     <Text wrap="wrap">
@@ -157,7 +209,7 @@ function viewer(ctx: Ctx, r: AgentRow): { title: string; body: Tree } {
     </Text>
   )
   return {
-    title: `${stateGlyph(r.state)} ${r.view.name} · ${r.view.harness} · ${STATE_LABEL[r.state]}`,
+    title: `${stateGlyph(r.state)} ${id.name} · ${id.harness} · ${STATE_LABEL[r.state]}`,
     body: (
       <Box flexDirection="column">
         {grouped.groups.map(group => (
@@ -189,20 +241,21 @@ export function agentsView(ctx: Ctx): Tree {
   }
   const links: Links = { requests: snap.requests, plans: snap.plans, results: snap.results }
   const all = buildRows(agents, links, snap.activity)
-  const rows = visibleRows(all, pui)
-  return listDetail<AgentRow>(ctx, {
+  const entries = agentEntries(snap, pui)
+  return listDetail<TreeEntry>(ctx, {
     tab: 'agents',
-    items: rows,
-    total: all.length,
-    keyOf: r => r.key,
+    items: entries,
+    total: entries.length,
+    keyOf: entry => entry.key,
     head,
     toolbar: toolbar(ctx, all),
     row,
     strip,
-    actions: (c, r) => actions(c, r, links),
+    actions: (c, entry) => actions(c, entry, links),
     detail,
     viewer,
+    isPreferred: isAgent,
+    hasDetail: isAgent,
     empty: `No agents match the filters (${clip(pui.query, 20) || FILTER_LABEL[pui.filter]}). Clear them to see all ${all.length}.`,
   })
 }
-

@@ -37,7 +37,15 @@ export async function loadViewModel($: EngineInterface): Promise<ViewModel> {
   }
 }
 
-/** Elemento seleccionado de una lista: el guardado si sigue existiendo; si no, el primero. */
-export function pickSelected<T>(items: readonly T[], keyOf: (item: T) => string, saved: string | undefined): T | null {
-  return items.find(item => keyOf(item) === saved) ?? items[0] ?? null
+/**
+ * Elemento seleccionado de una lista: el guardado si sigue existiendo; si no, el primero que `isPreferred`
+ * acepte (p. ej. un agente antes que un encabezado de workspace) y, en último término, el primero.
+ */
+export function pickSelected<T>(
+  items: readonly T[],
+  keyOf: (item: T) => string,
+  saved: string | undefined,
+  isPreferred: (item: T) => boolean = () => true,
+): T | null {
+  return items.find(item => keyOf(item) === saved) ?? items.find(isPreferred) ?? items[0] ?? null
 }

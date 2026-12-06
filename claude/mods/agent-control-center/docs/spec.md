@@ -246,3 +246,40 @@ Una tecla rápida solo actúa si su botón está dibujado: las acciones que qued
 El arnés de pruebas no tiene motor de layout, así que las filas visibles se miden contando los botones `agent:*` que dibuja el árbol y comparando con el presupuesto del tier. Línea base (analítica, conteo de filas del árbol anterior): ≈ 30 filas fijas en estrecho y ≈ 14 en ancho; con 32 filas de cuerpo quedaban ≈ 2 agentes visibles; ahora 24. Con 20 filas: ≈ 0 antes, 12 ahora (los 11 caben).
 
 Pendiente de verificar en vivo **[?]**: `ui.key` y `ui.scroll` sobre el Pane (flechas y rueda); si el motor no los entrega, quedan `[` `]`, `▲▼`, Tab y las teclas rápidas.
+
+## 12. Revisión v2 — alcance reducido (en curso)
+
+Origen: auditoría UI/UX aprobada por el usuario. Esta sección **prevalece** sobre §1, §5.2, §5.3 (R14), §5.5, §5.6 y §11 mientras dure la migración; al terminar la Fase 4 se reescriben las secciones afectadas y se elimina esta nota.
+
+### 12.1 Propósito
+
+Identificar y localizar agentes, monitorear su estado, comunicarse con ellos, revisar y decidir sus planes, responder permisos y preguntas, abrir su terminal y consultar su respuesta. No orquesta ni crea agentes: eso lo cubre la skill `herdr-orchestrator`.
+
+### 12.2 Se elimina (no se oculta)
+
+Delegate (R7–R12), orquestador (R14, `acc/v1` de tipo `message`), Results como run lifecycle (R24), Activity como vista (R25, se conserva la auditoría de decisiones R21), pestaña Plans con versiones, diff, comentarios y exportación (R22–R23), inferencia de modelo/esfuerzo/modo, filtros, orden, tiers de layout, `ⓘ` y visor ampliado de Agents.
+
+### 12.3 Se conserva sin cambios de reglas
+
+Inbox completo (R16–R21: reconocimiento exacto, frescura por `state_change_seq` + huella, deduplicación atómica, verificación de recepción, auditoría, sin botones para la sesión anfitriona), Message, Output, Focus, Interrupt, banda sobre el prompt, `refreshSec` y `palette`.
+
+### 12.4 Identificación [V — Herdr 0.9.5]
+
+Fuentes: `workspace list` (`workspace_id`, `label`, `number`), `tab list` (`tab_id`, `label`, `number`) y `agent list` (`terminal_title_stripped`, `cwd`, `tab_id`, `workspace_id`).
+
+- Nombre principal: alias de Herdr → título de la terminal → `basename(cwd)`. El `pane_id` nunca es el nombre principal; solo aparece en Detalles.
+- Etiquetas de workspace y tab son las de Herdr, no se derivan de los ids (opacos).
+- Workspace actual: el del panel anfitrión (`HERDR_PANE_ID`), no el que tiene el foco.
+- Rol orquestador/delegado: no verificable en Herdr, no se muestra.
+- Caché de etiquetas con TTL de 30 s y refresco ante un id desconocido.
+
+### 12.5 Navegación
+
+Dos vistas: **Agents** (árbol por workspace, colapsable) e **Inbox** (solicitudes y planes; «Terminados» pendiente de Fase 2). Orden: workspace actual primero, luego urgencia y número de Herdr.
+
+### 12.6 Pendiente de verificar en la Fase 0 [?]
+
+1. ¿El plan de `ExitPlanMode` ya está en la transcripción mientras el agente espera el diálogo? Si no, el visor usa el texto del diálogo.
+2. ~~`done` = sin ver~~ **[D]** documentado en la skill `herdr`: el servidor distingue `idle`/`done` por el estado «visto» y `agent focus` lo marca visto; las lecturas no.
+3. «Pedir cambios»: ¿la opción «keep planning» admite texto o hay que enviar `agent prompt` después?
+4. Metadatos de `pane list` por si existe un rol verificable.
