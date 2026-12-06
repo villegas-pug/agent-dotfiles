@@ -19,7 +19,6 @@ claude/commands/          Comandos slash nativos de Claude Code (adaptaciones de
 claude/statusline.js      Status line HUD con marco de Claude Code (Node, requiere Nerd Font)
 claude/mods/gitflow/      Mod GitFlow: asistente Git en la terminal de Claude Code
 herdr/config.toml         Configuración portable del multiplexor herdr
-herdr/plugins/            Plugins de herdr (agent-control-center: TUI para orquestar agentes)
 powershell/               Perfil de PowerShell 7, tema oh-my-posh, modules.json y fragmento de Windows Terminal
 ```
 
@@ -160,16 +159,17 @@ Pruebas: `claude plugin test claude/mods/gitflow` (unitarias y de UI con un git 
 
 Checklist manual tras instalar: la banda aparece en un repo Git y no en otra carpeta · editar un archivo actualiza los contadores en ~3 s · un push desde otro equipo muestra `↓1` y un aviso discreto tras el siguiente fetch · Pull/Push piden confirmación y Cancel no cambia nada · el panel se adapta al estrechar la terminal.
 
-## Agent Control Center (plugin de herdr)
+## Agent Control Center (mod de Claude Code)
 
-`herdr/plugins/agent-control-center/` es un plugin TUI en Rust para crear, delegar, supervisar y aprobar agentes (Claude Code, Codex, OpenCode, Kimi) desde una sola interfaz con ratón. Incluye `herdr-orchestrator-core`, el motor determinista que también expone `acc core` con el mismo contrato JSON que la skill `herdr-orchestrator`.
+`claude/mods/agent-control-center/` es un mod de Claude Code (TypeScript, mismo estilo que GitFlow) para supervisar, aprobar y delegar agentes de Herdr (Claude Code, Codex, OpenCode, Kimi). `/acc` abre o cierra el panel; la banda sobre el prompt muestra contadores y el botón ⤢.
 
-```powershell
-pwsh herdr/plugins/agent-control-center/scripts/build.ps1 -Test   # compila bin/acc (requiere rustup)
-herdr plugin link "$PWD/herdr/plugins/agent-control-center"       # una vez por equipo
-```
+- **Agents**: agentes vivos con procedencia de cada dato (registrado, detectado, inferido o desconocido), mensajes, logs, interrupción y orquestador consultivo.
+- **Inbox**: solicitudes de agentes bloqueados. Solo responde diálogos reconocidos exactamente, confirma antes de enviar, comprueba vigencia y evita duplicados entre sesiones; las opciones que amplían permisos nunca son botones y la sesión anfitriona se responde en su propio diálogo.
+- **Plans**: versiones, diff, revisión y exportación. Revisar solo registra la decisión.
+- **Results / Delegate**: despliegue confirmado por token, turnos con marcador y aceptación solo con evidencia nueva; Bypass exige una confirmación aparte.
+- **Activity**: auditoría `acc/v1`.
 
-`herdr/config.toml` asigna `prefix+a` a la acción `open`; requiere el plugin enlazado en ese equipo. `install.ps1` no enlaza el plugin: el binario se compila en cada equipo. Detalles, garantías de seguridad y estado de verificación en el [README del plugin](herdr/plugins/agent-control-center/README.md).
+`install.ps1` lo enlaza en `~/.claude/mods/agent-control-center` y `claude/settings.json` lo carga con `CLAUDE_CODE_PLUGIN_DIRS` (separador `;`, de Windows). Solo requiere Claude Code y Herdr en cada equipo. Especificación y límites en [`docs/spec.md`](claude/mods/agent-control-center/docs/spec.md).
 
 ## App Dotfiles Manager
 

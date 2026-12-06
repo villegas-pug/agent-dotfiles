@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // Status line HUD con marco (╭╮╰╯). Requiere una Nerd Font en el terminal.
-//   título  usuario ➜ proyecto, git, host, repo…                    PR #n
+//   título  powerline: @usuario  proyecto  subdir  rama ±n, host, repo…   PR #n
 //   fila 1  modelo · medidor de esfuerzo ◆ costo ◆ líneas ◆ duración
 //   fila 2  ctx barra % sobre la ventana total ◆ ▓░░░░ "203k/1M"
 //   fila 2b cmp barra % hasta la auto-compactación ◆ ▓▓▓░░ "203k/399k" (solo si hay auto-compact)
@@ -30,6 +30,7 @@ const GLYPHS = {
   user: '💻', // 💻 usuario en su PC
   project: '\u{1f4c2}', // 📂 (emojis del título: más grandes que los glifos Nerd Font)
   sub: '\u{1f4c1}', // 📁
+  powerCap: '', // flecha sólida que cierra el título
   branch: '',
   ahead: '',
   behind: '',
@@ -59,7 +60,6 @@ const GLYPHS = {
   version: '',
   clock: '',
   warn: '',
-  to: '➜',
   barFull: '━',
   // Mismo glifo que el tramo lleno: así todas las barras miden lo mismo y alinean en columna.
   barEmpty: '━',
@@ -89,10 +89,7 @@ const COLORS = {
   warn: fg(214),
   crit: `1;${fg(203)}`,
   accent: fg(45),
-  user: fg(141),
-  project: fg(117),
   branch: fg(177),
-  dirty: fg(214),
   model: `1;${fg(255)}`,
   money: fg(220),
   added: fg(75),
@@ -104,6 +101,33 @@ const COLORS = {
   empty: fg(240),
 };
 const STATE_COLORS = [COLORS.ok, COLORS.warn, COLORS.crit];
+
+// Paleta del título powerline (truecolor). `bg` es el fondo común de los segmentos.
+const rgb = (hex, layer = 38) => {
+  const n = Number.parseInt(hex.slice(1), 16);
+  return `${layer};2;${(n >> 16) & 255};${(n >> 8) & 255};${n & 255}`;
+};
+const TITLE = {
+  user: rgb('#BB9AF7'),
+  dir: rgb('#71939C'), // subdirectorio y datos secundarios
+  project: rgb('#7DE2D1'),
+  branch: rgb('#A9B1D6'),
+  dirty: rgb('#E0AF68'),
+};
+// Fondo de cada segmento: su color mezclado al 16% sobre una base oscura.
+const BASE_BG = [0x1a, 0x1b, 0x26];
+const tint = (hex) => {
+  const n = Number.parseInt(hex.slice(1), 16);
+  const mix = (c, i) => Math.round(BASE_BG[i] + (c - BASE_BG[i]) * 0.16);
+  const h = (v) => v.toString(16).padStart(2, '0');
+  return `#${h(mix((n >> 16) & 255, 0))}${h(mix((n >> 8) & 255, 1))}${h(mix(n & 255, 2))}`;
+};
+const TITLE_BG = {
+  user: tint('#BB9AF7'),
+  project: tint('#7DE2D1'),
+  branch: tint('#A9B1D6'),
+  dir: tint('#71939C'),
+};
 
 // Separador entre grupos: rombo tenue (no se confunde con los bordes verticales
 // del marco) rodeada de espacio doble.
@@ -279,16 +303,21 @@ const gitInfo = (cwd) => {
   return info;
 };
 
-// Une partes con prioridad (menor = se conserva primero) descartando las de mayor
-// prioridad hasta caber en `max` celdas. Nunca trunca texto. Null si no queda ninguna.
-const fitParts = (parts, sep, max) => {
+// Descarta partes de mayor prioridad (menor = se conserva primero) hasta que `widthOf`
+// quepa en `max` celdas. Nunca trunca texto.
+const selectParts = (parts, max, widthOf) => {
   const kept = parts.slice();
-  const width = () => cellWidth(kept.map((p) => p.text).join(sep));
-  while (max > 0 && kept.length > 1 && width() > max) {
+  while (max > 0 && kept.length > 1 && widthOf(kept) > max) {
     const worst = Math.max(...kept.map((p) => p.priority));
     if (worst <= 1) break;
     kept.splice(kept.map((p) => p.priority).lastIndexOf(worst), 1);
   }
+  return kept;
+};
+
+// Une partes con un separador; null si no queda ninguna.
+const fitParts = (parts, sep, max) => {
+  const kept = selectParts(parts, max, (k) => cellWidth(k.map((p) => p.text).join(sep)));
   return kept.length ? kept.map((p) => p.text).join(sep) : null;
 };
 
@@ -370,28 +399,24 @@ const buildTitleParts = (data) => {
   const cwd = str(data?.workspace?.current_dir) || str(data?.cwd);
   const proj = str(data?.workspace?.project_dir) || cwd || '';
   const parts = [
-    {
-      priority: 1,
-      text:
-        `${ic(GLYPHS.user, COLORS.user)}${paint(COLORS.user, `@${user}`)} ${paint(COLORS.ok, GLYPHS.to)} ` +
-        `${ic(GLYPHS.project, COLORS.project)}${paint(COLORS.project, shortenHome(proj))}`,
-    },
+    { priority: 1, bg: TITLE_BG.user, text: `${ic(GLYPHS.user, TITLE.user)}${paint(TITLE.user, `@${user}`)}` },
+    { priority: 1, bg: TITLE_BG.project, text: `${ic(GLYPHS.project, TITLE.project)}${paint(TITLE.project, shortenHome(proj))}` },
   ];
-  const add = (priority, text) => text && parts.push({ priority, text });
+  const add = (priority, text, bg = TITLE_BG.dir) => text && parts.push({ priority, text, bg });
 
   const sub = cwd && proj ? relativeSubdir(cwd, proj) : null;
-  if (sub) add(3, `${ic(GLYPHS.sub, COLORS.muted)}${paint(COLORS.project, sub)}`);
+  if (sub) add(3, `${ic(GLYPHS.sub, TITLE.dir)}${paint(TITLE.dir, sub)}`);
 
   const git = gitInfo(cwd);
   if (git) {
-    const dirty = git.dirty > 0 ? ` ${paint(COLORS.dirty, `±${git.dirty}`)}` : '';
+    const dirty = git.dirty > 0 ? ` ${paint(TITLE.dirty, `±${git.dirty}`)}` : '';
     const ahead = git.ahead > 0 ? ` ${paint(COLORS.ok, `${GLYPHS.ahead}${git.ahead}`)}` : '';
     const behind = git.behind > 0 ? ` ${paint(COLORS.warn, `${GLYPHS.behind}${git.behind}`)}` : '';
-    add(2, `${ic(GLYPHS.branch, COLORS.branch)}${paint(COLORS.branch, git.branch)}${dirty}${ahead}${behind}`);
+    add(2, `${ic(GLYPHS.branch, TITLE.branch)}${paint(TITLE.branch, git.branch)}${dirty}${ahead}${behind}`, TITLE_BG.branch);
   }
 
   if (process.env.SSH_CONNECTION || process.env.SSH_TTY) {
-    add(3, `${ic(GLYPHS.host, COLORS.muted)}${paint(COLORS.muted, os.hostname())}`);
+    add(3, `${ic(GLYPHS.host, TITLE.dir)}${paint(TITLE.dir, os.hostname())}`);
   }
   // Worktree de sesión (--worktree) con su rama de origen; si no, el worktree de git.
   const sessionWorktree = str(data?.worktree?.name);
@@ -399,16 +424,16 @@ const buildTitleParts = (data) => {
   if (sessionWorktree) {
     const origin = str(data.worktree.original_branch);
     const originText = origin ? ` ← ${origin}` : '';
-    add(4, `${ic(GLYPHS.sessionWorktree, COLORS.muted)}${paint(COLORS.muted, `wt:${sessionWorktree}${originText}`)}`);
+    add(4, `${ic(GLYPHS.sessionWorktree, TITLE.dir)}${paint(TITLE.dir, `wt:${sessionWorktree}${originText}`)}`);
   } else if (worktree) {
-    add(4, `${ic(GLYPHS.worktree, COLORS.muted)}${paint(COLORS.muted, `wt:${worktree}`)}`);
+    add(4, `${ic(GLYPHS.worktree, TITLE.dir)}${paint(TITLE.dir, `wt:${worktree}`)}`);
   }
   const agent = str(data?.agent?.name);
-  if (agent) add(4, `${ic(GLYPHS.agent, COLORS.muted)}${paint(COLORS.muted, `agent:${agent}`)}`);
+  if (agent) add(4, `${ic(GLYPHS.agent, TITLE.dir)}${paint(TITLE.dir, `agent:${agent}`)}`);
   const vim = str(data?.vim?.mode);
-  if (vim) add(4, `${ic(GLYPHS.vim, COLORS.muted)}${paint(COLORS.muted, vim.toLowerCase())}`);
+  if (vim) add(4, `${ic(GLYPHS.vim, TITLE.dir)}${paint(TITLE.dir, vim.toLowerCase())}`);
   const extraDirs = Array.isArray(data?.workspace?.added_dirs) ? data.workspace.added_dirs.length : 0;
-  if (extraDirs > 0) add(5, `${ic(GLYPHS.dirs, COLORS.muted)}${paint(COLORS.muted, `+${extraDirs} dirs`)}`);
+  if (extraDirs > 0) add(5, `${ic(GLYPHS.dirs, TITLE.dir)}${paint(TITLE.dir, `+${extraDirs} dirs`)}`);
 
   // Repositorio remoto (origin) como enlace clicable.
   const repo = data?.workspace?.repo;
@@ -418,10 +443,27 @@ const buildTitleParts = (data) => {
     const host = str(repo.host);
     const label = `${owner}/${name}`;
     const text = host ? hyperlink(`https://${host}/${label}`, label) : label;
-    add(5, `${ic(GLYPHS.repo, COLORS.muted)}${paint(COLORS.muted, text)}`);
+    add(5, `${ic(GLYPHS.repo, TITLE.dir)}${paint(TITLE.dir, text)}`);
   }
 
   return parts;
+};
+
+// Título powerline: cada segmento con su fondo y una flecha sólida que enlaza con el siguiente
+// (la última, sobre el fondo por defecto). `paint` termina con RESET (borraría el fondo), así
+// que se reaplica tras cada uno. Cada segmento suma 3 celdas: espacio inicial, final y flecha.
+const POWER_CELLS = 3;
+const powerWidth = (parts) => parts.reduce((sum, p) => sum + cellWidth(p.text) + POWER_CELLS, 0);
+const powerline = (parts, max) => {
+  const kept = selectParts(parts, max, powerWidth);
+  return kept
+    .map((p, i) => {
+      const bg = `${ESC}[${rgb(p.bg, 48)}m`;
+      const next = kept[i + 1];
+      const arrow = `${ESC}[${rgb(p.bg)};${next ? rgb(next.bg, 48) : '49'}m${GLYPHS.powerCap}${RESET}`;
+      return `${bg} ${p.text.replaceAll(RESET, `${RESET}${bg}`)} ${RESET}${arrow}`;
+    })
+    .join('');
 };
 
 // Insignia del PR/MR abierto (borde superior derecho).
@@ -684,7 +726,7 @@ const render = (data) => {
   if (framed) {
     const base = clamp((columns > 0 ? columns : DEFAULT_COLUMNS) - FRAME_PADDING, MIN_INNER, MAX_INNER);
     const required = Math.max(
-      minWidth(titleParts, ' ') + titleReserve,
+      powerWidth(titleParts.filter((p) => p.priority <= 1)) + titleReserve,
       minWidth(modelParts, SEP),
       minWidth(contextParts, SEP),
       compactParts ? minWidth(compactParts, SEP) : 0,
@@ -696,7 +738,7 @@ const render = (data) => {
     inner = Math.max(base, Math.min(required, cap));
   }
 
-  const title = fitParts(titleParts, ' ', inner - titleReserve);
+  const title = powerline(titleParts, inner - titleReserve);
   // Filas fijas: la proyección de agotamiento solo se añade si cabe (nunca se trunca).
   const limitRows = fixedRows.map(({ text, extra }) =>
     extra && (!(inner > 0) || cellWidth(text + extra) <= inner) ? text + extra : text,

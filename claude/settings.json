@@ -1,7 +1,8 @@
 {
   "env": {
-    "CLAUDE_CODE_PLUGIN_DIRS": "~/.claude/mods/gitflow"
+    "CLAUDE_CODE_PLUGIN_DIRS": "~/.claude/mods/gitflow;~/.claude/mods/agent-control-center"
   },
+  "model": "sonnet",
   "hooks": {
     "SessionStart": [
       {
@@ -47,7 +48,7 @@
       "effortLevel": "medium"
     },
     "claude-opus-5-5": {
-      "effortLevel": "medium"
+      "effortLevel": "low"
     },
     "claude-haiku-5-5": {
       "effortLevel": "high"
