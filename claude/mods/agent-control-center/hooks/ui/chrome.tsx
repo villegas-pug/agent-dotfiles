@@ -10,8 +10,8 @@ import { toneColor } from './palette'
 // --- Cabecera --------------------------------------------------------------------------------
 
 export function header(ctx: Ctx): Tree {
-  const { Box, Text } = ctx.ui
-  const { p, vm, cols, tier } = ctx
+  const { Box, Text, Button } = ctx.ui
+  const { p, vm, cols, tier, act } = ctx
   const counters = vm.snap?.counters
   const isOffline = Boolean(vm.snap?.error)
   const badge = vm.busy
@@ -38,7 +38,10 @@ export function header(ctx: Ctx): Tree {
       <Text wrap="truncate-end">
         {visible.map(segment => <Text color={segment.color} bold={segment.bold}>{segment.text}</Text>)}
       </Text>
-      <Text color={badge.color}>{badge.text}</Text>
+      <Box flexDirection="row" gap={1}>
+        <Text color={badge.color}>{badge.text}</Text>
+        <Button key="close" dimColor onPress={later(act.closePane)}>✕ Close</Button>
+      </Box>
     </Box>
   )
 }

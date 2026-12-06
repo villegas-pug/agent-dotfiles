@@ -61,8 +61,8 @@ function statusBadge(ctx: Ctx): { glyph: string; text: string; color: string } {
 }
 
 export function header(ctx: Ctx) {
-  const { Box, Text } = ctx.ui
-  const { p, vm } = ctx
+  const { Box, Text, Button } = ctx.ui
+  const { p, vm, act } = ctx
   const badge = statusBadge(ctx)
   return (
     <Box flexDirection="column">
@@ -75,7 +75,10 @@ export function header(ctx: Ctx) {
           <Text color={p.accent} bold>◆ GitFlow</Text>
           <Text color={p.muted}> / assistant</Text>
         </Text>
-        <Text color={badge.color}>{`${badge.glyph} ${badge.text}`}</Text>
+        <Box flexDirection="row" gap={1}>
+          <Text color={badge.color}>{`${badge.glyph} ${badge.text}`}</Text>
+          <Button key="close" dimColor onPress={later(act.closePane)}>✕ Close</Button>
+        </Box>
       </Box>
     </Box>
   )
