@@ -54,7 +54,24 @@ function fixture() {
   put(`${REPO}/powershell/windows-terminal.fragment.json`, JSON.stringify({ profiles: { defaults: { cursorShape: "filledBox", font: { face: "MesloLGS NF", weight: "semi-bold" } }, list: [{ guid: "{574e775e-4f2a-5b96-ac1e-a2962a402336}", name: "PowerShell", source: "Windows.Terminal.PowershellCore", font: { face: "FiraCode Nerd Font Mono" } }] } }, null, 2));
   put(`${REPO}/powershell/modules.json`, JSON.stringify([{ name: "posh-git", version: "1.1.0" }, { name: "Terminal-Icons", version: "0.11.0" }, { name: "z", version: "1.1.14" }], null, 2));
   for (const f of ["FiraCode/FiraCodeNerdFont-Regular.ttf", "FiraCode/FiraCodeNerdFont-Bold.ttf", "Meslo/MesloLGS NF Regular.ttf"]) put(`${REPO}/powershell/fonts/${f}`, "demo-font");
-  put(`${REPO}/claude/settings.json`, '{\n  "model": "haiku"\n}\n');
+  const clSettings = (extraPlugins = "") => `{\n  "env": {\n    "CLAUDE_CODE_PLUGIN_DIRS": "~/.claude/mods/gitflow"\n  },\n  "model": "haiku",\n  "hooks": {\n    "SessionStart": [\n      { "matcher": "^(startup|resume)$", "hooks": [ { "type": "command", "command": "powershell -NoProfile -File $HOME/.claude/hooks/herdr-agent-state.ps1 session", "timeout": 10 } ] }\n    ]\n  },\n  "enabledPlugins": {\n    "postman@claude-plugins-official": true${extraPlugins}\n  },\n  "extraKnownMarketplaces": {\n    "claude-code-mods": { "source": { "source": "github", "repo": "hamzafer/claude-code-mods" } }\n  },\n  "permissions": {\n    "allow": ["Read", "Bash(git status:*)"],\n    "deny": ["Bash(rm -rf *)"]\n  },\n  "skipDangerousModePermissionPrompt": true\n}\n`;
+  put(`${REPO}/claude/settings.json`, clSettings());
+  put(`${HOME}/.claude/settings.json`, clSettings(',\n    "otro-plugin@mercado-local": true'));
+  for (const [mod, desc] of [["gitflow", "Asistente Git en la terminal"], ["agent-control-center", "Supervisa agentes de Herdr"]]) {
+    put(`${REPO}/claude/mods/${mod}/.claude-plugin/plugin.json`, JSON.stringify({ name: mod, version: "0.1.0", description: desc }, null, 2));
+    put(`${REPO}/claude/mods/${mod}/hooks/hooks.json`, '{ "modules": ["./register.tsx"] }');
+  }
+  // MCP de demo: el repo y este equipo (el equipo tiene uno más y una versión distinta).
+  const ocMcp = '{\n   "mcp": {\n      // servidor de documentación\n      "context7": { "type": "remote", "url": "https://mcp.context7.com/mcp", "headers": { "CONTEXT7_API_KEY": "{env:CONTEXT7_API_KEY}" }, "enabled": false },\n      "chrome-devtools": { "type": "local", "command": ["npx", "-y", "chrome-devtools-mcp@latest"], "enabled": true }\n   }\n}\n';
+  const cxMcp = '[features]\nhooks = true\n\n[mcp_servers.chrome-devtools]\ncommand = "npx"\nargs = ["-y", "chrome-devtools-mcp@latest"]\n\n[mcp_servers.powerbi-modeling-mcp]\ncommand = "npx"\nargs = ["-y", "@microsoft/powerbi-modeling-mcp@latest", "--start", "--readwrite"]\nstartup_timeout_sec = 120\n';
+  const ocCfg = ocMcp.replace(/\n\}\n$/, ',\n   "plugin": ["@tarquinen/opencode-dcp@latest"],\n   "permission": { "skill": { "*": "allow", "git-push-cloud": "ask" } }\n}\n');
+  const cxCfg = `approvals_reviewer = "user"\n\n${cxMcp}\n[plugins."claude-mem@thedotmack"]\nenabled = true\n\n[plugins."browser@openai-bundled"]\nenabled = true\n\n[windows]\nsandbox = "elevated"\n`;
+  put(`${REPO}/opencode/opencode.jsonc`, ocCfg);
+  put(`${REPO}/codex/config.toml`, cxCfg);
+  put(`${REPO}/claude/claude.json`, '{\n  "mcpServers": {\n    "chrome-devtools": { "type": "stdio", "command": "npx", "args": ["-y", "chrome-devtools-mcp@latest"] }\n  }\n}\n');
+  put(`${HOME}/.config/opencode/opencode.jsonc`, ocCfg);
+  put(`${HOME}/.codex/config.toml`, `${cxCfg}\n[mcp_servers.node_repl]\ncommand = "node"\nargs = ["repl.js"]\n`);
+  put(`${HOME}/.claude.json`, '{\n  "mcpServers": {\n    "playwright": { "type": "stdio", "command": "npx", "args": ["@playwright/mcp@latest"] }\n  }\n}\n');
   put(`${REPO}/tools/dotfiles-manager/dotfiles-manager.json`, JSON.stringify({ intentionalDivergences: ["skill:prompt-augmenter"] }));
   put(`${HOME}/.agents/skills/herdr/SKILL.md`, skillMd("herdr", "Controla Herdr, un multiplexor de terminal para agentes."));
   put(`${HOME}/.claude/skills/synced/state.json`, "{}");
@@ -66,6 +83,7 @@ const CONFIG_LINKS = [
   ["codex/agents", ".codex/agents"], ["codex/skills", ".codex/skills"], ["opencode/agents", ".config/opencode/agents"],
   ["opencode/commands", ".config/opencode/commands"], ["opencode/themes", ".config/opencode/themes"],
   ["claude/agents", ".claude/agents"], ["claude/commands", ".claude/commands"], ["claude/statusline.js", ".claude/statusline.js"],
+  ["claude/mods/gitflow", ".claude/mods/gitflow"], ["claude/mods/agent-control-center", ".claude/mods/agent-control-center"],
   ["claude/settings.json", ".claude/settings.json"], ["opencode/opencode.jsonc", ".config/opencode/opencode.jsonc"],
   ["opencode/dcp.jsonc", ".config/opencode/dcp.jsonc"], ["herdr/config.toml", "AppData/Roaming/herdr/config.toml"], ["powershell/Microsoft.PowerShell_profile.ps1", "Documents/PowerShell/Microsoft.PowerShell_profile.ps1"], ["powershell/themes/jandedobbeleer.omp.json", "AppData/Local/oh-my-posh/themes/jandedobbeleer.omp.json"],
 ];
@@ -100,7 +118,7 @@ export function createMockHost() {
   const doctorOut = () => {
     const out = [];
     for (const [src, tgt] of CONFIG_LINKS) {
-      out.push(src === "herdr/config.toml" || src.startsWith("powershell/themes/") ? `WARN ${HOME}/${tgt} (missing; origen esperado: ${src})` : `OK ${HOME}/${tgt} -> ${src}`);
+      out.push(src === "herdr/config.toml" || src === "claude/mods/agent-control-center" || src.startsWith("powershell/themes/") ? `WARN ${HOME}/${tgt} (missing; origen esperado: ${src})` : `OK ${HOME}/${tgt} -> ${src}`);
     }
     for (const k of files.keys()) {
       const m = k.match(new RegExp(`^${REPO}/opencode/skills/([^/]+)/SKILL\\.md$`));

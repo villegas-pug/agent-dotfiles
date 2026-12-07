@@ -1,6 +1,7 @@
 {
   "env": {
-    "CLAUDE_CODE_PLUGIN_DIRS": "~/.claude/mods/gitflow;~/.claude/mods/agent-control-center"
+    "CLAUDE_CODE_PLUGIN_DIRS": "~/.claude/mods/gitflow;~/.claude/mods/agent-control-center",
+    "DISABLE_AUTOUPDATER": "1"
   },
   "model": "sonnet",
   "hooks": {

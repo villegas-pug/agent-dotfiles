@@ -17,6 +17,15 @@ import { fontState, parseFontsReport, fontsArgs, FONTS_SCRIPT, wtFontFaces, face
 import { aiOptions, parseJsonReply, MODELS } from "../js/ai.js";
 import { buildResolutionPlan, checkoutFlag, abortOp } from "../js/conflicts.js";
 import { conflictFiles, discardOps, pathsInText } from "../js/git.js";
+import { parseJsonc, stripJsonc, jsoncMember, setJsoncMember, tomlBlocks, tomlEntries, parseTomlValue, setTomlTables, parseTomlPath } from "../js/cfg.js";
+import { readMcp, writeMcp, mcpRows, machineDiff, sameServer, mcpWarnings, literalSecrets, maskValue, parseCommandLine, formatCommandLine, parseKv, validateServer, ocBlockHasComments } from "../js/mcp.js";
+import { planMcp } from "../js/plans.js";
+import { updateJsoncMember, readJsoncMember } from "../js/cfg.js";
+import { readPlugins, writePlugin, readMarketplaces, writeMarketplace, validatePlugin, validateMarketplace, pluginDiff } from "../js/plugins.js";
+import { modNameOfDir, parseDirs, readModDirs, setModLoaded, modRows, modDir, modsPending } from "../js/mods.js";
+import { readHooks, readHooksObject, addHook, removeHook, updateHook, writeHooks, validateHook, hooksCritical, isWindowsCommand, HOOK_EVENTS } from "../js/hooks.js";
+import { readClPerms, writeClPerms, validateRule, clPermsCritical, isBroadRule, readOcPerms, writeOcPerm, validateOcPerm, readCxPerms } from "../js/perms.js";
+import { planCfgEdit, planPlugin, planMod, planHooks, planClPerms, planOcPerm } from "../js/plans.js";
 import { checkStep, buildRescuePlan, buildRescuePrompt, isDiverged, MAX_STEPS } from "../js/rescue.js";
 
 test("util: join, relTo y worst", () => {
@@ -595,4 +604,334 @@ test("powershell: solo las filas de la auditoría con origen bajo powershell/", 
   ];
   assert.deepEqual(psLinkRows(rows).map((r) => r.state), ["linked", "missing"]);
   assert.deepEqual(psLinkRows(undefined), []);
+});
+
+/* ---------- cfg: JSONC y TOML ---------- */
+const OC_SAMPLE = `{
+   "$schema": "https://opencode.ai/config.json",
+   "mcp": {
+      "context7": {
+         "type": "remote",
+         "url": "https://mcp.context7.com/mcp",
+         "headers": { "CONTEXT7_API_KEY": "{env:CONTEXT7_API_KEY}" },
+         "enabled": false
+      },
+      /* "viejo": { "type": "local", "command": ["x"] } */
+  },
+   "shell": "pwsh" // comentario final
+}
+`;
+
+test("cfg: JSONC ignora comentarios, comas finales y llaves dentro de cadenas", () => {
+  assert.equal(parseJsonc('{ "a": "x // y", /* c */ "b": [1, 2,], }').a, "x // y");
+  assert.deepEqual(parseJsonc('{ "b": [1, 2,], }').b, [1, 2]);
+  assert.ok(!stripJsonc('{ "a": 1 } // fin').includes("fin"));
+  const m = jsoncMember(OC_SAMPLE, "mcp");
+  assert.ok(OC_SAMPLE.slice(m.valStart, m.valEnd).startsWith("{") && OC_SAMPLE.slice(m.valStart, m.valEnd).endsWith("}"));
+});
+
+test("cfg: setJsoncMember reemplaza solo el miembro y conserva el resto", () => {
+  const out = setJsoncMember(OC_SAMPLE, "mcp", { nuevo: { enabled: true } });
+  assert.ok(out.startsWith('{\n   "$schema"'));
+  assert.ok(out.includes('"shell": "pwsh" // comentario final'));
+  assert.deepEqual(parseJsonc(out).mcp, { nuevo: { enabled: true } });
+  assert.ok(!out.includes("viejo"));
+});
+
+test("cfg: setJsoncMember crea el miembro si falta, con coma correcta", () => {
+  const out = setJsoncMember('{\n  "a": 1\n}\n', "mcp", { x: 1 });
+  assert.deepEqual(parseJsonc(out), { a: 1, mcp: { x: 1 } });
+  assert.deepEqual(parseJsonc(setJsoncMember("", "mcp", { x: 1 })), { mcp: { x: 1 } });
+});
+
+const CX_SAMPLE = `model = "gpt"
+
+[features]
+hooks = true
+
+[mcp_servers.powerbi-modeling-mcp]
+command = "npx"
+args = ["-y", "@microsoft/powerbi-modeling-mcp@latest", "--start"]
+startup_timeout_sec = 120
+
+[mcp_servers.otro.env]
+TOKEN = "abc"
+
+[plugins."x@y"]
+enabled = true
+`;
+
+test("cfg: TOML localiza tablas, entradas y caminos con comillas", () => {
+  assert.deepEqual(parseTomlPath('mcp_servers."a.b".env'), ["mcp_servers", "a.b", "env"]);
+  const blocks = tomlBlocks(CX_SAMPLE);
+  const b = blocks.find((x) => x.path?.join(".") === "mcp_servers.powerbi-modeling-mcp");
+  const entries = tomlEntries(CX_SAMPLE, b);
+  assert.deepEqual(entries.map((e) => e.key), ["command", "args", "startup_timeout_sec"]);
+  assert.deepEqual(parseTomlValue(entries[1].raw), ["-y", "@microsoft/powerbi-modeling-mcp@latest", "--start"]);
+  assert.deepEqual(parseTomlValue('{ a = "b", c = 1 }'), { a: "b", c: 1 });
+  assert.deepEqual(parseTomlValue('[\n  "a", # nota\n  "b",\n]'), ["a", "b"]);
+});
+
+test("cfg: setTomlTables sustituye o elimina una tabla con sus subtablas sin tocar el resto", () => {
+  const out = setTomlTables(CX_SAMPLE, ["mcp_servers", "otro"], '[mcp_servers.otro]\ncommand = "node"');
+  assert.ok(out.includes('[mcp_servers.otro]\ncommand = "node"'));
+  assert.ok(!out.includes("TOKEN"));
+  assert.ok(out.includes('[plugins."x@y"]') && out.includes("[features]"));
+  const removed = setTomlTables(CX_SAMPLE, ["mcp_servers", "powerbi-modeling-mcp"], null);
+  assert.ok(!removed.includes("powerbi") && removed.includes("[mcp_servers.otro.env]"));
+  const added = setTomlTables("a = 1\n", ["mcp_servers", "n"], "[mcp_servers.n]\ncommand = \"x\"");
+  assert.equal(added, 'a = 1\n\n[mcp_servers.n]\ncommand = "x"\n');
+});
+
+/* ---------- mcp ---------- */
+const CL_SAMPLE = '{\n  "theme": "dark",\n  "mcpServers": {}\n}\n';
+
+test("mcp: lee los tres formatos al mismo modelo y normaliza variables", () => {
+  const oc = readMcp("oc", OC_SAMPLE).get("context7");
+  assert.equal(oc.type, "http");
+  assert.equal(oc.enabled, false);
+  assert.equal(oc.headers.CONTEXT7_API_KEY, "${CONTEXT7_API_KEY}");
+  const cx = readMcp("cx", CX_SAMPLE).get("powerbi-modeling-mcp");
+  assert.deepEqual([cx.type, cx.command, cx.args[0]], ["stdio", "npx", "-y"]);
+  assert.deepEqual(cx.extra.entries, [{ key: "startup_timeout_sec", raw: "120" }]);
+  assert.deepEqual(readMcp("cx", CX_SAMPLE).get("otro").env, { TOKEN: "abc" });
+  assert.equal(readMcp("cl", CL_SAMPLE).size, 0);
+});
+
+test("mcp: escribir y volver a leer da el mismo servidor en cada harness", () => {
+  const server = { name: "demo", type: "stdio", command: "npx", args: ["-y", "demo@latest"], env: { KEY: "${KEY}", PLAIN: "v" }, url: "", headers: {}, enabled: true, extra: null };
+  for (const [h, base] of [["oc", OC_SAMPLE], ["cx", CX_SAMPLE], ["cl", CL_SAMPLE]]) {
+    const extra = h === "cx" ? { entries: [], tables: [] } : {};
+    const text = writeMcp(h, base, "demo", { ...server, extra });
+    assert.ok(sameServer(readMcp(h, text).get("demo"), server), h);
+    assert.ok(!readMcp(h, writeMcp(h, text, "demo", null)).has("demo"), `${h} elimina`);
+  }
+  assert.ok(writeMcp("oc", OC_SAMPLE, "demo", { ...server, extra: {} }).includes("{env:KEY}"));
+  const remote = { ...server, name: "r", type: "http", url: "https://x.example/mcp", headers: { Authorization: "Bearer abc" }, command: "", args: [], env: {} };
+  assert.ok(sameServer(readMcp("cx", writeMcp("cx", CX_SAMPLE, "r", { ...remote, extra: { entries: [], tables: [] } })).get("r"), remote));
+});
+
+test("mcp: filas con estado por harness y diferencias con el equipo", () => {
+  const a = { name: "x", type: "stdio", command: "npx", args: ["a"], env: {}, url: "", headers: {}, enabled: true, extra: null };
+  const rows = mcpRows({ oc: new Map([["x", a]]), cx: new Map([["x", { ...a, args: ["b"] }]]), cl: new Map() });
+  assert.deepEqual(rows[0].cells, { oc: "same", cx: "different", cl: "missing" });
+  assert.equal(rows[0].attention, true);
+  const diff = machineDiff({ oc: new Map([["x", a]]), cx: new Map(), cl: new Map() }, { oc: new Map([["x", { ...a, args: ["z"] }]]), cx: new Map([["n", a]]), cl: new Map() });
+  assert.deepEqual(diff.map((d) => `${d.h}:${d.name}:${d.state}`), ["oc:x:different", "cx:n:new"]);
+  assert.ok(sameServer(a, { ...a, enabled: false }, { ignoreEnabled: true }));
+});
+
+test("mcp: avisos de secretos, variables en Codex y Claude sin desactivar", () => {
+  const s = { name: "k", type: "stdio", command: "npx", args: [], env: { API_KEY: "sk-123", REF: "${REF}" }, url: "", headers: {}, enabled: false, extra: null };
+  assert.deepEqual(literalSecrets(s), ["API_KEY"]);
+  assert.equal(maskValue("sk-123"), "••••••••");
+  assert.equal(maskValue("${REF}"), "${REF}");
+  const w = (to) => mcpWarnings(s, to, { platform: "win32" }).join("\n");
+  assert.match(w("cx"), /Codex no expande/);
+  assert.match(w("cl"), /no permite deshabilitar/);
+  assert.match(w("cl"), /cmd \/c npx/);
+  assert.match(w("oc"), /en claro/);
+});
+
+test("mcp: texto del formulario ⇄ modelo y validación", () => {
+  assert.deepEqual(parseCommandLine('npx -y "paquete con espacios" \'x y\''), ["npx", "-y", "paquete con espacios", "x y"]);
+  assert.equal(formatCommandLine(["npx", "a b"]), 'npx "a b"');
+  assert.deepEqual(parseKv("A=1\nB=x=y\n\nmal", "="), { A: "1", B: "x=y" });
+  assert.deepEqual(parseKv("Authorization: Bearer t", ":"), { Authorization: "Bearer t" });
+  assert.equal(validateServer({ name: "ok", type: "stdio", command: "npx" }).length, 0);
+  assert.equal(validateServer({ name: "mal nombre", type: "http", url: "ftp://x" }).length, 2);
+});
+
+test("plans: planMcp escribe en los archivos del repo, avisa y bloquea resultados ilegibles", () => {
+  const server = { name: "demo", type: "stdio", command: "npx", args: ["-y", "d"], env: {}, url: "", headers: {}, enabled: true, extra: null };
+  const texts = { oc: OC_SAMPLE, cx: CX_SAMPLE, cl: CL_SAMPLE };
+  const plan = planMcp({ repo: "F:/repo", texts, name: "demo", server, targets: ["oc", "cx", "cl"] });
+  assert.deepEqual(plan.ops.map((o) => o.rel), ["opencode/opencode.jsonc", "codex/config.toml", "claude/claude.json"]);
+  assert.ok(!plan.blocked);
+  assert.ok(plan.warnings.some((x) => /comentarios/.test(x)));
+  assert.ok(ocBlockHasComments(OC_SAMPLE));
+  const bad = planMcp({ repo: "F:/repo", texts: { ...texts, cl: "{ no es json" }, name: "demo", server, targets: ["cl"] });
+  assert.equal(bad.blocked, true);
+  const del = planMcp({ repo: "F:/repo", texts, name: "context7", server: null, targets: ["oc"] });
+  assert.ok(!del.ops[0].text.includes("context7"));
+});
+
+/* ================= Plugins, mods, hooks y permisos ================= */
+
+test("cfg: updateJsoncMember conserva comentarios y el resto de miembros", () => {
+  const src = '{\n  // modelo\n  "model": "sonnet",\n  "env": { "A": "1" }\n}\n';
+  const out = updateJsoncMember(src, "env", (e) => ({ ...e, B: "2" }));
+  assert.ok(out.includes("// modelo"));
+  assert.deepEqual(parseJsonc(out).env, { A: "1", B: "2" });
+  assert.equal(parseJsonc(out).model, "sonnet");
+  assert.deepEqual(parseJsonc(updateJsoncMember('{\n  "a": 1\n}\n', "hooks", () => ({ x: 1 }))).hooks, { x: 1 });
+  assert.equal(readJsoncMember(src, "nope", 5), 5);
+  assert.deepEqual(parseJsonc(updateJsoncMember("", "env", () => ({ A: "1" }))), { env: { A: "1" } });
+});
+
+test("plugins: ida y vuelta en Claude Code, Codex y OpenCode conservando el resto", () => {
+  const cl = '{\n  "model": "sonnet",\n  "enabledPlugins": {\n    "a@m": true\n  }\n}\n';
+  let t = writePlugin("cl", cl, "b@m", { enabled: false });
+  assert.deepEqual([...readPlugins("cl", t)].map(([k, v]) => [k, v.enabled]), [["a@m", true], ["b@m", false]]);
+  assert.equal(parseJsonc(t).model, "sonnet");
+  assert.equal(readPlugins("cl", writePlugin("cl", t, "a@m", null)).has("a@m"), false);
+
+  const cx = 'model = "x"\n\n[plugins."a@openai-bundled"]\nenabled = true\n\n[plugins."mine@local"]\nenabled = true\nextra = 1\n\n[windows]\nsandbox = "elevated"\n';
+  const m = readPlugins("cx", cx);
+  assert.equal(m.get("a@openai-bundled").managed, true);
+  assert.equal(m.get("mine@local").managed, false);
+  t = writePlugin("cx", cx, "mine@local", { enabled: false });
+  assert.equal(readPlugins("cx", t).get("mine@local").enabled, false);
+  assert.match(t, /extra = 1/);
+  assert.match(t, /\[windows\]\nsandbox = "elevated"/);
+  t = writePlugin("cx", cx, "mine@local", null);
+  assert.equal(readPlugins("cx", t).has("mine@local"), false);
+  assert.equal(readPlugins("cx", t).has("a@openai-bundled"), true);
+
+  const oc = '{\n  "plugin": [\n    "@tarquinen/opencode-dcp@latest"\n  ]\n}\n';
+  t = writePlugin("oc", oc, "otro-plugin@1.0.0", { enabled: true });
+  assert.deepEqual([...readPlugins("oc", t).keys()], ["@tarquinen/opencode-dcp@latest", "otro-plugin@1.0.0"]);
+  assert.equal(readPlugins("oc", writePlugin("oc", t, "otro-plugin@1.0.0", null)).size, 1);
+});
+
+test("plugins: mercados github, validación y diferencias con el equipo", () => {
+  const s = '{\n  "extraKnownMarketplaces": {\n    "m": { "source": { "source": "github", "repo": "o/r" } },\n    "z": { "source": { "source": "git", "url": "x" } }\n  }\n}\n';
+  assert.equal(readMarketplaces(s).get("m").repo, "o/r");
+  assert.equal(readMarketplaces(s).get("z").editable, false);
+  let t = writeMarketplace(s, "n", "x/y");
+  assert.equal(readMarketplaces(t).get("n").repo, "x/y");
+  assert.equal(readMarketplaces(t).has("z"), true);
+  t = writeMarketplace(t, "m", null);
+  assert.equal(readMarketplaces(t).has("m"), false);
+  assert.deepEqual(validatePlugin("cl", "postman@claude-plugins-official"), []);
+  assert.ok(validatePlugin("cl", "sin-mercado").length);
+  assert.deepEqual(validatePlugin("oc", "@tarquinen/opencode-dcp@latest"), []);
+  assert.ok(validatePlugin("oc", "no valido").length);
+  assert.ok(validateMarketplace("a b", "x").length === 2);
+  const repo = new Map([["a@m", { id: "a@m", enabled: true, managed: false }]]);
+  const machine = new Map([
+    ["a@m", { id: "a@m", enabled: false, managed: false }], ["n@m", { id: "n@m", enabled: true, managed: false }], ["b@openai-bundled", { id: "b@openai-bundled", enabled: true, managed: true }],
+  ]);
+  assert.deepEqual(pluginDiff(repo, machine).map((d) => [d.id, d.state]), [["a@m", "different"], ["n@m", "new"]]);
+});
+
+test("mods: rutas, activar/desactivar y filas con enlace", () => {
+  assert.equal(modNameOfDir("~/.claude/mods/gitflow"), "gitflow");
+  assert.equal(modNameOfDir("C:\\Users\\a\\.claude\\mods\\acc\\"), "acc");
+  assert.equal(modNameOfDir("~/otra/ruta"), null);
+  assert.deepEqual(parseDirs(" a ; b;;"), ["a", "b"]);
+  const settings = '{\n  "env": {\n    "A": "1",\n    "CLAUDE_CODE_PLUGIN_DIRS": "~/.claude/mods/gitflow"\n  }\n}\n';
+  let t = setModLoaded(settings, "acc", true);
+  assert.deepEqual(readModDirs(t), ["~/.claude/mods/gitflow", modDir("acc")]);
+  assert.equal(parseJsonc(t).env.A, "1");
+  t = setModLoaded(setModLoaded(t, "gitflow", false), "acc", false);
+  assert.equal(parseJsonc(t).env.CLAUDE_CODE_PLUGIN_DIRS, undefined);
+  assert.equal(parseJsonc(t).env.A, "1");
+  assert.deepEqual(readModDirs("{}"), []);
+  const mods = [{ name: "gitflow" }, { name: "acc" }];
+  const { rows, orphans } = modRows(mods, ["~/.claude/mods/gitflow", "~/.claude/mods/viejo", "C:/x"], [{ state: "linked", source: "claude/mods/gitflow" }, { state: "missing", source: "claude/mods/acc" }]);
+  assert.deepEqual(rows.map((r) => [r.name, r.loaded, r.linkState]), [["gitflow", true, "linked"], ["acc", false, "missing"]]);
+  assert.deepEqual(orphans, ["~/.claude/mods/viejo", "C:/x"]);
+  assert.equal(modsPending(rows), 1);
+});
+
+test("hooks: leer, añadir, editar, quitar y validar", () => {
+  const text = '{\n  "model": "sonnet",\n  "hooks": {\n    "SessionStart": [\n      { "matcher": "^startup$", "hooks": [ { "type": "command", "command": "powershell -File a.ps1", "timeout": 10 } ] }\n    ]\n  }\n}\n';
+  const rows = readHooks(text);
+  assert.equal(rows.length, 1);
+  assert.deepEqual([rows[0].event, rows[0].matcher, rows[0].timeout, rows[0].editable], ["SessionStart", "^startup$", 10, true]);
+  const base = readHooksObject(text);
+  const added = addHook(base, { event: "Stop", command: "echo fin" });
+  assert.equal(readHooks(writeHooks(text, added)).length, 2);
+  assert.equal(parseJsonc(writeHooks(text, added)).model, "sonnet");
+  assert.equal(addHook(base, { event: "SessionStart", matcher: "^startup$", command: "echo b" }).SessionStart.length, 1);
+  const edited = updateHook(base, { event: "SessionStart", gi: 0, hi: 0 }, { matcher: "", command: "echo nuevo", timeout: null });
+  assert.equal(readHooks(writeHooks(text, edited))[0].command, "echo nuevo");
+  assert.equal(readHooks(writeHooks(text, edited))[0].timeout, null);
+  assert.deepEqual(removeHook(base, { event: "SessionStart", gi: 0, hi: 0 }), {});
+  assert.equal(Object.isFrozen(base), false);
+  assert.equal(readHooks(text).length, 1);
+  assert.deepEqual(validateHook({ event: "Stop", command: "x", timeout: 5 }), []);
+  assert.ok(validateHook({ event: "Nope", command: "x" }).length);
+  assert.ok(validateHook({ event: "Stop", command: "" }).length);
+  assert.ok(validateHook({ event: "Stop", command: "a\nb" }).length);
+  assert.ok(validateHook({ event: "Stop", command: "x", timeout: 0 }).length);
+  assert.ok(HOOK_EVENTS.includes("SessionStart") && HOOK_EVENTS.includes("PostToolBatch"));
+  assert.equal(isWindowsCommand("powershell -File a.ps1"), true);
+  assert.equal(isWindowsCommand("node script.js"), false);
+});
+
+test("hooks: añadir o cambiar un comando es crítico; quitar no", () => {
+  const base = { Stop: [{ hooks: [{ type: "command", command: "echo a" }] }] };
+  assert.equal(hooksCritical(base, addHook(base, { event: "Stop", command: "echo b" })), true);
+  assert.equal(hooksCritical(base, updateHook(base, { event: "Stop", gi: 0, hi: 0 }, { command: "echo z" })), true);
+  assert.equal(hooksCritical(base, removeHook(base, { event: "Stop", gi: 0, hi: 0 })), false);
+  assert.equal(hooksCritical(base, base), false);
+});
+
+test("permisos: Claude Code (listas, modo, riesgo), OpenCode y Codex", () => {
+  const cl = '{\n  "permissions": { "allow": ["Read"], "additionalDirectories": ["/x"] },\n  "skipDangerousModePermissionPrompt": true\n}\n';
+  const p = readClPerms(cl);
+  assert.deepEqual([p.allow, p.ask, p.deny, p.skipDangerousPrompt], [["Read"], [], [], true]);
+  const after = { ...p, allow: [...p.allow, "Bash(npm run *)"], deny: ["Bash(rm *)"], defaultMode: "plan" };
+  const t = writeClPerms(cl, after);
+  assert.deepEqual(readClPerms(t).deny, ["Bash(rm *)"]);
+  assert.deepEqual(parseJsonc(t).permissions.additionalDirectories, ["/x"]);
+  assert.equal(parseJsonc(t).skipDangerousModePermissionPrompt, true);
+  assert.equal(clPermsCritical(p, after), true);
+  assert.equal(clPermsCritical(p, { ...p, deny: ["Bash(rm *)"], allow: [] }), false);
+  assert.equal(clPermsCritical(p, { ...p, defaultMode: "bypassPermissions" }), true);
+  assert.deepEqual(validateRule("Bash(npm run *)"), []);
+  assert.deepEqual(validateRule("mcp__server__tool"), []);
+  assert.ok(validateRule("no valida!").length);
+  assert.equal(isBroadRule("Bash"), true);
+  assert.equal(isBroadRule("Bash(npm run *)"), false);
+
+  const oc = '{\n  "permission": {\n    "skill": { "*": "allow", "git-push-cloud": "ask" }\n  }\n}\n';
+  assert.deepEqual(readOcPerms(oc).map((e) => [e.tool, e.pattern, e.action]), [["skill", "*", "allow"], ["skill", "git-push-cloud", "ask"]]);
+  let u = writeOcPerm(oc, { tool: "skill", pattern: "x", action: "deny" });
+  assert.equal(readOcPerms(u).find((e) => e.pattern === "x").action, "deny");
+  u = writeOcPerm(u, { tool: "bash", pattern: null, action: "ask" });
+  assert.equal(parseJsonc(u).permission.bash, "ask");
+  assert.throws(() => writeOcPerm(u, { tool: "skill", pattern: null, action: "ask" }), /patrón/);
+  assert.equal(readOcPerms(writeOcPerm(oc, { tool: "skill", pattern: "git-push-cloud", action: null })).length, 1);
+  assert.ok(validateOcPerm({ tool: "bash", pattern: null, action: "maybe" }).length);
+
+  const cx = 'approvals_reviewer = "user"\nmodel = "x"\n\n[windows]\nsandbox = "elevated"\n\n[features]\nhooks = true\n';
+  assert.deepEqual(readCxPerms(cx), [{ key: "approvals_reviewer", value: "user" }, { key: "windows.sandbox", value: "elevated" }]);
+});
+
+test("planes de configuración: bloqueo, críticos y avisos", () => {
+  const blocked = planCfgEdit({ repo: "F:/r", title: "t", edits: [{ rel: "a.json", before: "{}", build: () => "{}\n", verify: () => false }] });
+  assert.equal(blocked.blocked, true);
+  assert.equal(planCfgEdit({ repo: "F:/r", title: "t", edits: [{ rel: "a.json", before: "{}", build: () => { throw new Error("roto"); }, verify: () => true }] }).errors[0], "a.json: roto");
+  assert.equal(planCfgEdit({ repo: "F:/r", title: "t", edits: [{ rel: "a.json", before: "x", build: () => "x", verify: () => true }] }).ops.length, 0);
+
+  const settings = '{\n  "env": { "CLAUDE_CODE_PLUGIN_DIRS": "~/.claude/mods/gitflow" },\n  "hooks": {},\n  "enabledPlugins": {}\n}\n';
+  const mod = planMod({ repo: "F:/r", text: settings, name: "acc", on: true });
+  assert.equal(mod.blocked, undefined);
+  assert.equal(mod.ops[0].rel, "claude/settings.json");
+  assert.match(mod.ops[0].text, /gitflow;~\/\.claude\/mods\/acc/);
+
+  const plug = planPlugin({ repo: "F:/r", texts: { cl: settings }, h: "cl", id: "p@m", plugin: { enabled: true } });
+  assert.equal(plug.blocked, undefined);
+  assert.ok(plug.warnings.some((w) => /instala/.test(w)));
+  assert.equal(plug.critical, true);
+  assert.equal(planPlugin({ repo: "F:/r", texts: { cl: settings }, h: "cl", id: "p@m", plugin: { enabled: false } }).critical, false);
+  assert.equal(planPlugin({ repo: "F:/r", texts: { cl: settings }, h: "cl", id: "a@m", plugin: null }).critical, false);
+  assert.equal(planMod({ repo: "F:/r", text: settings, name: "gitflow", on: false }).critical, false);
+  assert.equal(mod.critical, true);
+
+  const hook = planHooks({ repo: "F:/r", text: settings, next: addHook({}, { event: "Stop", command: "powershell -File x.ps1" }), title: "Añadir hook" });
+  assert.equal(hook.critical, true);
+  assert.ok(hook.warnings.some((w) => /Windows/.test(w)));
+  const nohook = planHooks({ repo: "F:/r", text: settings, next: {}, title: "Quitar" });
+  assert.equal(nohook.critical, false);
+
+  const perms = readClPerms(settings);
+  assert.equal(planClPerms({ repo: "F:/r", text: settings, after: { ...perms, allow: ["Bash"] }, title: "t" }).critical, true);
+  assert.equal(planClPerms({ repo: "F:/r", text: settings, after: { ...perms, deny: ["Bash(rm *)"] }, title: "t" }).critical, false);
+  const ocText = '{\n  "permission": {}\n}\n';
+  assert.equal(planOcPerm({ repo: "F:/r", text: ocText, entry: { tool: "bash", pattern: null, action: "allow" }, title: "t" }).critical, true);
+  assert.equal(planOcPerm({ repo: "F:/r", text: ocText, entry: { tool: "bash", pattern: "git *", action: "allow" }, title: "t" }).critical, false);
 });

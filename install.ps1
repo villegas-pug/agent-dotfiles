@@ -47,10 +47,6 @@ $targets = @(
     @{ Source = 'claude/agents'; Target = (Join-Path $HOME '.claude/agents') },
     @{ Source = 'claude/commands'; Target = (Join-Path $HOME '.claude/commands') },
     @{ Source = 'claude/statusline.js'; Target = (Join-Path $HOME '.claude/statusline.js') },
-    # Mod GitFlow: claude/settings.json lo carga con CLAUDE_CODE_PLUGIN_DIRS desde esta ruta.
-    @{ Source = 'claude/mods/gitflow'; Target = (Join-Path $HOME '.claude/mods/gitflow') },
-    # Mod Agent Control Center (/acc): mismo mecanismo que GitFlow; solo requiere herdr.
-    @{ Source = 'claude/mods/agent-control-center'; Target = (Join-Path $HOME '.claude/mods/agent-control-center') },
     @{ Source = 'codex/config.toml'; Target = (Join-Path $HOME '.codex/config.toml'); Materialize = $true },
     @{ Source = 'claude/claude.json'; Target = (Join-Path $HOME '.claude.json'); Materialize = $true },
     # Al desinstalar se materializan como copia para no dejar al arnés sin configuración.
@@ -68,6 +64,17 @@ $targets = @(
 # Solo el archivo del tema: %LOCALAPPDATA%\oh-my-posh\themes contiene los demás temas de la máquina.
 if ($IsWindows) {
     $targets += @{ Source = 'powershell/themes/jandedobbeleer.omp.json'; Target = (Join-Path $env:LOCALAPPDATA 'oh-my-posh/themes/jandedobbeleer.omp.json'); Materialize = $true }
+}
+
+# Mods de Claude Code: cada carpeta de claude/mods con .claude-plugin/plugin.json se enlaza en
+# ~/.claude/mods/<nombre>. claude/settings.json los carga con CLAUDE_CODE_PLUGIN_DIRS desde esa ruta.
+# Añadir un mod no requiere editar este script: basta crear su carpeta y reinstalar.
+$claudeMods = Join-Path $repoRoot 'claude/mods'
+if (Test-Path -LiteralPath $claudeMods) {
+    foreach ($mod in Get-ChildItem -LiteralPath $claudeMods -Directory) {
+        if (-not (Test-Path -LiteralPath (Join-Path $mod.FullName '.claude-plugin/plugin.json'))) { continue }
+        $targets += @{ Source = "claude/mods/$($mod.Name)"; Target = (Join-Path $HOME ".claude/mods/$($mod.Name)") }
+    }
 }
 
 # Convención: toda skill de opencode/skills es compartida por defecto y se

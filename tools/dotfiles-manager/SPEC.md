@@ -91,6 +91,39 @@ Solo Windows. El menú **PowerShell** (`js/ui/powershell.js`; oculto fuera de Wi
 - **Menú PowerShell**: cuatro paneles. *Dependencias* y *Fuentes* (lista completa con estado por elemento y botón de instalar propio), *Perfil y tema* (filas de la auditoría con origen bajo `powershell/`; «Enlazar» ejecuta `install.ps1` completo tras su simulación y avisa de que el perfil se reemplaza sin respaldo) y *Windows Terminal* (muestra `powershell/windows-terminal.fragment.json`, lo copia al portapapeles y comprueba que las fuentes que usa estén en `powershell/fonts/`; nunca escribe en el `settings.json` de Windows Terminal). «Configurar todo» encadena dependencias, fuentes y enlaces.
 - **Carga**: tras el primer `refresh` el estado se lee en segundo plano; después solo al abrir PowerShell o tras instalar (cuesta uno o dos procesos de pwsh, el de fuentes vía WMI).
 
+## Menús por área: barra lateral y MCP (`js/cfg.js`, `js/mcp.js`, `js/ui/mcp.js`)
+
+La barra lateral se agrupa en secciones (*Contenido*, *Integraciones*, *Sistema*). Cada menú nuevo lee y escribe el **archivo nativo del repo** de cada harness (sin manifiestos propios); `install.ps1` ya los enlaza al equipo. Toda escritura es un plan con «Ver cambio» y confirmación. Los menús previstos son MCP, Plugins, Mods, Hooks y permisos, Herdr, Instrucciones y Apariencia; este apartado recoge los que ya existen (Herdr, Instrucciones y Apariencia siguen pendientes). A diferencia de MCP, Plugins y Hooks **no son portables entre harness** (formatos distintos), así que se gestionan por harness, sin «copiar» ni «igualar».
+
+### MCP
+
+- **Fuentes**: `opencode/opencode.jsonc` (`mcp`), `codex/config.toml` (`[mcp_servers.*]`) y `claude/claude.json` (`mcpServers` de nivel usuario). Los MCP de proyecto, de plugins y de claude.ai los gestiona cada app y no se tocan.
+- **Modelo neutro** `{ name, type: stdio|http, command, args, env, url, headers, enabled, extra }`. Se empareja por nombre; el estado por harness es `igual`, `distinto` o `falta` respecto del primero que lo tiene. Las variables se normalizan a `${VAR}` (OpenCode usa `{env:VAR}`). `extra` conserva lo propio del harness de origen (p. ej. `startup_timeout_sec` de Codex) y se descarta con aviso al copiar a otro.
+- **Escritura quirúrgica** (`js/cfg.js`): OpenCode reemplaza solo el objeto `mcp` (respeta comentarios y cadenas; los comentarios *dentro* del bloque se pierden y el plan lo avisa); Codex sustituye las tablas `[mcp_servers.<n>]`, `.env` y `.http_headers`; Claude reescribe el JSON conservando el resto de claves. Cada resultado se vuelve a leer: si no sale igual, el plan queda bloqueado y no se escribe nada.
+- **Acciones**: añadir, editar, eliminar, activar/desactivar (no aplica a Claude Code, que no puede desactivar a nivel de usuario), copiar o igualar entre harness y adoptar al repo los MCP de este equipo (`~/.config/opencode/opencode.jsonc`, `~/.codex/config.toml`, `~/.claude.json`). Solo las filas con versiones distintas cuentan para la insignia del menú.
+- **Secretos**: se admiten valores directos (el repo es un vault privado). Se enmascaran en pantalla con «Mostrar valores», y el plan avisa de lo que se guardará en claro. «Ver cambio» muestra el archivo tal cual. Nunca se envían a la IA.
+- **Avisos por destino**: Codex no expande `${…}`; en Windows Claude Code necesita `cmd /c npx` para los MCP locales con `npx`.
+
+### Plugins (`js/plugins.js`, `js/ui/plugins.js`)
+
+- **Fuentes**: Claude Code, `claude/settings.json` (`enabledPlugins` y `extraKnownMarketplaces`); Codex, tablas `[plugins."id@mercado"]` de `codex/config.toml` (campo `enabled`); OpenCode, el array `plugin` de `opencode/opencode.jsonc`.
+- **Acciones**: añadir, activar/desactivar y eliminar por harness; en Claude Code, añadir y quitar mercados `github`. Validación: `id@mercado` con `^[A-Za-z0-9._-]+@[A-Za-z0-9._-]+$` y, en OpenCode, un paquete npm (`@ámbito/nombre@versión`).
+- **Críticos** (casilla de confirmación): guardar un plugin activo o un mercado nuevo, porque traen código que se ejecuta en cada sesión. Quitar o desactivar no lo es.
+- **Límites**: la app no instala nada; Claude Code instala el plugin al abrirse. Las entradas «bundled» o `primary-runtime` de Codex las escribe su propia app: se muestran como gestionadas por Codex. Se reescribe solo el miembro o las tablas afectadas; el resultado se relee y, si no coincide, el plan queda bloqueado.
+- **En este equipo**: se leen `~/.claude/settings.json`, `~/.codex/config.toml` y `~/.config/opencode/opencode.jsonc` (solo lectura) y se ofrece «Adoptar al repo» para lo que falta o está en otro estado. La insignia del menú cuenta esas diferencias. Mods, hooks y permisos no tienen comparación con el equipo: `install.ps1` enlaza `claude/settings.json` y es el mismo archivo.
+
+### Mods (`js/mods.js`, `js/ui/mods.js`) — solo Claude Code
+
+- **Fuente**: carpetas `claude/mods/<n>/` con `.claude-plugin/plugin.json`. `install.ps1` las **autodescubre** y las enlaza en `~/.claude/mods/<n>` (añadir un mod no requiere editar el script). `claude/settings.json` los carga con `env.CLAUDE_CODE_PLUGIN_DIRS` (separador `;`, rutas `~/.claude/mods/<n>`).
+- **Estado por mod**: en el repo, cargado (presente en `CLAUDE_CODE_PLUGIN_DIRS`) y enlazado (auditoría de `install.ps1`). Se muestran nombre, versión, descripción y módulos de `hooks/hooks.json`.
+- **Acciones**: activar es un plan **crítico** (carga código al arrancar) y desactivar no; edita solo ese valor de `env` (el resto de claves se conserva) y avisa de que surte efecto al reiniciar Claude Code; un mod nuevo requiere además «Enlazar». Avisa de rutas de `CLAUDE_CODE_PLUGIN_DIRS` sin carpeta en el repo. La app **no crea ni edita el código** de un mod.
+
+### Hooks y permisos (`js/hooks.js`, `js/perms.js`, `js/ui/hooks.js`)
+
+- **Hooks de Claude Code** (`hooks` de `claude/settings.json`): `evento → [{ matcher, hooks: [{ type, command, timeout }] }]`. Los eventos válidos son una lista cerrada (`HOOK_EVENTS`); solo se editan hooks `type: command` y el resto se muestra de solo lectura. Codex solo tiene el interruptor `[features] hooks` y en OpenCode los hooks son plugins: se informa sin editor propio.
+- **Seguridad**: un hook ejecuta código en cada sesión. Añadir o cambiar un `command` marca el plan como **crítico** (casilla de confirmación) y el comando se ve íntegro en «Ver cambio». Nunca se envía a la IA. Los comandos específicos de Windows se avisan.
+- **Permisos**: Claude Code, `permissions.allow|ask|deny` (reglas de texto, p. ej. `Bash(npm run *)`) y `defaultMode`; OpenCode, `permission` (herramienta → `allow|ask|deny`, con el submapa de `skill`); Codex, solo `approvals_reviewer` y `[windows] sandbox`. Son **críticos**: añadir reglas a `allow`, `defaultMode: bypassPermissions` y, en OpenCode, permitir (`allow`) toda una herramienta o el patrón `*`. `skipDangerousModePermissionPrompt` se muestra con un aviso de riesgo y la app nunca lo cambia. Los escalares de Codex son de solo lectura: los valores admitidos los define Codex. Un cambio de modo o de acción cancelado deja el desplegable en el valor del repo.
+
 ## Estados
 
 | Estado | Gravedad |
@@ -126,6 +159,10 @@ La gravedad de una fila es la peor entre contenido y enlace.
 | `js/rescue.js`, `js/ui/rescue.js`, `js/ui/ai-picker.js` | Ayuda de Claude ante bloqueos: validador de pasos, plan y panel |
 | `js/ops.js` | Ejecutor de planes |
 | `js/git.js`, `js/links.js` | Git e `install.ps1` |
+| `js/cfg.js`, `js/mcp.js`, `js/ui/mcp.js` | Edición quirúrgica de JSONC/TOML y menú MCP |
+| `js/plugins.js`, `js/mods.js`, `js/hooks.js`, `js/perms.js` | Lectura y escritura quirúrgica de plugins, mods, hooks y permisos (puros) |
+| `js/ui/{plugins,mods,hooks,form}.js` | Menús Plugins, Mods y Hooks y permisos, y el formulario genérico de una hoja |
+| `js/plans.js` (`planCfgEdit`) | Plan genérico «reescribir y releer»: `planPlugin`, `planMarketplace`, `planMod`, `planHooks`, `planClPerms`, `planOcPerm` |
 | `js/deps.js`, `js/fonts.js`, `js/ui/powershell.js` | Dependencias de PowerShell y fuentes de la máquina (Windows) y su menú |
 | `js/diff.js` | Diff de líneas, lado a lado |
 | `js/ui/*` | Componentes y vistas |

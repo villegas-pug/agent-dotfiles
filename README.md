@@ -63,7 +63,7 @@ El script solo instala las rutas que mapea. No reemplaza enteros `~/.codex/`, `~
 | `claude/agents/` | `~/.claude/agents/` |
 | `claude/commands/` | `~/.claude/commands/` |
 | `claude/statusline.js` | `~/.claude/statusline.js` |
-| `claude/mods/gitflow/` | `~/.claude/mods/gitflow/` (ver «Mod GitFlow») |
+| `claude/mods/<mod>/` (con `.claude-plugin/plugin.json`) | `~/.claude/mods/<mod>/` (autodescubierto por `install.ps1`; ver «Mod GitFlow») |
 | `claude/settings.json`, `opencode/opencode.jsonc`, `opencode/dcp.jsonc` | Ver «Archivos de configuración» |
 
 ### Archivos de configuración
@@ -72,7 +72,7 @@ Las configuraciones se administran en el clon y los destinos son enlaces a archi
 
 | Fuente en el clon | Destino | Notas |
 |---|---|---|
-| `claude/settings.json` | `~/.claude/settings.json` | Incluye la `statusLine` (requiere `node` y `git` en el PATH de Git Bash) y `env.CLAUDE_CODE_PLUGIN_DIRS`, que carga el mod GitFlow desde `~/.claude/mods/gitflow` |
+| `claude/settings.json` | `~/.claude/settings.json` | Incluye la `statusLine` (requiere `node` y `git` en el PATH de Git Bash) y `env.CLAUDE_CODE_PLUGIN_DIRS`, que carga los mods (GitFlow y Agent Control Center) desde `~/.claude/mods/<mod>` |
 | `claude/claude.json` | `~/.claude.json` | Configuración global y MCP; Claude también puede guardar aquí estado de proyectos y cachés |
 | `codex/config.toml` | `~/.codex/config.toml` | Configuración global y MCP; requiere revisar y migrar la configuración anterior |
 | `opencode/opencode.jsonc` | `~/.config/opencode/opencode.jsonc` | La clave de Context7 aún requiere configuración; el bloque comentado usa `<USERPROFILE>` |
@@ -186,6 +186,7 @@ Checklist manual tras instalar: la banda aparece en un repo Git y no en otra car
 - **Inicio**: estado de los tres tramos (GitHub → clon → este equipo) y lista de lo que requiere atención.
 - **Skills, Comandos, Agentes, Configuración**: cada elemento frente a OpenCode, Codex y Claude Code, con diff lado a lado y botones para sincronizar en la dirección elegida, crear, editar y crear lo que falta.
 - **Enlaces**: `install.ps1 -Doctor`, enlazar o quitar enlaces (siempre tras ver el `-DryRun`) y adoptar al repo las skills que aparecen en un equipo fuera de él.
+- **MCP**: servidores de OpenCode, Codex y Claude Code en sus archivos del repo (`opencode/opencode.jsonc`, `codex/config.toml`, `claude/claude.json`): ver diferencias, añadir, editar, eliminar, activar, copiar entre harness y adoptar los de este equipo. Admite valores directos para claves: quedan en claro en el repo, así que mantenlo privado. Los MCP de plugins y de claude.ai no se gestionan.
 - **PowerShell** (solo Windows): dependencias (`oh-my-posh` y módulos), fuentes de `powershell/fonts/`, estado del perfil y del tema, y el fragmento de Windows Terminal (se copia para fusionarlo a mano; la app no lo modifica).
 - **Git**: comprobar GitHub, traer cambios, crear commits y publicarlos.
 - **Equipo nuevo**: asistente que clona el repo, comprueba `git`, `pwsh`, `winget` y el Modo Desarrollador, instala dependencias y fuentes (Windows) y enlaza.

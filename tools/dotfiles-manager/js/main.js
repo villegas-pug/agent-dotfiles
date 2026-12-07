@@ -9,14 +9,24 @@ import { buildResolutionPlan, abortOp } from "./conflicts.js";
 import { execute } from "./ops.js";
 import { checkDeps, explainDepsError } from "./deps.js";
 import { readFonts, FONTS_RESTART_NOTE } from "./fonts.js";
+import { MCP_FILES, MCP_HARNESS, readMcp, mcpRows } from "./mcp.js";
+import { PLUGIN_FILES, PLUGIN_HARNESS, readPlugins, readMarketplaces } from "./plugins.js";
+import { scanMods } from "./mods.js";
+import { readHooksObject, addHook, removeHook, updateHook } from "./hooks.js";
+import { readClPerms } from "./perms.js";
 import {
-  planSkillSync, planCommandSync, planAgentSync, planEdit, planCreate, planCreateMissing, planAdopt, planInstall, planDeps, planFonts,
+  planSkillSync, planCommandSync, planAgentSync, planEdit, planCreate, planCreateMissing, planAdopt, planInstall, planDeps, planFonts, planMcp,
+  planPlugin, planMarketplace, planMod, planHooks, planClPerms, planOcPerm,
 } from "./plans.js";
 import { join, norm, relTo, plural } from "./util.js";
 import { h, icon, timeAgo } from "./ui/dom.js";
 import { openSheet, toast, closeSheet, btn, chip } from "./ui/components.js";
 import { homeView, listView, linksView, gitView, activityView } from "./ui/views.js";
 import { powershellView, powershellPending } from "./ui/powershell.js";
+import { mcpView, mcpPending, openMcpForm } from "./ui/mcp.js";
+import { pluginsView, pluginsPending, openPluginForm, openMarketForm } from "./ui/plugins.js";
+import { modsView, modsAttention } from "./ui/mods.js";
+import { hooksView, openHookForm, openRuleForm, openOcPermForm } from "./ui/hooks.js";
 import { drawerView } from "./ui/detail.js";
 import { adaptBox } from "./ui/adapt.js";
 import { openRescue } from "./ui/rescue.js";
@@ -24,7 +34,7 @@ import { openConflicts } from "./ui/conflicts.js";
 import { installScreen, permissionScreen, onboardScreen } from "./ui/setup.js";
 
 const DEFAULT_REMOTE = "https://github.com/villegas-pug/agent-dotfiles.git";
-const ROUTES = ["inicio", "skills", "comandos", "agentes", "config", "enlaces", "powershell", "git", "actividad"];
+const ROUTES = ["inicio", "skills", "comandos", "agentes", "mcp", "plugins", "mods", "hooks", "config", "enlaces", "powershell", "git", "actividad"];
 const app = document.getElementById("app");
 const drawerRoot = document.getElementById("drawer-root");
 
@@ -36,6 +46,8 @@ const store = {
 const S = {
   host: null, platform: "", home: "", repo: "", route: "inicio",
   scan: null, cfg: {}, doctor: null, doctorError: null, git: null, gitError: null, externals: [], model: null,
+  cfgFiles: null, cfgMachine: null, // plugins, mods, hooks y permisos: textos de settings.json, config.toml y opencode.jsonc (repo y equipo) y mods del repo
+  mcp: null, mcpMachine: null, mcpShow: false, // MCP del repo y del equipo; mcpShow muestra los valores sin enmascarar
   deps: null, depsError: null, fonts: null, fontsError: null, machineLoaded: false, wtFragment: null, // dependencias y fuentes de la máquina (Windows)
   loading: false, fetching: false, fetchError: null, fetchedAt: 0, scannedAt: 0, error: null,
   filter: {}, query: "", drawer: null, activity: [], actSel: 0,
@@ -59,7 +71,7 @@ async function refresh({ recheck = false } = {}) {
   render();
   try {
     const [[repoData, scanErr], [doc, docErr], [git, gitErr]] = await Promise.all([
-      settle(scanRepo(S.host, S.repo)), settle(doctor(S.host, S.repo, { recheck })), settle(readStatus(S.host, S.repo)),
+      settle(scanRepo(S.host, S.repo)), settle(doctor(S.host, S.repo, { recheck })), settle(readStatus(S.host, S.repo)), loadMcp(), loadCfgFiles(),
     ]);
     if (scanErr) throw new Error(scanErr);
     S.scan = repoData.scan;
@@ -76,6 +88,8 @@ async function refresh({ recheck = false } = {}) {
     S.loading = false;
     render();
   }
+  if (S.route === "mcp") loadMcpMachine();
+  if (["plugins", "hooks"].includes(S.route)) loadCfgMachine();
   loadMachine(); // sin await: son procesos de pwsh más lentos y no deben retrasar la pantalla
 }
 
@@ -96,6 +110,44 @@ function loadMachine({ force = false } = {}) {
     render();
   })().finally(() => { machineRun = null; });
   return machineRun;
+}
+
+/** Servidores MCP de los tres archivos del repo (lectura barata: tres archivos de texto). */
+async function loadMcp() {
+  const texts = {}; const servers = {}; const errors = {};
+  for (const k of MCP_HARNESS) {
+    texts[k] = await S.host.readText(join(S.repo, MCP_FILES[k])).catch(() => null);
+    try { servers[k] = readMcp(k, texts[k]); } catch (e) { servers[k] = new Map(); errors[k] = String(e.message || e); }
+  }
+  S.mcp = { texts, servers, errors };
+}
+
+/** Textos de configuración del repo para Plugins, Mods y Hooks y permisos, y las carpetas de claude/mods (lectura barata). */
+async function loadCfgFiles() {
+  const texts = {}; const errors = {};
+  for (const k of PLUGIN_HARNESS) texts[k] = await S.host.readText(join(S.repo, PLUGIN_FILES[k])).catch(() => null);
+  const mods = await scanMods(S.host, S.repo).catch((e) => { errors.mods = String(e.message || e); return []; });
+  S.cfgFiles = { texts, mods, errors };
+}
+
+/** Los mismos archivos en este equipo (solo lectura), para detectar plugins por importar. */
+async function loadCfgMachine() {
+  const paths = { cl: ".claude/settings.json", cx: ".codex/config.toml", oc: ".config/opencode/opencode.jsonc" };
+  const texts = {};
+  for (const k of PLUGIN_HARNESS) texts[k] = await S.host.readText(join(S.home, paths[k])).catch(() => null);
+  S.cfgMachine = { texts };
+  if (["plugins", "hooks"].includes(S.route)) render();
+}
+
+/** MCP que ya existen en este equipo (solo lectura); se pide al abrir el menú MCP y al actualizar. */
+async function loadMcpMachine() {
+  const paths = { oc: ".config/opencode/opencode.jsonc", cx: ".codex/config.toml", cl: ".claude.json" };
+  const servers = {}; const errors = {};
+  for (const k of MCP_HARNESS) {
+    try { servers[k] = readMcp(k, await S.host.readText(join(S.home, paths[k]))); } catch (e) { servers[k] = new Map(); errors[k] = String(e.message || e); }
+  }
+  S.mcpMachine = { servers, errors };
+  if (S.route === "mcp") render();
 }
 
 function rebuild() {
@@ -180,6 +232,8 @@ function go(route) {
   S.route = ROUTES.includes(route) && (route !== "powershell" || S.platform === "win32") ? route : "inicio";
   if (location.hash !== `#${S.route}`) history.replaceState(null, "", `#${S.route}`);
   render();
+  if (S.route === "mcp" && S.repo) loadMcpMachine();
+  if (["plugins", "hooks"].includes(S.route) && S.repo) loadCfgMachine();
   document.getElementById("content")?.focus({ preventScroll: true });
 }
 
@@ -338,6 +392,105 @@ const A = {
     try { await navigator.clipboard.writeText(S.wtFragment); toast("Fragmento copiado.", "ok"); }
     catch { toast("No se pudo copiar: selecciona el texto del fragmento y cópialo a mano.", "bad"); }
   },
+  /* ---- MCP: todo cambio es un plan que se confirma antes de escribir en el repo ---- */
+  mcpToggleReveal() { S.mcpShow = !S.mcpShow; renderContent(); },
+  mcpForm(name) {
+    const row = name ? mcpRows(S.mcp.servers).find((r) => r.name === name) : null;
+    const initial = row ? { ...row.ref } : { name: "", type: "stdio", command: "", args: [], env: {}, url: "", headers: {}, enabled: true, extra: null };
+    const targets = row ? MCP_HARNESS.filter((k) => row.present[k]) : [...MCP_HARNESS];
+    openMcpForm({ initial, targets, isNew: !row, taken: mcpRows(S.mcp.servers).map((r) => r.name) }, (server, to) =>
+      runPlan(planMcp({ repo: S.repo, texts: S.mcp.texts, name: server.name, server, targets: to, from: row?.refH ?? null, platform: S.platform }),
+        { confirmText: "Guardar en el repo", success: "MCP guardado en el repo. Ejecuta «Enlazar» para llevarlo a este equipo." }));
+  },
+  mcpCopy(name, from, to) {
+    const row = mcpRows(S.mcp.servers).find((r) => r.name === name);
+    if (!row) return;
+    runPlan(planMcp({ repo: S.repo, texts: S.mcp.texts, name, server: row.ref, targets: to, from, platform: S.platform, title: `Copiar MCP ${name} a ${to.map((k) => ({ oc: "OpenCode", cx: "Codex", cl: "Claude Code" }[k])).join(", ")}` }),
+      { confirmText: "Copiar", success: "MCP copiado." });
+  },
+  mcpToggle(name) {
+    const row = mcpRows(S.mcp.servers).find((r) => r.name === name);
+    if (!row) return;
+    const to = MCP_HARNESS.filter((k) => row.present[k] && k !== "cl");
+    if (!to.length) return toast("Claude Code no permite desactivar un MCP a nivel de usuario: elimínalo si no lo quieres.", "info");
+    const server = { ...row.ref, enabled: !row.ref.enabled };
+    runPlan(planMcp({ repo: S.repo, texts: S.mcp.texts, name, server, targets: to, from: row.refH, platform: S.platform, title: `${server.enabled ? "Activar" : "Desactivar"} MCP ${name}` }),
+      { confirmText: server.enabled ? "Activar" : "Desactivar", success: server.enabled ? "MCP activado." : "MCP desactivado." });
+  },
+  mcpRemove(name) {
+    const row = mcpRows(S.mcp.servers).find((r) => r.name === name);
+    if (!row) return;
+    runPlan(planMcp({ repo: S.repo, texts: S.mcp.texts, name, server: null, targets: MCP_HARNESS.filter((k) => row.present[k]) }),
+      { confirmText: "Eliminar", success: "MCP eliminado del repo." });
+  },
+  mcpAdopt(d) {
+    runPlan(planMcp({ repo: S.repo, texts: S.mcp.texts, name: d.name, server: d.server, targets: [d.h], from: d.h, platform: S.platform, title: `Adoptar MCP ${d.name} al repo` }),
+      { confirmText: "Adoptar", success: "MCP adoptado. Guárdalo con un commit para llevarlo a tus otros equipos." });
+  },
+  /* ---- Plugins, Mods, Hooks y permisos: mismo ciclo (plan → confirmar → escribir en el repo) ---- */
+  pluginForm(k) { if (!S.cfgFiles) return;
+    openPluginForm(k, [...readPlugins(k, S.cfgFiles.texts[k]).keys()], (id, enabled) =>
+      runPlan(planPlugin({ repo: S.repo, texts: S.cfgFiles.texts, h: k, id, plugin: { enabled } }), { confirmText: "Guardar en el repo", success: "Plugin guardado en el repo." }));
+  },
+  pluginToggle(k, id) { if (!S.cfgFiles) return;
+    const p = readPlugins(k, S.cfgFiles.texts[k]).get(id);
+    if (!p) return;
+    runPlan(planPlugin({ repo: S.repo, texts: S.cfgFiles.texts, h: k, id, plugin: { enabled: !p.enabled }, title: `${p.enabled ? "Desactivar" : "Activar"} plugin ${id}` }),
+      { confirmText: p.enabled ? "Desactivar" : "Activar", success: p.enabled ? "Plugin desactivado." : "Plugin activado." });
+  },
+  pluginRemove(k, id) { if (!S.cfgFiles) return; runPlan(planPlugin({ repo: S.repo, texts: S.cfgFiles.texts, h: k, id, plugin: null }), { confirmText: "Quitar", success: "Plugin quitado del repo." }); },
+  pluginAdopt(d) { if (!S.cfgFiles) return;
+    runPlan(planPlugin({ repo: S.repo, texts: S.cfgFiles.texts, h: d.h, id: d.id, plugin: { enabled: d.plugin.enabled }, title: `Adoptar plugin ${d.id} al repo` }),
+      { confirmText: "Adoptar", success: "Plugin adoptado. Guárdalo con un commit para llevarlo a tus otros equipos." });
+  },
+  marketForm() { if (!S.cfgFiles) return;
+    openMarketForm([...readMarketplaces(S.cfgFiles.texts.cl).keys()], (name, repoName) =>
+      runPlan(planMarketplace({ repo: S.repo, text: S.cfgFiles.texts.cl, name, repoName }), { confirmText: "Guardar en el repo", success: "Mercado guardado en el repo." }));
+  },
+  marketRemove(name) { if (!S.cfgFiles) return; runPlan(planMarketplace({ repo: S.repo, text: S.cfgFiles.texts.cl, name, repoName: null }), { confirmText: "Quitar", success: "Mercado quitado del repo." }); },
+  modToggle(name, on) { if (!S.cfgFiles) return; runPlan(planMod({ repo: S.repo, text: S.cfgFiles.texts.cl, name, on }), { confirmText: on ? "Activar" : "Desactivar", success: on ? "Mod activado: reinicia Claude Code." : "Mod desactivado: reinicia Claude Code." }); },
+  hookForm(row) { if (!S.cfgFiles) return;
+    const hooks = readHooksObject(S.cfgFiles.texts.cl);
+    openHookForm({ initial: row }, (v) => {
+      const next = row ? updateHook(hooks, row, v) : addHook(hooks, v);
+      runPlan(planHooks({ repo: S.repo, text: S.cfgFiles.texts.cl, next, title: row ? `Editar hook de ${row.event}` : `Añadir hook a ${v.event}` }),
+        { confirmText: "Guardar en el repo", success: "Hook guardado en el repo." });
+    });
+  },
+  hookRemove(row) { if (!S.cfgFiles) return;
+    runPlan(planHooks({ repo: S.repo, text: S.cfgFiles.texts.cl, next: removeHook(readHooksObject(S.cfgFiles.texts.cl), row), title: `Quitar hook de ${row.event}` }),
+      { confirmText: "Quitar", success: "Hook quitado del repo." });
+  },
+  permMode(mode) { if (!S.cfgFiles) return;
+    const before = readClPerms(S.cfgFiles.texts.cl);
+    runPlan(planClPerms({ repo: S.repo, text: S.cfgFiles.texts.cl, after: { ...before, defaultMode: mode }, title: mode ? `Modo de permisos: ${mode}` : "Quitar el modo de permisos por defecto" }),
+      { confirmText: "Guardar en el repo", success: "Modo de permisos guardado en el repo." });
+    renderContent(); // si se cancela la hoja, el desplegable vuelve al valor del repo
+  },
+  ruleForm(list) { if (!S.cfgFiles) return;
+    const before = readClPerms(S.cfgFiles.texts.cl);
+    openRuleForm(list, before, (rule) =>
+      runPlan(planClPerms({ repo: S.repo, text: S.cfgFiles.texts.cl, after: { ...before, [list]: [...before[list], rule] }, title: `Añadir regla a ${list}: ${rule}` }),
+        { confirmText: "Guardar en el repo", success: "Regla guardada en el repo." }));
+  },
+  ruleRemove(list, rule) { if (!S.cfgFiles) return;
+    const before = readClPerms(S.cfgFiles.texts.cl);
+    runPlan(planClPerms({ repo: S.repo, text: S.cfgFiles.texts.cl, after: { ...before, [list]: before[list].filter((r) => r !== rule) }, title: `Quitar regla de ${list}: ${rule}` }),
+      { confirmText: "Quitar", success: "Regla quitada del repo." });
+  },
+  ocPermForm() { if (!S.cfgFiles) return;
+    openOcPermForm((entry) => runPlan(planOcPerm({ repo: S.repo, text: S.cfgFiles.texts.oc, entry, title: `Permiso de OpenCode: ${entry.tool}${entry.pattern ? ` ${entry.pattern}` : ""} → ${entry.action}` }),
+      { confirmText: "Guardar en el repo", success: "Permiso guardado en el repo." }));
+  },
+  ocPermSet(e, action) { if (!S.cfgFiles) return;
+    runPlan(planOcPerm({ repo: S.repo, text: S.cfgFiles.texts.oc, entry: { tool: e.tool, pattern: e.pattern, action }, title: `Permiso de OpenCode: ${e.tool}${e.pattern ? ` ${e.pattern}` : ""} → ${action}` }),
+      { confirmText: "Guardar en el repo", success: "Permiso guardado en el repo." });
+    renderContent(); // si se cancela la hoja, el desplegable vuelve al valor del repo
+  },
+  ocPermRemove(e) { if (!S.cfgFiles) return;
+    runPlan(planOcPerm({ repo: S.repo, text: S.cfgFiles.texts.oc, entry: { tool: e.tool, pattern: e.pattern, action: null }, title: `Quitar permiso de OpenCode: ${e.tool}${e.pattern ? ` ${e.pattern}` : ""}` }),
+      { confirmText: "Quitar", success: "Permiso quitado del repo." });
+  },
   installMissing() { A.installDeps(() => A.installFonts()); },
   /** Dependencias → fuentes → enlaces, con una confirmación por etapa; cancelar una detiene la cadena. */
   setupAll() { A.installDeps(() => A.installFonts(() => A.link())); },
@@ -415,9 +568,12 @@ function toastBusy(text) {
 }
 
 /* ================= render ================= */
+// Entradas del menú lateral agrupadas en secciones: `{ title }` es un encabezado; el resto es [ruta, texto, icono].
 const NAV = [
-  ["inicio", "Inicio", "home"], ["skills", "Skills", "skill"], ["comandos", "Comandos", "command"], ["agentes", "Agentes", "agent"],
-  ["config", "Configuración", "config"], ["enlaces", "Enlaces", "link"], ["powershell", "PowerShell", "terminal"], ["git", "Git", "git"], ["actividad", "Actividad", "activity"],
+  ["inicio", "Inicio", "home"],
+  { title: "Contenido" }, ["skills", "Skills", "skill"], ["comandos", "Comandos", "command"], ["agentes", "Agentes", "agent"],
+  { title: "Integraciones" }, ["mcp", "MCP", "plug"], ["plugins", "Plugins", "skill"], ["mods", "Mods", "box"], ["hooks", "Hooks y permisos", "shield"],
+  { title: "Sistema" }, ["config", "Configuración", "config"], ["enlaces", "Enlaces", "link"], ["powershell", "PowerShell", "terminal"], ["git", "Git", "git"], ["actividad", "Actividad", "activity"],
 ];
 
 function navCount(id) {
@@ -425,7 +581,7 @@ function navCount(id) {
   if (!m) return 0;
   return {
     skills: m.counts.skills.pending, comandos: m.counts.commands.pending, agentes: m.counts.agents.pending, config: m.counts.config.pending,
-    enlaces: m.unlinked.length, powershell: powershellPending(S), git: (S.git?.behind || 0) + (S.git?.files.length || 0),
+    enlaces: m.unlinked.length, mcp: mcpPending(S), plugins: pluginsPending(S), mods: modsAttention(S), powershell: powershellPending(S), git: (S.git?.behind || 0) + (S.git?.files.length || 0),
   }[id] || 0;
 }
 
@@ -439,6 +595,10 @@ function contentView() {
     case "skills": return listView("skill", S, A);
     case "comandos": return listView("command", S, A);
     case "agentes": return listView("agent", S, A);
+    case "mcp": return mcpView(S, A);
+    case "plugins": return pluginsView(S, A);
+    case "mods": return modsView(S, A);
+    case "hooks": return hooksView(S, A);
     case "config": return listView("config", S, A);
     case "enlaces": return linksView(S, A);
     case "powershell": return powershellView(S, A);
@@ -501,7 +661,9 @@ function render() {
 
   const sidebar = h("nav", { class: "sidebar", "aria-label": "Secciones" },
     h("div", { class: "brand" }, h("span", { class: "logo", "aria-hidden": "true" }), h("span", null, "Dotfiles Manager")),
-    h("ul", null, NAV.filter(([id]) => id !== "powershell" || S.platform === "win32").map(([id, label, ic]) => {
+    h("ul", null, NAV.filter((e) => e.title || e[0] !== "powershell" || S.platform === "win32").map((e) => {
+      if (e.title) return h("li", { class: "nav-title", role: "presentation" }, e.title);
+      const [id, label, ic] = e;
       const n = navCount(id);
       return h("li", null, h("a", { href: `#${id}`, class: S.route === id ? "on" : "", "aria-current": S.route === id ? "page" : null },
         icon(ic, 17), h("span", null, label), n ? h("span", { class: "count" }, String(n)) : null));

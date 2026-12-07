@@ -472,3 +472,33 @@ input[type="checkbox"] { accent-color: var(--accent); width: 15px; height: 15px;
 .conflict-opt > div { min-width: 0; flex: 1; }
 .conflict-text { margin: 4px 0 0; max-height: 180px; overflow: auto; font: 12px/1.45 var(--font-mono); white-space: pre-wrap; word-break: break-word; }
 @media (max-width: 640px) { .conflict-opts { grid-template-columns: 1fr; } }
+
+/* ---------- barra lateral por secciones ---------- */
+.sidebar .nav-title { padding: 12px 10px 4px; font-size: 11px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: var(--ink-3); }
+
+/* ---------- menú MCP ---------- */
+.page.fit > .mcp-body, .mcp-body { flex: 1 1 0; min-height: 0; overflow: auto; display: flex; flex-direction: column; gap: 14px; }
+.mcp-table { display: flex; flex-direction: column; }
+.mcp-row { display: grid; grid-template-columns: minmax(150px, 1fr) minmax(0, 1.6fr) repeat(3, minmax(112px, .55fr)) auto; gap: 10px; align-items: center; padding: 10px 16px; border-top: 1px solid var(--line); }
+.mcp-row.mcp-machine { grid-template-columns: minmax(150px, 1fr) minmax(0, 1.6fr) minmax(150px, .8fr) auto; }
+.mcp-head { border-top: 0; padding-top: 4px; padding-bottom: 4px; }
+.mcp-name { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; min-width: 0; }
+.mcp-sum { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.mcp-cell { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.mcp-actions { display: flex; gap: 6px; justify-content: flex-end; flex-wrap: wrap; }
+.sheet.form .field { display: flex; flex-direction: column; gap: 6px; }
+.sheet.form .field label { margin-bottom: 0; }
+.sheet.form .field .field-msg { margin-top: 0; }
+@media (max-width: 900px) {
+  .sidebar .nav-title { display: none; }
+  .mcp-row, .mcp-row.mcp-machine { grid-template-columns: minmax(0, 1fr); }
+  .mcp-head { display: none; }
+}
+
+/* ---------- menús Plugins, Mods y Hooks y permisos ---------- */
+.cfg-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 10px; align-items: center; padding: 10px 16px; border-top: 1px solid var(--line); }
+.cfg-row select { padding: 4px 8px; font-size: 13px; }
+.rule-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.rule-chip { display: inline-flex; align-items: center; gap: 6px; padding: 2px 4px 2px 8px; border: 1px solid var(--line-strong); border-radius: 999px; background: var(--surface-2); max-width: 100%; }
+.rule-chip .icon-btn { width: 20px; height: 20px; line-height: 1; }
+@media (max-width: 900px) { .cfg-row { grid-template-columns: minmax(0, 1fr); } }

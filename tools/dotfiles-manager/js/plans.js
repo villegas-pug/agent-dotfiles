@@ -7,6 +7,11 @@ import {
 import { pwshArgs } from "./links.js";
 import { depCommand } from "./deps.js";
 import { FONTS_SCRIPT, FONTS_RESTART_NOTE, newFontsScriptPath, fontsArgs } from "./fonts.js";
+import { MCP_FILES, readMcp, writeMcp, sameServer, mcpWarnings, emptyExtra, ocBlockHasComments } from "./mcp.js";
+import { PLUGIN_FILES, readPlugins, writePlugin, readMarketplaces, writeMarketplace, pluginWarnings } from "./plugins.js";
+import { readModDirs, setModLoaded, modDir, modNameOfDir } from "./mods.js";
+import { HOOKS_FILE, readHooksObject, writeHooks, hooksCritical, hookWarnings, flattenHooks } from "./hooks.js";
+import { PERM_FILES, readClPerms, writeClPerms, clPermsCritical, clPermsWarnings, readOcPerms, writeOcPerm, ocPermCritical } from "./perms.js";
 
 export const HARNESS = { oc: "OpenCode", cx: "Codex", cl: "Claude Code" };
 
@@ -195,4 +200,132 @@ export function planInstall(repo, dry, { uninstall = false } = {}) {
     warnings: uninstall ? ["La configuración se materializa como copia; skills, comandos y agentes dejan de estar disponibles en los harness."] : dry.lines.some((l) => /^real\b/.test(l.detail)) ? ["Hay rutas reales (no enlaces) en los destinos: install.ps1 las reemplaza sin respaldo. Revisa la lista antes de aplicar."] : [],
     notes: [],
   };
+}
+
+/**
+ * Guarda o elimina un servidor MCP en los archivos del repo de los harness `targets`.
+ * texts: { oc, cx, cl } con el contenido actual (null si el archivo no existe). `server` null = eliminar.
+ * Cada resultado se vuelve a leer: si no sale igual, el plan queda bloqueado y no se escribe nada.
+ */
+export function planMcp({ repo, texts, name, server, targets, from = null, platform = "", title = null }) {
+  const ops = [];
+  const warnings = [];
+  const errors = [];
+  for (const h of targets) {
+    const before = texts[h] ?? "";
+    try {
+      const existing = readMcp(h, before).get(name);
+      const next = server ? { ...server, name, extra: existing ? existing.extra : (from === h ? server.extra : emptyExtra(h)) } : null;
+      const text = writeMcp(h, before, name, next);
+      const back = readMcp(h, text).get(name);
+      if (server ? !back || !sameServer(back, server, { ignoreEnabled: h === "cl" }) : back) errors.push(`${MCP_FILES[h]}: el resultado no se puede volver a leer igual.`);
+      if (text === before) continue;
+      ops.push({ verb: "replace", path: join(repo, MCP_FILES[h]), text, rel: MCP_FILES[h] });
+      if (server) warnings.push(...mcpWarnings(server, h, { from, existing, platform }).map((w) => `${MCP_FILES[h]}: ${w}`));
+      if (h === "oc" && ocBlockHasComments(before)) warnings.push("opencode/opencode.jsonc: los comentarios dentro del bloque «mcp» se pierden al reescribirlo.");
+    } catch (e) {
+      errors.push(`${MCP_FILES[h]}: ${String(e.message || e)}`);
+    }
+  }
+  const plan = { title: title || `${server ? "Guardar" : "Eliminar"} MCP ${name}`, ops, warnings: [...new Set(warnings)], notes: ["Para llevarlo a este equipo, ejecuta «Enlazar» en Enlaces; para otros equipos, guárdalo con un commit en Git."] };
+  return errors.length ? { ...plan, errors, blocked: true } : plan;
+}
+
+/**
+ * Plan genérico de «reescribir un archivo de configuración del repo» (plugins, mods, hooks, permisos).
+ * Cada edición: { rel, before, build(), verify(texto) }. `build` devuelve el texto nuevo (puede lanzar) y `verify` comprueba
+ * que releído contiene lo pedido; si algo falla el plan queda bloqueado y no se escribe nada.
+ */
+export function planCfgEdit({ repo, title, edits, warnings = [], notes = [], critical = false }) {
+  const ops = [];
+  const errors = [];
+  for (const e of edits) {
+    try {
+      const text = e.build();
+      if (!e.verify(text)) errors.push(`${e.rel}: el resultado no se puede volver a leer igual.`);
+      if (text !== (e.before ?? "")) ops.push({ verb: "replace", path: join(repo, e.rel), text, rel: e.rel });
+    } catch (err) {
+      errors.push(`${e.rel}: ${String(err.message || err)}`);
+    }
+  }
+  const plan = { title, ops, warnings: [...new Set(warnings)], notes, critical };
+  return errors.length ? { ...plan, errors, blocked: true } : plan;
+}
+
+const RESTART_NOTE = "Los cambios se aplican al reiniciar el harness (el archivo del repo ya está enlazado a este equipo). Para otros equipos, guárdalos con un commit en Git.";
+
+/** Guarda (`plugin` = { enabled }) o elimina (null) un plugin en el archivo del repo de `h`. */
+export function planPlugin({ repo, texts, h, id, plugin, title = null }) {
+  const rel = PLUGIN_FILES[h];
+  const before = texts[h] ?? "";
+  return planCfgEdit({
+    repo, title: title || `${plugin ? "Guardar" : "Quitar"} plugin ${id}`, notes: [RESTART_NOTE],
+    // Un plugin activo puede traer hooks, MCP o código que se ejecuta en cada sesión.
+    critical: !!plugin && plugin.enabled !== false,
+    warnings: plugin ? pluginWarnings(h, id).map((w) => `${rel}: ${w}`) : [],
+    edits: [{
+      rel, before, build: () => writePlugin(h, before, id, plugin),
+      verify: (t) => { const back = readPlugins(h, t).get(id); return plugin ? !!back && (h === "oc" || back.enabled === plugin.enabled) : !back; },
+    }],
+  });
+}
+
+/** Añade/cambia (`repoName`) o quita (null) un mercado `github` de Claude Code. */
+export function planMarketplace({ repo, text, name, repoName, title = null }) {
+  const rel = PLUGIN_FILES.cl;
+  return planCfgEdit({
+    repo, title: title || `${repoName ? "Guardar" : "Quitar"} mercado ${name}`, notes: [RESTART_NOTE],
+    critical: !!repoName, // un mercado es un repositorio arbitrario del que se instala código
+    edits: [{ rel, before: text ?? "", build: () => writeMarketplace(text, name, repoName), verify: (t) => (repoName ? readMarketplaces(t).get(name)?.repo === repoName : !readMarketplaces(t).has(name)) }],
+  });
+}
+
+/** Carga o descarga un mod de Claude Code en env.CLAUDE_CODE_PLUGIN_DIRS de claude/settings.json. */
+export function planMod({ repo, text, name, on }) {
+  const rel = PLUGIN_FILES.cl;
+  return planCfgEdit({
+    repo, title: `${on ? "Activar" : "Desactivar"} mod ${name}`, critical: !!on, // el mod carga TypeScript al arrancar
+    notes: ["Si el mod es nuevo en este equipo, ejecuta antes «Enlazar» para crear su enlace en ~/.claude/mods.", RESTART_NOTE],
+    edits: [{ rel, before: text ?? "", build: () => setModLoaded(text, name, on), verify: (t) => readModDirs(t).some((d) => modNameOfDir(d) === name && d === modDir(name)) === on }],
+  });
+}
+
+/**
+ * Reemplaza el objeto `hooks` de claude/settings.json. Es crítico si introduce un comando nuevo
+ * (un hook ejecuta código en cada sesión); el comando se ve íntegro en «Ver cambio».
+ */
+export function planHooks({ repo, text, next, title }) {
+  const before = readHooksObject(text);
+  const critical = hooksCritical(before, next);
+  const prevCommands = new Set(flattenHooks(before).map((r) => r.command));
+  const added = flattenHooks(next).map((r) => r.command).filter((c) => c && !prevCommands.has(c));
+  return planCfgEdit({
+    repo, title, critical, notes: [RESTART_NOTE],
+    warnings: added.flatMap((c) => hookWarnings(c)).map((w) => `${HOOKS_FILE}: ${w}`),
+    edits: [{ rel: HOOKS_FILE, before: text ?? "", build: () => writeHooks(text, next), verify: (t) => JSON.stringify(readHooksObject(t)) === JSON.stringify(next) }],
+  });
+}
+
+/** Reglas y modo de permisos de Claude Code. Crítico si añade reglas a `allow` o activa bypassPermissions. */
+export function planClPerms({ repo, text, after, title }) {
+  const before = readClPerms(text);
+  const same = (a, b) => ["allow", "ask", "deny"].every((k) => JSON.stringify(a[k]) === JSON.stringify(b[k])) && a.defaultMode === b.defaultMode;
+  return planCfgEdit({
+    repo, title, critical: clPermsCritical(before, after), notes: [RESTART_NOTE],
+    warnings: clPermsWarnings(before, after).map((w) => `${PERM_FILES.cl}: ${w}`),
+    edits: [{ rel: PERM_FILES.cl, before: text ?? "", build: () => writeClPerms(text, after), verify: (t) => same(readClPerms(t), after) }],
+  });
+}
+
+/** Una entrada de `permission` de OpenCode: { tool, pattern, action }; action null la elimina. */
+export function planOcPerm({ repo, text, entry, title }) {
+  const same = (a) => a.tool === entry.tool && a.pattern === (entry.pattern ?? null);
+  return planCfgEdit({
+    repo, title, critical: !!entry.action && ocPermCritical({ ...entry, pattern: entry.pattern ?? null }), notes: [RESTART_NOTE],
+    warnings: entry.action === "allow" && (entry.pattern ?? null) === null ? [`${PERM_FILES.oc}: «${entry.tool}» quedará permitido sin preguntar.`] : [],
+    edits: [{
+      rel: PERM_FILES.oc, before: text ?? "", build: () => writeOcPerm(text, entry),
+      verify: (t) => { const found = readOcPerms(t).find(same); return entry.action ? found?.action === entry.action : !found; },
+    }],
+  });
 }
