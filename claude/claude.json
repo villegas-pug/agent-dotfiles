@@ -2297,7 +2297,11 @@
     "rea": {
       "type": "stdio",
       "command": "npx",
-      "args": ["-y", "rea-agents@7.0.0", "mcp"]
+      "args": [
+        "-y",
+        "rea-agents@7.0.0",
+        "mcp"
+      ]
     }
   },
   "workflowSizeGuideline": "small",
@@ -2530,7 +2534,7 @@
       }
     }
   },
-  "cachedFeatureFlagsAt": 1796628206902,
+  "cachedFeatureFlagsAt": 1796630683338,
   "cachedGrowthBookFeatures": {
     "bot_protected_tengu_compressed_zephyr": false,
     "bot_protected_tengu_ethereal_honey": "all_shell",
@@ -4824,7 +4828,7 @@
     "tengu_zippy_pine": false,
     "tengu_zippy_sparrow": false
   },
-  "cachedGrowthBookFeaturesAt": 1796628206902,
+  "cachedGrowthBookFeaturesAt": 1796630683338,
   "opusProMigrationComplete": true,
   "seenNotifications": {},
   "hasResetAutoModeOptInForDefaultOffer": true,
@@ -5083,5 +5087,14 @@
     }
   },
   "remoteControlUpsellSeenCount": 1,
-  "closedIssuesLastChecked": 1796628887419
+  "closedIssuesLastChecked": 1796628887419,
+  "passesUpsellSeenCount": 1,
+  "hasVisitedPasses": false,
+  "passesLastSeenRemaining": 3,
+  "passesLastSeenByOrg": {
+    "729f7b56-69d1-493c-9560-ead1f452708b": {
+      "remaining": 3,
+      "limit": 3
+    }
+  }
 }

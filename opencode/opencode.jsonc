@@ -4,8 +4,12 @@
       "servers": {
          "rea": {
             "type": "local",
-            "command": ["npx", "-y", "rea-agents@7.0.0", "mcp"],
-            "disabled": true
+            "command": [
+               "C:\\nvm4w\\nodejs\\node.exe",
+               "C:\\Users\\cristopher\\AppData\\Local\\npm-cache\\_npx\\af752b90495482d7\\node_modules\\rea-agents\\scripts\\rea.mjs",
+               "mcp"
+            ],
+            "protocol": "legacy"
          }
       },
       "context7": {
@@ -24,18 +28,8 @@
             "chrome-devtools-mcp@latest"
          ],
          "enabled": false
-      },
-      /* "openpencil": {
-         "type": "local",
-         "command": [
-            "node",
-            "<USERPROFILE>\\AppData\\Local\\Programs\\OpenPencil\\resources\\mcp-server.cjs",
-            "--stdio"
-         ],
-         "enabled": false,
-         "env": {}
-      } */
-  },
+      }
+   },
    "shell": "pwsh",
   "plugin": [
     "@tarquinen/opencode-dcp@latest"
