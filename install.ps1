@@ -51,8 +51,9 @@ $targets = @(
     @{ Source = 'claude/mods/gitflow'; Target = (Join-Path $HOME '.claude/mods/gitflow') },
     # Mod Agent Control Center (/acc): mismo mecanismo que GitFlow; solo requiere herdr.
     @{ Source = 'claude/mods/agent-control-center'; Target = (Join-Path $HOME '.claude/mods/agent-control-center') },
-    # Configuración sin datos de la máquina. Al desinstalar se materializa como
-    # copia para no dejar al arnés sin configuración.
+    @{ Source = 'codex/config.toml'; Target = (Join-Path $HOME '.codex/config.toml'); Materialize = $true },
+    @{ Source = 'claude/claude.json'; Target = (Join-Path $HOME '.claude.json'); Materialize = $true },
+    # Al desinstalar se materializan como copia para no dejar al arnés sin configuración.
     @{ Source = 'claude/settings.json'; Target = (Join-Path $HOME '.claude/settings.json'); Materialize = $true },
     @{ Source = 'opencode/opencode.jsonc'; Target = (Join-Path $HOME '.config/opencode/opencode.jsonc'); Materialize = $true },
     @{ Source = 'opencode/dcp.jsonc'; Target = (Join-Path $HOME '.config/opencode/dcp.jsonc'); Materialize = $true },

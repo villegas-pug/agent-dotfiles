@@ -1,6 +1,6 @@
 # agent-dotfiles
 
-Dotfiles versionados para **OpenCode**, **Codex CLI** y **Claude Code CLI** en Windows. El clon desde el que se invoca `install.ps1` es la fuente de la instalación local. Solo se versiona configuración portable; credenciales, proveedores, sesiones, caches y plugins de la máquina permanecen fuera del repositorio.
+Dotfiles versionados para **OpenCode**, **Codex CLI** y **Claude Code CLI** en Windows. El clon desde el que se invoca `install.ps1` es la fuente de la instalación local. Las configuraciones enlazadas pueden contener proveedores, MCP y credenciales literales; las sesiones y los plugins de cada máquina no se enlazan.
 
 ## Estructura
 
@@ -14,9 +14,11 @@ opencode/plugins/         Plugins de OpenCode (session-rename.ts: tool session_r
 opencode/themes/          Temas de OpenCode
 codex/skills/             Skills de Codex, espejos semánticos de las compatibles
 codex/agents/             Agentes TOML de Codex
+codex/config.toml         Configuración global de Codex y servidores MCP
 claude/agents/            Agentes Markdown con frontmatter de Claude Code
 claude/commands/          Comandos slash nativos de Claude Code (adaptaciones de OpenCode)
 claude/statusline.js      Status line HUD con marco de Claude Code (Node, requiere Nerd Font)
+claude/claude.json        Configuración global y servidores MCP de Claude Code
 claude/mods/gitflow/      Mod GitFlow: asistente Git en la terminal de Claude Code
 herdr/config.toml         Configuración portable del multiplexor herdr
 powershell/               Perfil de PowerShell 7, tema oh-my-posh, modules.json y fragmento de Windows Terminal
@@ -66,18 +68,24 @@ El script solo instala las rutas que mapea. No reemplaza enteros `~/.codex/`, `~
 
 ### Archivos de configuración
 
-Criterio: un archivo de configuración se versiona **solo si no contiene datos de la máquina** (rutas absolutas, usuario, secretos, dependencias de herramientas locales).
+Las configuraciones se administran en el clon y los destinos son enlaces a archivos completos. Pueden contener claves literales: cualquier persona con acceso al repositorio o a su historial podrá leerlas. Antes de publicar, revisa expresamente la visibilidad del repositorio y sus cambios. No se registran rutas dependientes de una instalación concreta cuando impiden la portabilidad.
 
 | Fuente en el clon | Destino | Notas |
 |---|---|---|
 | `claude/settings.json` | `~/.claude/settings.json` | Incluye la `statusLine` (requiere `node` y `git` en el PATH de Git Bash) y `env.CLAUDE_CODE_PLUGIN_DIRS`, que carga el mod GitFlow desde `~/.claude/mods/gitflow` |
-| `opencode/opencode.jsonc` | `~/.config/opencode/opencode.jsonc` | Las claves van por `{env:...}`; el bloque comentado usa `<USERPROFILE>` |
+| `claude/claude.json` | `~/.claude.json` | Configuración global y MCP; Claude también puede guardar aquí estado de proyectos y cachés |
+| `codex/config.toml` | `~/.codex/config.toml` | Configuración global y MCP; requiere revisar y migrar la configuración anterior |
+| `opencode/opencode.jsonc` | `~/.config/opencode/opencode.jsonc` | La clave de Context7 aún requiere configuración; el bloque comentado usa `<USERPROFILE>` |
 | `opencode/dcp.jsonc` | `~/.config/opencode/dcp.jsonc` | Solo `$schema` |
 | `herdr/config.toml` | `%APPDATA%\herdr\config.toml` | Ver «herdr» |
 | `powershell/Microsoft.PowerShell_profile.ps1` | `$PROFILE.CurrentUserCurrentHost` | Ver «PowerShell» |
 | `powershell/themes/jandedobbeleer.omp.json` | `%LOCALAPPDATA%\oh-my-posh\themes\jandedobbeleer.omp.json` | Solo el archivo; ver «PowerShell» |
 
-No se versionan: `~/.config/opencode/tui.jsonc` (referencia el plugin `herdr-tui-session.js`, generado por herdr; en un PC sin herdr rompería la TUI), `plugins/`, `node_modules`, `~/.codex/config.toml` y `hooks.json` (rutas absolutas), credenciales e historial. De `plugins/` solo se versiona `session-rename.ts`.
+No se enlazan `~/.config/opencode/tui.jsonc` (referencia el plugin `herdr-tui-session.js`, generado por herdr), los directorios `plugins/`, `node_modules` ni `hooks.json`. De los plugins de OpenCode solo se versiona `session-rename.ts`.
+
+La instalación normal sustituye `~/.codex/config.toml` y `~/.claude.json` existentes por enlaces al clon **sin respaldo ni fusión**. La migración de los archivos originales no es completa: se trasladaron preferencias seleccionadas y el MCP de Power BI, pero no el estado de proyectos, cachés, credenciales de sesión ni integraciones con rutas específicas de esta máquina. Antes de instalar, compara y migra lo que desees conservar a `codex/config.toml` y `claude/claude.json`; este último no contiene servidores MCP globales. Inspecciona todos los reemplazos con `.\install.ps1 -DryRun`. `-Skip codex/config.toml` o `-Skip claude/claude.json` permite omitir cada archivo.
+
+El MCP `node_repl` de una instalación de Codex puede depender de rutas versionadas de WindowsApps y no se incluye en la configuración portable. `powerbi-modeling-mcp` requiere `npx` y sus dependencias; una dependencia ausente puede impedir el uso de ese MCP. Las aplicaciones pueden escribir estado local en los archivos enlazados o reemplazarlos y romper el enlace: revisa `git diff` y usa `-Doctor`. El comportamiento ante rutas inexistentes y la conservación de enlaces por cada harness no se han verificado.
 
 Estos enlaces apuntan al clon: **editar el archivo de destino edita el repo**, y los cambios aparecen en `git diff`. Claude Code reescribe `settings.json` (por ejemplo con `/effort`); si el enlace dejara de serlo, `install.ps1 -Doctor` lo avisa. Antes de commitear, revisa que no se hayan acumulado permisos con rutas absolutas ni claves de plugins locales. `-Uninstall` sustituye estos enlaces por una **copia** del contenido, para no dejar a la herramienta sin configuración.
 

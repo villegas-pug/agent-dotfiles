@@ -1,0 +1,101 @@
+model = "gpt-6.2-sol"
+model_reasoning_effort = "high"
+approvals_reviewer = "user"
+personality = "pragmatic"
+service_tier = "default"
+
+[tui]
+theme = "monokai-extended"
+status_line = ["model-with-reasoning", "current-dir", "git-branch", "permissions", "context-used", "five-hour-limit", "weekly-limit", "codex-version"]
+status_line_use_colors = true
+
+[desktop]
+appearanceTheme = "dark"
+appearanceLightCodeThemeId = "vscode-plus"
+appearanceDarkCodeThemeId = "solarized"
+sansFontSize = 12.5
+reduced-motion-preference = "system"
+conversationDetailMode = "STEPS_COMMANDS"
+selected-avatar-id = "null-signal"
+codeFontSize = 12
+usePointerCursors = false
+appearanceDiffMarkerStyle = "color"
+keepRemoteControlAwakeWhilePluggedIn = true
+external-agent-import-sync-enabled = false
+dictationDictionary = []
+show-context-window-usage = true
+followUpQueueMode = "queue"
+
+[desktop.appearanceLightChromeTheme]
+accent = "#007acc"
+contrast = 45
+ink = "#000000"
+opaqueWindows = false
+surface = "#ffffff"
+fonts = {}
+semanticColors = { diffAdded = "#008000", diffRemoved = "#ee0000", skill = "#0000ff" }
+
+[desktop.appearanceDarkChromeTheme]
+accent = "#d30102"
+contrast = 100
+ink = "#839496"
+opaqueWindows = false
+surface = "#002b36"
+fonts = { code = "FiraCode Nerd Font Propo", ui = "Operator Mono Lig" }
+semanticColors = { diffAdded = "#859900", diffRemoved = "#dc322f", skill = "#d33682" }
+
+[plugins."documents@openai-primary-runtime"]
+enabled = true
+
+[plugins."spreadsheets@openai-primary-runtime"]
+enabled = true
+
+[plugins."presentations@openai-primary-runtime"]
+enabled = true
+
+[plugins."pdf@openai-primary-runtime"]
+enabled = true
+
+[plugins."template-creator@openai-primary-runtime"]
+enabled = true
+
+[plugins."chrome@openai-bundled"]
+enabled = true
+
+[plugins."claude-mem@thedotmack"]
+enabled = false
+
+[plugins."claude-mem@claude-mem-local"]
+enabled = false
+
+[plugins."visualize@openai-bundled"]
+enabled = true
+
+[plugins."browser@openai-bundled"]
+enabled = true
+
+[plugins."codex-app-tools@openai-bundled"]
+enabled = true
+
+[plugins."unified-computer-use@openai-bundled"]
+enabled = true
+
+[plugins."computer-use@openai-bundled"]
+enabled = true
+
+[windows]
+sandbox = "elevated"
+
+[features]
+hooks = true
+js_repl = false
+memories = true
+
+[memories]
+generate_memories = true
+use_memories = true
+
+[mcp_servers.powerbi-modeling-mcp]
+command = "npx"
+args = ["-y", "@microsoft/powerbi-modeling-mcp@latest", "--start", "--readwrite"]
+startup_timeout_sec = 120
