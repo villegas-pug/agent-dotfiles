@@ -99,3 +99,9 @@ use_memories = true
 command = "npx"
 args = ["-y", "@microsoft/powerbi-modeling-mcp@latest", "--start", "--readwrite"]
 startup_timeout_sec = 120
+
+[mcp_servers.rea]
+command = "npx"
+args = ["-y", "rea-agents@7.0.0", "mcp"]
+startup_timeout_sec = 30
+tool_timeout_sec = 450

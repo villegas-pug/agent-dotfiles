@@ -2293,7 +2293,13 @@
     "tengu_zippy_pine": false,
     "tengu_zippy_sparrow": false
   },
-  "mcpServers": {},
+  "mcpServers": {
+    "rea": {
+      "type": "stdio",
+      "command": "npx",
+      "args": ["-y", "rea-agents@7.0.0", "mcp"]
+    }
+  },
   "workflowSizeGuideline": "small",
   "diffSidebarOpen": false,
   "claudeInChromeDefaultEnabled": true,
@@ -2356,8 +2362,8 @@
   },
   "pluginUsage": {
     "codex@openai-codex": {
-      "usageCount": 5,
-      "lastUsedAt": 1796626736428,
+      "usageCount": 6,
+      "lastUsedAt": 1796627826005,
       "lastUsedNumStartups": 0
     },
     "anthropic-skills@inline": {
@@ -2524,7 +2530,7 @@
       }
     }
   },
-  "cachedFeatureFlagsAt": 1796627294088,
+  "cachedFeatureFlagsAt": 1796628206902,
   "cachedGrowthBookFeatures": {
     "bot_protected_tengu_compressed_zephyr": false,
     "bot_protected_tengu_ethereal_honey": "all_shell",
@@ -4818,7 +4824,7 @@
     "tengu_zippy_pine": false,
     "tengu_zippy_sparrow": false
   },
-  "cachedGrowthBookFeaturesAt": 1796627294088,
+  "cachedGrowthBookFeaturesAt": 1796628206902,
   "opusProMigrationComplete": true,
   "seenNotifications": {},
   "hasResetAutoModeOptInForDefaultOffer": true,
@@ -5075,5 +5081,7 @@
       "usageCount": 1,
       "lastUsedAt": 1796626624200
     }
-  }
+  },
+  "remoteControlUpsellSeenCount": 1,
+  "closedIssuesLastChecked": 1796628887419
 }
