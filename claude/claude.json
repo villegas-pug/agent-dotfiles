@@ -1350,6 +1350,7 @@
     "tengu_patient_courier": false,
     "tengu_patient_drawbridge": false,
     "tengu_patient_lichen": false,
+    "tengu_patient_meteor": false,
     "tengu_patient_raccoon": true,
     "tengu_peaceful_lemur": true,
     "tengu_peaceful_valiant": true,
@@ -2355,8 +2356,8 @@
   },
   "pluginUsage": {
     "codex@openai-codex": {
-      "usageCount": 4,
-      "lastUsedAt": 1796626660884,
+      "usageCount": 5,
+      "lastUsedAt": 1796626736428,
       "lastUsedNumStartups": 0
     },
     "anthropic-skills@inline": {
@@ -2523,7 +2524,7 @@
       }
     }
   },
-  "cachedFeatureFlagsAt": 1796626432953,
+  "cachedFeatureFlagsAt": 1796627294088,
   "cachedGrowthBookFeatures": {
     "bot_protected_tengu_compressed_zephyr": false,
     "bot_protected_tengu_ethereal_honey": "all_shell",
@@ -3874,6 +3875,7 @@
     "tengu_patient_courier": false,
     "tengu_patient_drawbridge": false,
     "tengu_patient_lichen": false,
+    "tengu_patient_meteor": false,
     "tengu_patient_raccoon": true,
     "tengu_peaceful_lemur": true,
     "tengu_peaceful_valiant": true,
@@ -4816,7 +4818,7 @@
     "tengu_zippy_pine": false,
     "tengu_zippy_sparrow": false
   },
-  "cachedGrowthBookFeaturesAt": 1796626432953,
+  "cachedGrowthBookFeaturesAt": 1796627294088,
   "opusProMigrationComplete": true,
   "seenNotifications": {},
   "hasResetAutoModeOptInForDefaultOffer": true,
