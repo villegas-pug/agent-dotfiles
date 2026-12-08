@@ -1,6 +1,6 @@
 {
   "env": {
-    "CLAUDE_CODE_PLUGIN_DIRS": "~/.claude/mods/gitflow;~/.claude/mods/agent-control-center",
+    "CLAUDE_CODE_PLUGIN_DIRS": "~/.claude/mods/gitflow",
     "DISABLE_AUTOUPDATER": "1"
   },
   "model": "sonnet",
@@ -43,7 +43,7 @@
   },
   "modelSettings": {
     "claude-sonnet-5-5": {
-      "effortLevel": "low"
+      "effortLevel": "medium"
     },
     "claude-haiku-4-5": {
       "effortLevel": "medium"

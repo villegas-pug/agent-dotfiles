@@ -228,8 +228,23 @@ export function branchPolicy(st) {
 
 // Siempre a origin/main; -u es idempotente y deja main enlazada con su rama remota.
 export const pushOp = (repo) => gitOp(repo, ["push", "-u", "origin", WORK_BRANCH], `git push origin ${WORK_BRANCH}`);
+/**
+ * Rutas que `git add` puede resolver para los archivos de `git status`. Un borrado ya preparado (`D `) y el origen de un
+ * renombrado preparado (`R `) no están ni en el índice ni en disco: pasarlos a `git add` falla con «pathspec did not match».
+ */
+export function stagePaths(files) {
+  const out = new Set();
+  for (const f of files) {
+    if (f.x === "D" && f.y === " ") continue;
+    out.add(f.path);
+    if (f.orig && f.x !== "R") out.add(f.orig);
+  }
+  return [...out];
+}
+
+/** `git add` solo si hay rutas que añadir; el commit recoge además lo que ya estaba preparado. */
 export const commitOps = (repo, paths, message) => [
-  gitOp(repo, ["add", "-A", "--", ...paths], `git add (${paths.length} rutas)`),
+  ...(paths.length ? [gitOp(repo, ["add", "-A", "--", ...paths], `git add (${paths.length} rutas)`)] : []),
   gitOp(repo, ["commit", "-F", "-"], "git commit", message.endsWith("\n") ? message : `${message}\n`),
 ];
 /**

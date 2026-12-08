@@ -140,7 +140,7 @@ La gravedad de una fila es la peor entre contenido y enlace.
 1. **Planificar → confirmar → aplicar** (`js/ops.js`): ninguna acción escribe sin mostrar antes la hoja con las operaciones y su diff.
 2. Lo que se reemplaza o elimina va a la papelera (`shell.trashItem`). Solo se quitan enlaces simbólicos con `unlink`.
 3. Los procesos se lanzan con `spawn` y argumentos separados, sin shell. El mensaje de commit va por stdin.
-4. La app solo hace commit o push cuando el usuario pulsa el botón correspondiente tras ver el plan.
+4. «Crear commit» solo pasa a `git add` las rutas que git puede resolver (`stagePaths`): un borrado o el origen de un renombrado ya preparados no se vuelven a añadir (darían «pathspec did not match»); si no queda ninguna, se omite el `add`. La app solo hace commit o push cuando el usuario pulsa el botón correspondiente tras ver el plan.
 5. Cada aplicación queda en el **Registro de actividad** con sus pasos.
 6. `full-access` exige que el artefacto sea privado y de la organización.
 7. **Solo `main`**: el repositorio se trabaja y se publica únicamente en `main`. La app nunca crea ramas; si el clon está en otra rama o en HEAD desacoplado, avisa y desactiva «Crear commit» y «Publicar». Solo puede volver a `main` con `git switch main` como paso propuesto por la ayuda de Claude y confirmado por la persona. El push es siempre `git push -u origin main` (`js/git.js`: `branchPolicy`, `pushOp`).

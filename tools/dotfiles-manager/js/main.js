@@ -3,7 +3,7 @@ import { createDesktopHost } from "./host.js";
 import { scanRepo, scanExternals, walk } from "./scan.js";
 import { buildModel, missingCreatable } from "./rules.js";
 import { doctor, dryRun, explainInstallError, pwshArgs, setSkip, getSkip, appDataSourcesIn, sourceLabel } from "./links.js";
-import { readStatus, fetchRemote, headVersion, suggestMessage, pullOp, pushOp, commitOps, cloneOp, branchPolicy, collectSnapshot, readConflicts, discardOps, WORK_BRANCH } from "./git.js";
+import { readStatus, fetchRemote, headVersion, suggestMessage, pullOp, pushOp, commitOps, stagePaths, cloneOp, branchPolicy, collectSnapshot, readConflicts, discardOps, WORK_BRANCH } from "./git.js";
 import { isDiverged, divergedFailure, planFailure, installFailure } from "./rescue.js";
 import { buildResolutionPlan, abortOp } from "./conflicts.js";
 import { execute } from "./ops.js";
@@ -552,7 +552,7 @@ const A = {
     const policy = branchPolicy(S.git);
     if (!policy.ok) return toast(policy.message, "bad");
     const files = S.git.files.filter((f) => S.gitSel.has(f.path));
-    const paths = [...new Set(files.flatMap((f) => (f.orig ? [f.path, f.orig] : [f.path])))];
+    const paths = stagePaths(files);
     const msg = S.gitMsg.trim();
     runPlan({ title: "Crear commit", ops: commitOps(S.repo, paths, msg), warnings: [], notes: [`Mensaje: ${msg}`, ...files.map((f) => `${f.label}: ${f.path}`)] },
       { confirmText: `Crear commit (${plural(files.length, "archivo", "archivos")})`, success: "Commit creado. Publícalo para llevarlo a tus otros equipos.", after: () => { S.gitMsgTouched = false; S.gitMsg = ""; syncGitSelection(); render(); } });

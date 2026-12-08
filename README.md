@@ -72,7 +72,7 @@ Las configuraciones se administran en el clon y los destinos son enlaces a archi
 
 | Fuente en el clon | Destino | Notas |
 |---|---|---|
-| `claude/settings.json` | `~/.claude/settings.json` | Incluye la `statusLine` (requiere `node` y `git` en el PATH de Git Bash) y `env.CLAUDE_CODE_PLUGIN_DIRS`, que carga los mods (GitFlow y Agent Control Center) desde `~/.claude/mods/<mod>` |
+| `claude/settings.json` | `~/.claude/settings.json` | Incluye la `statusLine` (requiere `node` y `git` en el PATH de Git Bash) y `env.CLAUDE_CODE_PLUGIN_DIRS`, que carga el mod GitFlow desde `~/.claude/mods/<mod>` |
 | `claude/claude.json` | `~/.claude.json` | Configuración global y MCP; Claude también puede guardar aquí estado de proyectos y cachés |
 | `codex/config.toml` | `~/.codex/config.toml` | Configuración global y MCP; requiere revisar y migrar la configuración anterior |
 | `opencode/opencode.jsonc` | `~/.config/opencode/opencode.jsonc` | La clave de Context7 aún requiere configuración; el bloque comentado usa `<USERPROFILE>` |
@@ -168,18 +168,6 @@ IA: Haiku solo al abrir el panel sin sugerencia válida o al pulsar `Regenerate`
 Pruebas: `claude plugin test claude/mods/gitflow` (unitarias y de UI con un git simulado) y, con `bun` instalado, `bun claude/mods/gitflow/sandbox/real-git.ts` (escenarios con git real en un directorio temporal aislado: dos dispositivos, cambios simultáneos, divergencia, conflicto, desconexión, lock, rama sin upstream, HEAD desacoplado y hooks). Comprobación estática: `claude plugin validate claude/mods/gitflow`.
 
 Checklist manual tras instalar: la banda aparece en un repo Git y no en otra carpeta · editar un archivo actualiza los contadores en ~3 s · un push desde otro equipo muestra `↓1` y un aviso discreto tras el siguiente fetch · Pull/Push piden confirmación y Cancel no cambia nada · el panel se adapta al estrechar la terminal.
-
-## Agent Control Center (mod de Claude Code)
-
-`claude/mods/agent-control-center/` es un mod de Claude Code (TypeScript, mismo estilo que GitFlow) para supervisar, aprobar y delegar agentes de Herdr (Claude Code, Codex, OpenCode, Kimi). `/acc` abre o cierra el panel; la banda sobre el prompt muestra contadores y el botón ⤢.
-
-- **Agents**: agentes vivos con procedencia de cada dato (registrado, detectado, inferido o desconocido), mensajes, logs, interrupción y orquestador consultivo.
-- **Inbox**: solicitudes de agentes bloqueados. Solo responde diálogos reconocidos exactamente, confirma antes de enviar, comprueba vigencia y evita duplicados entre sesiones; las opciones que amplían permisos nunca son botones y la sesión anfitriona se responde en su propio diálogo.
-- **Plans**: versiones, diff, revisión y exportación. Revisar solo registra la decisión.
-- **Results / Delegate**: despliegue confirmado por token, turnos con marcador y aceptación solo con evidencia nueva; Bypass exige una confirmación aparte.
-- **Activity**: auditoría `acc/v1`.
-
-`install.ps1` lo enlaza en `~/.claude/mods/agent-control-center` y `claude/settings.json` lo carga con `CLAUDE_CODE_PLUGIN_DIRS` (separador `;`, de Windows). Solo requiere Claude Code y Herdr en cada equipo. Especificación y límites en [`docs/spec.md`](claude/mods/agent-control-center/docs/spec.md).
 
 ## App Dotfiles Manager
 

@@ -57,7 +57,7 @@ function fixture() {
   const clSettings = (extraPlugins = "") => `{\n  "env": {\n    "CLAUDE_CODE_PLUGIN_DIRS": "~/.claude/mods/gitflow"\n  },\n  "model": "haiku",\n  "hooks": {\n    "SessionStart": [\n      { "matcher": "^(startup|resume)$", "hooks": [ { "type": "command", "command": "powershell -NoProfile -File $HOME/.claude/hooks/herdr-agent-state.ps1 session", "timeout": 10 } ] }\n    ]\n  },\n  "enabledPlugins": {\n    "postman@claude-plugins-official": true${extraPlugins}\n  },\n  "extraKnownMarketplaces": {\n    "claude-code-mods": { "source": { "source": "github", "repo": "hamzafer/claude-code-mods" } }\n  },\n  "permissions": {\n    "allow": ["Read", "Bash(git status:*)"],\n    "deny": ["Bash(rm -rf *)"]\n  },\n  "skipDangerousModePermissionPrompt": true\n}\n`;
   put(`${REPO}/claude/settings.json`, clSettings());
   put(`${HOME}/.claude/settings.json`, clSettings(',\n    "otro-plugin@mercado-local": true'));
-  for (const [mod, desc] of [["gitflow", "Asistente Git en la terminal"], ["agent-control-center", "Supervisa agentes de Herdr"]]) {
+  for (const [mod, desc] of [["gitflow", "Asistente Git en la terminal"]]) {
     put(`${REPO}/claude/mods/${mod}/.claude-plugin/plugin.json`, JSON.stringify({ name: mod, version: "0.1.0", description: desc }, null, 2));
     put(`${REPO}/claude/mods/${mod}/hooks/hooks.json`, '{ "modules": ["./register.tsx"] }');
   }
@@ -83,7 +83,7 @@ const CONFIG_LINKS = [
   ["codex/agents", ".codex/agents"], ["codex/skills", ".codex/skills"], ["opencode/agents", ".config/opencode/agents"],
   ["opencode/commands", ".config/opencode/commands"], ["opencode/themes", ".config/opencode/themes"],
   ["claude/agents", ".claude/agents"], ["claude/commands", ".claude/commands"], ["claude/statusline.js", ".claude/statusline.js"],
-  ["claude/mods/gitflow", ".claude/mods/gitflow"], ["claude/mods/agent-control-center", ".claude/mods/agent-control-center"],
+  ["claude/mods/gitflow", ".claude/mods/gitflow"],
   ["claude/settings.json", ".claude/settings.json"], ["opencode/opencode.jsonc", ".config/opencode/opencode.jsonc"],
   ["opencode/dcp.jsonc", ".config/opencode/dcp.jsonc"], ["herdr/config.toml", "AppData/Roaming/herdr/config.toml"], ["powershell/Microsoft.PowerShell_profile.ps1", "Documents/PowerShell/Microsoft.PowerShell_profile.ps1"], ["powershell/themes/jandedobbeleer.omp.json", "AppData/Local/oh-my-posh/themes/jandedobbeleer.omp.json"],
 ];
@@ -118,7 +118,7 @@ export function createMockHost() {
   const doctorOut = () => {
     const out = [];
     for (const [src, tgt] of CONFIG_LINKS) {
-      out.push(src === "herdr/config.toml" || src === "claude/mods/agent-control-center" || src.startsWith("powershell/themes/") ? `WARN ${HOME}/${tgt} (missing; origen esperado: ${src})` : `OK ${HOME}/${tgt} -> ${src}`);
+      out.push(src === "herdr/config.toml" || src.startsWith("powershell/themes/") ? `WARN ${HOME}/${tgt} (missing; origen esperado: ${src})` : `OK ${HOME}/${tgt} -> ${src}`);
     }
     for (const k of files.keys()) {
       const m = k.match(new RegExp(`^${REPO}/opencode/skills/([^/]+)/SKILL\\.md$`));

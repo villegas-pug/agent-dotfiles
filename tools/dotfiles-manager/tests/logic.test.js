@@ -8,7 +8,7 @@ import {
 } from "../js/convert.js";
 import { diffLines, sideBySide, collapse, diffStats } from "../js/diff.js";
 import { parseDoctor, parseActionOutput, pwshArgs, setSkip, getSkip, setSkipSupported, withoutSkipped, isInstallOp, appDataSourcesIn, sourceLabel, psLinkRows } from "../js/links.js";
-import { parseStatusZ, suggestMessage, commitOps, branchPolicy, pushOp, WORK_BRANCH } from "../js/git.js";
+import { parseStatusZ, suggestMessage, commitOps, stagePaths, branchPolicy, pushOp, WORK_BRANCH } from "../js/git.js";
 import { buildModel, wrapperOf, missingCreatable } from "../js/rules.js";
 import { planSkillSync, planCommandSync, planAgentSync, planCreate, planDeps, planFonts } from "../js/plans.js";
 import { summarize, explainRunError, execute } from "../js/ops.js";
@@ -102,6 +102,17 @@ test("git: parseStatusZ, mensaje sugerido y commit por stdin", () => {
   const [add, commit] = commitOps("R", ["x y.md"], "feat: algo");
   assert.deepEqual(add.args.slice(-2), ["--", "x y.md"]);
   assert.equal(commit.input, "feat: algo\n");
+});
+
+test("git: stagePaths omite borrados preparados y el origen de renombrados preparados", () => {
+  const f = (x, y, path, orig = null) => ({ x, y, path, orig });
+  assert.deepEqual(stagePaths([f("D", " ", "a.md"), f(" ", "D", "b.md"), f("M", " ", "c.md"), f("?", "?", "d.md")]), ["b.md", "c.md", "d.md"]);
+  assert.deepEqual(stagePaths([f("R", " ", "nuevo.md", "viejo.md")]), ["nuevo.md"]);
+  assert.deepEqual(stagePaths([f("C", " ", "copia.md", "origen.md")]), ["copia.md", "origen.md"]);
+  assert.deepEqual(stagePaths([f("D", " ", "a.md")]), []);
+  const ops = commitOps("R", [], "chore: borra");
+  assert.equal(ops.length, 1);
+  assert.ok(ops[0].args.includes("commit"));
 });
 
 const files = (obj) => new Map(Object.entries(obj));
