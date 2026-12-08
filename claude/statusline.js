@@ -18,7 +18,7 @@ const os = require('os');
 const fs = require('fs');
 const path = require('path');
 const crypto = require('crypto');
-const { execFileSync } = require('child_process');
+const { execFileSync, spawn } = require('child_process');
 
 const ESC = '\x1b';
 const RESET = `${ESC}[0m`;
@@ -269,38 +269,101 @@ const relativeSubdir = (cwd, proj) => {
   return c.toLowerCase().startsWith(`${p.toLowerCase()}/`) ? c.slice(p.length + 1) : null;
 };
 
-// Rama, archivos sucios y adelanto/atraso respecto al remoto; cacheado unos segundos.
+// Rama, archivos sucios y adelanto/atraso respecto al remoto. La rama se lee de .git/HEAD
+// (sin procesos). El estado de git se cachea y se actualiza en segundo plano: el render
+// nunca espera a git, que en Windows puede tardar más de medio segundo.
 const GIT_CACHE_TTL_MS = 5000;
-const gitInfo = (cwd) => {
-  if (!cwd) return null;
-  const cacheFile = path.join(os.tmpdir(), `claude-statusline-git-${crypto.createHash('md5').update(cwd).digest('hex')}.json`);
-  try {
-    const cached = JSON.parse(fs.readFileSync(cacheFile, 'utf8'));
-    if (Date.now() - cached.at < GIT_CACHE_TTL_MS) return cached.info;
-  } catch {
-    // Sin caché válida: se consulta git.
+const GIT_STATUS_TIMEOUT_MS = 10000;
+const GIT_REFRESH_LOCK_MS = 10000;
+
+// Carpeta .git del repositorio que contiene `cwd`; en worktrees .git es un archivo "gitdir: ...".
+const gitDirOf = (cwd) => {
+  let dir = normalizePath(cwd);
+  for (;;) {
+    const dotGit = path.join(dir, '.git');
+    try {
+      if (fs.statSync(dotGit).isDirectory()) return dotGit;
+      const match = fs.readFileSync(dotGit, 'utf8').match(/^gitdir:\s*(.+)$/m);
+      return match ? path.resolve(dir, match[1].trim()) : null;
+    } catch {
+      // Sin .git en esta carpeta: se sube a la madre.
+    }
+    const parent = path.dirname(dir);
+    if (parent === dir) return null;
+    dir = parent;
   }
-  let info = null;
+};
+
+// Rama actual desde .git/HEAD; "detached" si HEAD apunta directamente a un commit.
+const readBranch = (cwd) => {
+  const gitDir = gitDirOf(cwd);
+  if (!gitDir) return null;
   try {
-    const out = execFileSync('git', ['-C', cwd, '--no-optional-locks', 'status', '--porcelain=v1', '-b'], {
-      encoding: 'utf8',
-      timeout: 500,
-      stdio: ['ignore', 'pipe', 'ignore'],
-    });
-    const [header, ...files] = out.split('\n').filter(Boolean);
-    const branch = header.replace(/^## /, '').replace(/^No commits yet on /, '').split(/\.\.\.|\s/)[0];
-    const ahead = Number(header.match(/ahead (\d+)/)?.[1] || 0);
-    const behind = Number(header.match(/behind (\d+)/)?.[1] || 0);
-    info = { branch: branch === 'HEAD' ? 'detached' : branch, dirty: files.length, ahead, behind };
+    const head = fs.readFileSync(path.join(gitDir, 'HEAD'), 'utf8').trim();
+    const ref = head.match(/^ref: refs\/heads\/(.+)$/);
+    return ref ? ref[1] : 'detached';
   } catch {
-    // No es repositorio, git ausente o timeout: se omite el segmento.
+    return null;
   }
+};
+
+const gitCacheFile = (cwd) =>
+  path.join(os.tmpdir(), `claude-statusline-git-${crypto.createHash('md5').update(cwd).digest('hex')}.json`);
+const readGitCache = (cwd) => {
   try {
-    fs.writeFileSync(cacheFile, JSON.stringify({ at: Date.now(), info }));
+    return JSON.parse(fs.readFileSync(gitCacheFile(cwd), 'utf8'));
+  } catch {
+    return null;
+  }
+};
+const writeGitCache = (cwd, entry) => {
+  try {
+    fs.writeFileSync(gitCacheFile(cwd), JSON.stringify(entry));
   } catch {
     // Caché opcional.
   }
-  return info;
+};
+
+// Consulta git y guarda sucios, adelanto y atraso. Se ejecuta en el proceso en segundo plano.
+const refreshGit = (cwd) => {
+  let out;
+  try {
+    out = execFileSync('git', ['-C', cwd, '--no-optional-locks', 'status', '--porcelain=v1', '-b'], {
+      encoding: 'utf8',
+      timeout: GIT_STATUS_TIMEOUT_MS,
+      stdio: ['ignore', 'pipe', 'ignore'],
+      windowsHide: true,
+    });
+  } catch {
+    // Sin repositorio, git ausente o timeout: se conserva la caché anterior.
+    return;
+  }
+  const [header = '', ...files] = out.split('\n').filter(Boolean);
+  const ahead = Number(header.match(/ahead (\d+)/)?.[1] || 0);
+  const behind = Number(header.match(/behind (\d+)/)?.[1] || 0);
+  writeGitCache(cwd, { at: Date.now(), started: 0, status: { dirty: files.length, ahead, behind } });
+};
+
+// Devuelve la rama y el último estado en caché (aunque esté vencido). Si la caché venció y no hay
+// una consulta en curso, lanza otra en un proceso desacoplado: el render no espera a git.
+const gitInfo = (cwd) => {
+  if (!cwd) return null;
+  const branch = readBranch(cwd);
+  if (!branch) return null;
+  const cache = readGitCache(cwd);
+  const now = Date.now();
+  const stale = !cache || now - cache.at >= GIT_CACHE_TTL_MS;
+  const inProgress = now - (cache?.started || 0) < GIT_REFRESH_LOCK_MS;
+  if (stale && !inProgress) {
+    writeGitCache(cwd, { at: cache?.at || 0, started: now, status: cache?.status ?? null });
+    spawn(process.execPath, [__filename, '--refresh-git', cwd], {
+      detached: true,
+      stdio: 'ignore',
+      windowsHide: true,
+    }).unref();
+  }
+  const status = cache?.status;
+  return { branch, dirty: status?.dirty ?? 0, ahead: status?.ahead ?? 0, behind: status?.behind ?? 0 };
 };
 
 // Descarta partes de mayor prioridad (menor = se conserva primero) hasta que `widthOf`
@@ -394,13 +457,15 @@ const projectExhaustion = (limit, windowMs) => {
 };
 
 // Título (borde superior): usuario ➜ proyecto, git, host y estado de sesión.
-const buildTitleParts = (data) => {
+// `shortProject`: muestra solo el nombre de la carpeta del proyecto (si la ruta completa no cabe).
+const buildTitleParts = (data, shortProject = false) => {
   const user = (os.userInfo().username || process.env.USERNAME || '').split('\\').pop();
   const cwd = str(data?.workspace?.current_dir) || str(data?.cwd);
   const proj = str(data?.workspace?.project_dir) || cwd || '';
+  const projLabel = shortProject ? normalizePath(proj).split('/').pop() : shortenHome(proj);
   const parts = [
     { priority: 1, bg: TITLE_BG.user, text: `${ic(GLYPHS.user, TITLE.user)}${paint(TITLE.user, `@${user}`)}` },
-    { priority: 1, bg: TITLE_BG.project, text: `${ic(GLYPHS.project, TITLE.project)}${paint(TITLE.project, shortenHome(proj))}` },
+    { priority: 1, bg: TITLE_BG.project, text: `${ic(GLYPHS.project, TITLE.project)}${paint(TITLE.project, projLabel)}` },
   ];
   const add = (priority, text, bg = TITLE_BG.dir) => text && parts.push({ priority, text, bg });
 
@@ -706,7 +771,7 @@ const render = (data) => {
 
   const right = buildPullRequest(data);
   const rightWidth = right ? cellWidth(right) : 0;
-  const titleParts = buildTitleParts(data);
+  let titleParts = buildTitleParts(data);
   const modelParts = buildModelParts(data);
   const contextParts = buildContextParts(data);
   const compactParts = buildCompactParts(data);
@@ -721,6 +786,11 @@ const render = (data) => {
   // Espacio que el marco reserva junto al título y al pie (relleno mínimo y borde).
   const titleReserve = framed ? 2 + (right ? rightWidth + 3 : 0) : right ? rightWidth + 1 : 0;
   const metaReserve = framed ? 2 : 0;
+
+  // Si el título con la ruta completa no cabe, se usa solo el nombre del proyecto: así la rama
+  // (prioridad 2) sigue visible sin truncar texto.
+  const titleCeiling = (framed ? Math.min(MAX_INNER, columns > 0 ? columns - FRAME_PADDING : MAX_INNER) : columns) - titleReserve;
+  if (powerWidth(titleParts.filter((p) => p.priority <= 2)) > titleCeiling) titleParts = buildTitleParts(data, true);
 
   let inner = columns;
   if (framed) {
@@ -759,15 +829,20 @@ const render = (data) => {
   return [frame.top(title, right), frame.divider(), ...body.map(frame.row), frame.bottom(meta)].join('\n');
 };
 
-let raw = '';
-process.stdin.setEncoding('utf8');
-process.stdin.on('data', (chunk) => (raw += chunk));
-process.stdin.on('end', () => {
-  let data = {};
-  try {
-    data = JSON.parse(raw);
-  } catch {
-    // JSON ausente o inválido: se renderiza con valores por defecto.
-  }
-  process.stdout.write(render(data));
-});
+if (process.argv[2] === '--refresh-git') {
+  // Proceso en segundo plano lanzado por gitInfo(): actualiza la caché de git y termina.
+  refreshGit(process.argv[3]);
+} else {
+  let raw = '';
+  process.stdin.setEncoding('utf8');
+  process.stdin.on('data', (chunk) => (raw += chunk));
+  process.stdin.on('end', () => {
+    let data = {};
+    try {
+      data = JSON.parse(raw);
+    } catch {
+      // JSON ausente o inválido: se renderiza con valores por defecto.
+    }
+    process.stdout.write(render(data));
+  });
+}

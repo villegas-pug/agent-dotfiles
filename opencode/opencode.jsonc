@@ -28,6 +28,16 @@
             "chrome-devtools-mcp@latest"
          ],
          "enabled": false
+      },
+      "rea": {
+         "type": "local",
+         "command": [
+            "npx",
+            "-y",
+            "rea-agents@7.0.0",
+            "mcp"
+         ],
+         "enabled": true
       }
    },
    "shell": "pwsh",
