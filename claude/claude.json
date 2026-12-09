@@ -1,6 +1,7 @@
 {
-  "numStartups": 4,
+  "numStartups": 6,
   "theme": "dark-daltonized",
+  "hasSeenTasksHint": true,
   "tipsHistory": {
     "artifact-publish-plan": 1,
     "new-user-warmup": 1,
@@ -12,9 +13,14 @@
     "theme-command": 3,
     "powershell-tool-env": 3,
     "prompt-queue": 3,
-    "auto-copy-config-hint": 3
+    "auto-copy-config-hint": 3,
+    "enter-to-steer-in-relatime": 5,
+    "ide-upsell-external-terminal": 5,
+    "frontend-design-plugin": 5,
+    "install-github-app": 5,
+    "install-slack-app": 5
   },
-  "promptQueueUseCount": 2,
+  "promptQueueUseCount": 3,
   "cachedFeatureFlags": {
     "bot_protected_tengu_compressed_zephyr": false,
     "bot_protected_tengu_ethereal_honey": "all_shell",
@@ -1474,6 +1480,7 @@
     "tengu_plugin_official_mkt_git_fallback": true,
     "tengu_plum_gannet": false,
     "tengu_plum_vx3": true,
+    "tengu_polished_axolotl": false,
     "tengu_polished_dewdrop": "off",
     "tengu_polished_lagoon": true,
     "tengu_polished_salamander": true,
@@ -2505,6 +2512,30 @@
         }
       },
       "lastSessionId": "9a8cddba-4199-40c3-b7e2-62df982bff20"
+    },
+    "F:/work-space/migralert-app": {
+      "allowedTools": [],
+      "mcpContextUris": [],
+      "mcpServers": {},
+      "enabledMcpjsonServers": [],
+      "disabledMcpjsonServers": [],
+      "hasTrustDialogAccepted": true,
+      "hasClaudeMdExternalIncludesApproved": false,
+      "hasClaudeMdExternalIncludesWarningShown": false,
+      "lastGracefulShutdown": false,
+      "lastVersionBase": "2.1.337"
+    },
+    "F:/work-space/piip-monorepo": {
+      "allowedTools": [],
+      "mcpContextUris": [],
+      "mcpServers": {},
+      "enabledMcpjsonServers": [],
+      "disabledMcpjsonServers": [],
+      "hasTrustDialogAccepted": true,
+      "hasClaudeMdExternalIncludesApproved": false,
+      "hasClaudeMdExternalIncludesWarningShown": false,
+      "lastGracefulShutdown": false,
+      "lastVersionBase": "2.1.337"
     }
   },
   "userID": "6fc0e2a3dfcd208dcd743b5523179b88cdbee883027ca5532942667f8cc273b2",
@@ -2611,9 +2642,9 @@
   },
   "pluginUsage": {
     "codex@openai-codex": {
-      "usageCount": 21,
-      "lastUsedAt": 1796781804661,
-      "lastUsedNumStartups": 4
+      "usageCount": 28,
+      "lastUsedAt": 1796793979973,
+      "lastUsedNumStartups": 6
     },
     "anthropic-skills@inline": {
       "usageCount": 0,
@@ -2641,9 +2672,9 @@
       "lastUsedNumStartups": 0
     },
     "postman@claude-plugins-official": {
-      "usageCount": 3,
-      "lastUsedAt": 1796781804661,
-      "lastUsedNumStartups": 4
+      "usageCount": 6,
+      "lastUsedAt": 1796793979973,
+      "lastUsedNumStartups": 6
     },
     "cc-plugin-agents-md@builtin": {
       "usageCount": 0,
@@ -2704,6 +2735,11 @@
       "usageCount": 0,
       "lastUsedAt": 1796683177625,
       "lastUsedNumStartups": 1
+    },
+    "generar-respuesta-locacion-servicios@synced": {
+      "usageCount": 0,
+      "lastUsedAt": 1796790134206,
+      "lastUsedNumStartups": 5
     }
   },
   "firstStartTime": "2026-12-07T06:42:53.576Z",
@@ -2814,7 +2850,7 @@
       }
     }
   },
-  "cachedFeatureFlagsAt": 1796786009972,
+  "cachedFeatureFlagsAt": 1796793979122,
   "cachedGrowthBookFeatures": {
     "bot_protected_tengu_compressed_zephyr": false,
     "bot_protected_tengu_ethereal_honey": "all_shell",
@@ -4274,6 +4310,7 @@
     "tengu_plugin_official_mkt_git_fallback": true,
     "tengu_plum_gannet": false,
     "tengu_plum_vx3": true,
+    "tengu_polished_axolotl": false,
     "tengu_polished_dewdrop": "off",
     "tengu_polished_lagoon": true,
     "tengu_polished_salamander": true,
@@ -5187,9 +5224,11 @@
     "tengu_zippy_snowglobe": true,
     "tengu_zippy_sparrow": false
   },
-  "cachedGrowthBookFeaturesAt": 1796786009972,
+  "cachedGrowthBookFeaturesAt": 1796793979122,
   "opusProMigrationComplete": true,
-  "seenNotifications": {},
+  "seenNotifications": {
+    "api-console-link": 2
+  },
   "hasResetAutoModeOptInForDefaultOffer": true,
   "migrationVersion": 15,
   "oauthAccount": {
@@ -5243,7 +5282,7 @@
     "fetchedAt": 1796781466078
   },
   "groveChoiceSeenAt": {
-    "07b983e8-9fab-4b99-b763-1e271f12afa7": 1796785987082
+    "07b983e8-9fab-4b99-b763-1e271f12afa7": 1796789988550
   },
   "additionalModelOptionsCache": [
     {
@@ -5444,6 +5483,10 @@
     "update-config": {
       "usageCount": 1,
       "lastUsedAt": 1796626624200
+    },
+    "prompt-augmenter": {
+      "usageCount": 4,
+      "lastUsedAt": 1796792776129
     }
   },
   "remoteControlUpsellSeenCount": 2,
@@ -5465,10 +5508,16 @@
     ],
     "villegas-pug/siger-app": [
       "F:\\work-space\\siger-app"
+    ],
+    "villegas-pug/migralert-app": [
+      "F:\\work-space\\migralert-app"
+    ],
+    "villegas-pug/piip-app": [
+      "F:\\work-space\\piip-monorepo"
     ]
   },
   "trainingConsentSettledAt": {
-    "07b983e8-9fab-4b99-b763-1e271f12afa7/729f7b56-69d1-493c-9560-ead1f452708b": 1796779216251
+    "07b983e8-9fab-4b99-b763-1e271f12afa7/729f7b56-69d1-493c-9560-ead1f452708b": 1796793979148
   },
   "hasCompletedClaudeInChromeOnboarding": true,
   "officialMarketplaceAutoInstallAttempted": true,
@@ -5498,7 +5547,12 @@
     "theme-command": 1,
     "powershell-tool-env": 1,
     "prompt-queue": 1,
-    "auto-copy-config-hint": 1
+    "auto-copy-config-hint": 1,
+    "enter-to-steer-in-relatime": 1,
+    "ide-upsell-external-terminal": 1,
+    "frontend-design-plugin": 1,
+    "install-github-app": 1,
+    "install-slack-app": 1
   },
   "hasSeenAutoModeOutsideReadPrompt": true,
   "tipsHistoryByCommand": {
@@ -5509,6 +5563,22 @@
     "memory": {
       "tipId": "memory-command",
       "numStartups": 3
+    },
+    "ide": {
+      "tipId": "ide-upsell-external-terminal",
+      "numStartups": 5
+    },
+    "plugin": {
+      "tipId": "frontend-design-plugin",
+      "numStartups": 5
+    },
+    "install-github-app": {
+      "tipId": "install-github-app",
+      "numStartups": 5
+    },
+    "install-slack-app": {
+      "tipId": "install-slack-app",
+      "numStartups": 5
     }
   },
   "pluginPanes": {
@@ -5521,5 +5591,8 @@
   },
   "lastClawdEntranceVersion": "2.1.337",
   "lastReleaseNotesSeen": "2.1.337",
-  "hasSeenAutoDefaultNotice": true
+  "hasSeenAutoDefaultNotice": true,
+  "feedbackSurveyState": {
+    "lastShownTime": 1796793138618
+  }
 }

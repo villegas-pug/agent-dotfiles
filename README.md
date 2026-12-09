@@ -161,7 +161,7 @@ Invócala con `/migrate-harness-artifacts` en OpenCode y Claude Code, o `$migrat
 
 Invoca `$prompt-augmenter` en Codex, `/prompt-augmenter` en OpenCode o `/prompt-augmenter` en Claude Code. La skill obtiene primero el prompt base y propone hasta tres criterios pertinentes en una sola pregunta: **Aplicar sugeridos / Ver catálogo / Seguir sin criterios**. Si ningún criterio aporta algo al pedido, ejecuta la solicitud sin abrir el selector.
 
-Por ejemplo, para «Corrige el cálculo de envío en el servicio compartido sin cambiar la pantalla del carrito», puede sugerir `reuse-analysis` para localizar otros consumidores y omitir los criterios de UI. Si ya sabes qué criterios quieres, indica sus nombres técnicos junto con la solicitud para saltar el selector, o pide ver el catálogo y elige por nombre o etiqueta. La skill lee **solo las referencias elegidas**, informa qué aplicará y ejecuta la solicitud respetando su alcance.
+Por ejemplo, para «Corrige el cálculo de envío en el servicio compartido sin cambiar la pantalla del carrito», puede sugerir «Ver dónde se usa» para localizar otros lugares que usan ese cálculo y omitir los criterios de UI. La pregunta y las opciones usan solo etiquetas en español; los identificadores internos quedan ocultos. Si ya sabes qué criterios quieres, indica sus etiquetas junto con la solicitud para saltar el selector, o pide ver el catálogo. La skill lee **solo las referencias elegidas**, informa qué aplicará y ejecuta la solicitud respetando su alcance.
 
 Para añadir un augmenter, crea `references/<nombre>.md` dentro de `prompt-augmenter` y una entrada en `SKILL.md`; copia el cambio a Codex para que ambas versiones queden idénticas. OpenCode y Claude Code ya comparten una sola fuente.
 
