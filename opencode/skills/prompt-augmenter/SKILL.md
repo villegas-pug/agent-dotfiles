@@ -7,66 +7,56 @@ description: Enriquece una solicitud base con uno o varios augmenters elegidos p
 
 El prompt base es siempre la intención principal. Los augmenters solo agregan criterios para cumplirla; no agregan funcionalidades ni sustituyen el objetivo. Las reglas y el flujo de selección son los mismos en Codex, OpenCode y Claude Code; solo cambia la herramienta de selección de cada arnés.
 
-## Catálogo para seleccionar
+## Flujo de selección
 
-Cada grupo tiene un nombre técnico (encabezado), un `header` corto y una pregunta en lenguaje llano; al usuario solo se le muestran el `header` y la pregunta. Cada augmenter se muestra con su etiqueta y descripción, y su nombre técnico entre paréntesis. Este índice **no contiene las instrucciones completas**: están en `references/<nombre>.md` y se leen únicamente después de la selección.
+1. **Obtén el prompt base primero.** Usa los argumentos de la invocación o la solicitud explícita del usuario. Distingue la tarea de los nombres técnicos indicados como selección. Si falta la tarea o no queda claro cuál es, pide solo el prompt base y espera; conserva las selecciones ya indicadas.
+2. **Respeta la elección directa.** Si el usuario indicó uno o más nombres técnicos, omite las sugerencias y pasa a la aplicación con esa selección. Si alguno es desconocido, muestra el catálogo y pide corregir u omitir solo los desconocidos antes de actuar; conserva los válidos. Si el usuario pide ver el catálogo, abre la selección manual. Si pide continuar sin criterios adicionales, pasa a la aplicación sin referencias.
+3. **Sugiere solo lo que aporte a esta tarea.** Usa el catálogo para identificar criterios según el objetivo, el entregable y las partes afectadas. Omite los que no apliquen, repitan otro criterio, ya estén cubiertos por el prompt o las reglas vigentes, o requieran ampliar el alcance. No hagas una investigación aparte para decidir qué sugerir. Si ningún criterio aportaría una diferencia concreta, continúa sin selector; si una ambigüedad impide cumplir el pedido, pregunta por esa decisión en lugar de mostrar opciones genéricas.
+4. **Haz una sola pregunta de selección contextual.** Incluye en el texto de la pregunta hasta tres criterios con su etiqueta, nombre técnico y una razón breve vinculada a la tarea. Ofrece estas opciones de selección única en el selector nativo (`AskUserQuestion` en Claude Code; selector de preguntas en Codex y OpenCode):
+   - **Aplicar sugeridos** — Aplica solo los criterios mostrados.
+   - **Ver catálogo** — Abre la selección manual.
+   - **Seguir sin criterios** — Ejecuta el prompt base con sus restricciones y las reglas vigentes.
+
+   Si no hay selector nativo, muestra las mismas opciones en la conversación y acepta sus etiquetas como respuesta. Cuenta solo respuestas enviadas, nunca opciones preseleccionadas. Si el usuario cancela durante cualquier selección, termina la invocación sin ejecutar la tarea.
+5. **Selección manual.** Muestra el catálogo agrupado, con etiquetas, nombres técnicos y descripciones breves. En una sola pregunta, pide los nombres o etiquetas que el usuario quiera aplicar, separados por comas, o acepta «Seguir sin criterios» o «Cancelar». También puedes aceptar nombres o etiquetas como respuesta libre al selector contextual. Aplica solo los criterios indicados; si hay valores desconocidos, conserva los válidos y pide corregir u omitir los desconocidos. Nunca interpretes la respuesta de selección como un nuevo prompt base.
+
+## Aplicación
+
+1. Lee **solo** los archivos `references/<nombre>.md` correspondientes a criterios elegidos. Si no hay criterios elegidos, pasa directamente a la solicitud base sin leer referencias.
+2. Compón conceptualmente el prompt base y las instrucciones elegidas, sin reescribir la intención ni duplicar exigencias equivalentes. Las reglas del arnés y del proyecto siguen vigentes. Si un criterio cambia el alcance o contradice lo pedido, no lo apliques en silencio: aclara la decisión antes de actuar. Ante un solapamiento que no cambie el objetivo, conserva el comportamiento existente y usa la interpretación más conservadora.
+3. Si hay criterios elegidos, informa brevemente «Aplicaré: ...» con solo los elegidos, como etiqueta (`nombre`). Ejecuta la solicitud con las herramientas y autorizaciones normales del arnés. En tareas de solo análisis no modifiques archivos. No ejecutes builds ni pruebas si las reglas del usuario o del proyecto exigen autorización previa.
+
+## Catálogo
+
+Usa el índice para sugerir criterios sin leer sus instrucciones completas. Muestra el catálogo completo solo para la selección manual o para corregir nombres desconocidos.
 
 ### Analysis
 
-- Header: `Revisar`
-- Pregunta: ¿Quieres que el agente **revise primero qué puede afectar** el cambio? Útil si no sabes qué podría romperse.
-
-- `impact-analysis` — **Ver qué se afecta**: Antes de cambiar, lista qué pantallas o funciones podrían cambiar también.
-- `reuse-analysis` — **Ver dónde se usa**: Busca otros lugares que usan lo mismo, para no romperlos.
-- `traceability` — **Seguir el dato**: Revisa el camino del dato: pantalla → servidor → base de datos, y de vuelta.
+- `impact-analysis` — **Ver qué se afecta**: Revisa los efectos indirectos de un cambio que podría afectar varios flujos o módulos.
+- `reuse-analysis` — **Ver dónde se usa**: Localiza otros consumidores si el cambio toca un elemento compartido.
+- `traceability` — **Seguir el dato**: Traza el recorrido del dato si el cambio atraviesa varias capas.
 
 ### Safety
 
-- Header: `Proteger`
-- Pregunta: ¿Quieres que **cuide lo que ya funciona** y no haga nada que no pediste?
-
-- `regression-safety` — **Proteger lo que funciona**: Revisa el código y propone pruebas para que lo de antes siga igual; no las ejecuta sin tu permiso.
-- `scope-guard` — **Solo lo pedido**: No agrega extras; si ve mejoras, te las comenta sin hacerlas.
+- `regression-safety` — **Proteger lo que funciona**: Identifica y reduce riesgos de regresión en flujos existentes que el cambio puede afectar.
+- `scope-guard` — **Solo lo pedido**: Refuerza un límite funcional estricto cuando hay mejoras cercanas que podrían ampliar el cambio.
 
 ### Behavior
 
-- Header: `Cambio chico`
-- Pregunta: ¿Quieres que **toque solo lo imprescindible** y deje el resto del código igual? Útil para arreglos puntuales.
-
-- `minimal-change` — **Cambio mínimo**: Resuelve con el cambio más pequeño posible.
-- `no-refactor` — **No reorganizar código**: No reescribe ni ordena código ajeno a tu pedido.
-- `preserve-existing-behavior` — **Todo lo demás igual**: Lo que no pediste cambiar sigue funcionando exactamente igual.
+- `minimal-change` — **Cambio mínimo**: Mantiene localizada la implementación de un arreglo puntual.
+- `no-refactor` — **No reorganizar código**: Excluye refactors ajenos al pedido cuando es fácil mezclar el cambio con una reorganización.
+- `preserve-existing-behavior` — **Todo lo demás igual**: Conserva los contratos de los consumidores cuando se modifica un comportamiento compartido.
 
 ### UI/UX
 
-- Header: `Pantallas`
-- Pregunta: ¿Tu pedido crea o cambia **pantallas, formularios o ventanas**? Elige cómo cuidarlas.
-
-- `design-consistency` — **Mismo estilo**: Usa los mismos colores, botones y estilos que el resto de tu app.
-- `accessibility` — **Usable por todos**: Se puede usar solo con teclado o con lector de pantalla, y los textos se leen bien.
-- `ui-states` — **Carga y errores**: Muestra qué pasa mientras carga, si no hay datos, si falla o si salió bien.
-- `responsive-layout` — **Celular y PC**: Se ve bien en celular, tablet y computadora, sin cortes.
-- `ui-polish` — **Acabado profesional**: Entrega la pantalla terminada y prolija, no una versión básica.
-- `reactive-ui` — **Cambios en vivo**: Los resultados se actualizan al instante mientras el usuario responde, sin botón «calcular».
-- `fixed-layout` — **Título y botones fijos**: El título y los botones siempre visibles; solo se desplaza el contenido del medio.
-
-## Flujo obligatorio
-
-1. Admite **uno o varios** nombres técnicos de cualquier grupo. Si el usuario ya los indicó, omite el selector y consérvalos sin pedir confirmación. Si no indicó ninguno, usa el selector nativo del arnés (`AskUserQuestion` en Claude Code; el selector de preguntas en Codex y OpenCode) así:
-   - **Grupos**: haz las cuatro preguntas de grupo, de selección única, en una sola llamada si el selector lo admite (si no, en llamadas consecutivas). Cada una ofrece:
-     - **No usar** — «Sigue sin este grupo.»
-     - **Sí, todos** — «Aplica: <etiquetas del grupo separadas por comas>.»
-     - **Elegir cuáles** — «Te pregunto uno por uno.»
-   - **Elegir cuáles**: solo para esos grupos, haz una pregunta por augmenter (su etiqueta como título y su descripción como texto) con las opciones **Sí, aplicar** y **No aplicar**, agrupando tantas preguntas por llamada como admita el selector (4 en `AskUserQuestion`). Si un grupo queda sin ninguno, cuenta como **No usar**.
-   - Si al terminar no hay ningún augmenter, ofrece **Volver a elegir** (repite las preguntas de grupo) o **Cancelar**.
-   - **Texto libre** (la opción «Other» o una respuesta escrita): acéptalo si coincide con nombres técnicos o etiquetas de ese grupo; si no, repite solo esa pregunta. Nunca lo tomes como prompt base.
-   - Cuenta solo respuestas enviadas, nunca opciones preseleccionadas por la interfaz. Si el usuario cancela el selector, termina sin aplicar augmenters. No infieras augmenters adicionales.
-   - Si no hay selector nativo, haz las mismas preguntas en la conversación y acepta las palabras de cada opción como respuesta; no uses listas numeradas.
-2. Obtén el prompt base de los argumentos de la invocación o del mensaje explícito del usuario. Si no existe o no queda claro qué parte es la solicitud, pídelo y espera la respuesta. No inventes ni ejecutes un prompt provisional.
-3. **Lee solo** los archivos `references/<nombre>.md` correspondientes a los nombres elegidos y existentes. No leas otros archivos de `references/`, aunque parezcan relacionados. Si hay un nombre desconocido, muéstrale el catálogo para corregirlo; no sustituyas nombres automáticamente.
-4. Compón conceptualmente el prompt base y las instrucciones seleccionadas, sin reescribir ni alterar la intención original. Evita duplicar exigencias equivalentes si hay solapamiento. Ante un conflicto, respeta la intención explícita, luego la seguridad y la preservación de comportamiento y finalmente la interpretación más conservadora. Si la combinación sigue siendo contradictoria, pide aclaración antes de actuar.
-5. Informa brevemente «Aplicaré: ...» con **solo** los elegidos, en la forma etiqueta (`nombre`); después ejecuta la solicitud enriquecida con las herramientas y autorizaciones normales del arnés. No te detengas tras mostrar un prompt reformulado. En tareas de solo análisis no modifiques archivos. No ejecutes builds ni pruebas si las reglas del usuario o del proyecto exigen autorización previa.
+- `design-consistency` — **Mismo estilo**: Reutiliza los componentes y el estilo de la app si se crean o modifican pantallas.
+- `accessibility` — **Usable por todos**: Cuida teclado, foco, semántica y contraste si el cambio afecta contenido o controles visibles.
+- `ui-states` — **Carga y errores**: Da retroalimentación pertinente si el flujo espera datos o acciones que pueden fallar.
+- `responsive-layout` — **Celular y PC**: Adapta el diseño si cambia la distribución en pantallas con varios tamaños soportados.
+- `ui-polish` — **Acabado profesional**: Cuida la jerarquía y el acabado si el pedido requiere crear o rediseñar una interfaz.
+- `reactive-ui` — **Cambios en vivo**: Actualiza resultados al cambiar la entrada; sugiérelo solo cuando esté en discusión cómo o cuándo recalcular.
+- `fixed-layout` — **Título y botones fijos**: Mantiene visibles título y acciones; sugiérelo solo cuando esté en discusión cómo se desplaza ese contenido.
 
 ## Extender el catálogo
 
-Para añadir un augmenter, crea `references/<nuevo-nombre>.md` con sus instrucciones complementarias y añade una línea con el formato `` `nombre` — **Etiqueta**: descripción `` en el grupo apropiado de este índice. La etiqueta tiene cuatro palabras o menos (cabe en una opción del selector) y la descripción es una frase en lenguaje llano que dice el resultado concreto; si un término técnico es inevitable, explícalo. Un `header` de grupo tiene 12 caracteres o menos. Mantén idénticas la skill y sus referencias en Codex y OpenCode; Claude Code comparte directamente la versión de OpenCode. Si un augmenter necesita herramientas, fases propias o entradas/salidas independientes, considera una skill aparte.
+Para añadir un augmenter, crea `references/<nuevo-nombre>.md` y agrega al grupo apropiado una línea con el formato `` `nombre` — **Etiqueta**: descripción ``. Usa una etiqueta de hasta cuatro palabras y una frase breve que indique qué aporta y cuándo es pertinente. Mantén idénticas la skill y sus referencias en Codex y OpenCode; Claude Code comparte la versión de OpenCode. Considera una skill aparte si el trabajo se solicita de forma independiente y tiene entradas, pasos y un entregable propios.

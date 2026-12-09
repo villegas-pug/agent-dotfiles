@@ -1,5 +1,5 @@
 {
-  "numStartups": 3,
+  "numStartups": 4,
   "theme": "dark-daltonized",
   "tipsHistory": {
     "artifact-publish-plan": 1,
@@ -167,8 +167,12 @@
     },
     "tengu_amber_lynx": false,
     "tengu_amber_moleskin": {
-      "1000000": {
+      "200000": {
         "repl": 0.15,
+        "sdk": 0.15
+      },
+      "1000000": {
+        "repl": 0.06,
         "sdk": 0.05
       },
       "default": {
@@ -219,7 +223,6 @@
     "tengu_ancient_backus": true,
     "tengu_ancient_hearth": false,
     "tengu_ashen_kelp": true,
-    "tengu_ashen_plover": "off",
     "tengu_async_snowglobe": false,
     "tengu_atomic_goblet": 0,
     "tengu_atomic_ocean": true,
@@ -262,6 +265,12 @@
         "sandboxNetwork": "on",
         "investigator": "on",
         "compactFabCheck": "on"
+      },
+      "modelByMainModel": {
+        "claude-sonnet-5-5": "claude-sonnet-5[1m]",
+        "claude-sonnet-5-5[1m]": "claude-sonnet-5[1m]",
+        "claude-opus-5-5": "claude-sonnet-5[1m]",
+        "claude-opus-5-5[1m]": "claude-sonnet-5[1m]"
       },
       "listHumanReplies": true
     },
@@ -377,6 +386,7 @@
     "tengu_calm_bear": false,
     "tengu_calm_canyon": 50,
     "tengu_calm_eagle": false,
+    "tengu_calm_fern": false,
     "tengu_calm_ferry": false,
     "tengu_calm_fountain": [],
     "tengu_calm_koala": false,
@@ -512,6 +522,7 @@
     "tengu_compiled_acorn": true,
     "tengu_compiled_harp": true,
     "tengu_composed_flamingo": false,
+    "tengu_composed_octopus": false,
     "tengu_composed_quail": true,
     "tengu_compressed_thimble": false,
     "tengu_concurrent_candle": false,
@@ -640,7 +651,7 @@
     "tengu_dune_wren": false,
     "tengu_dunwich_bell": false,
     "tengu_dynamic_duckling": true,
-    "tengu_dynamic_flurry": false,
+    "tengu_dynamic_flurry": true,
     "tengu_dynamic_snowglobe": true,
     "tengu_eager_fiddle": true,
     "tengu_eager_hare": false,
@@ -667,9 +678,8 @@
     "tengu_enchanted_leaf": 0,
     "tengu_enchanted_pond": false,
     "tengu_enchanted_willow": 0,
-    "tengu_enumerated_snowflake": false,
+    "tengu_enumerated_snowflake": true,
     "tengu_ethereal_nova": false,
-    "tengu_ethereal_ripple": false,
     "tengu_ethereal_snail": true,
     "tengu_event_loop_stall": true,
     "tengu_event_sampling_config": {
@@ -709,7 +719,7 @@
     },
     "tengu_event_watchdog_default_on": true,
     "tengu_eventual_beacon": false,
-    "tengu_eventual_flute": true,
+    "tengu_eventual_flute": false,
     "tengu_eventual_neumann": true,
     "tengu_eventual_planet": true,
     "tengu_expressive_church": true,
@@ -750,7 +760,7 @@
       "probability": 0.5
     },
     "tengu_fizzy_grove": false,
-    "tengu_fizzy_panda": true,
+    "tengu_fizzy_panda": false,
     "tengu_fizzy_papert": "off",
     "tengu_fizzy_petal": true,
     "tengu_fizzy_spring": false,
@@ -790,6 +800,7 @@
     "tengu_foamy_newell": true,
     "tengu_foamy_orbit": true,
     "tengu_foamy_pond": false,
+    "tengu_foamy_riddle": false,
     "tengu_foamy_sedgewick": false,
     "tengu_foamy_treehouse": false,
     "tengu_frolicking_frost": true,
@@ -808,7 +819,7 @@
     "tengu_gentle_comet": "off",
     "tengu_gentle_cupcake": false,
     "tengu_gentle_dream": true,
-    "tengu_gentle_frost": true,
+    "tengu_gentle_frost": false,
     "tengu_gentle_grove": true,
     "tengu_gentle_hammock": true,
     "tengu_gentle_lantern": "off",
@@ -846,7 +857,7 @@
         "cloudAsWarning": true
       }
     },
-    "tengu_glimmering_firefly": false,
+    "tengu_glimmering_firefly": true,
     "tengu_glimmering_glade": true,
     "tengu_glimmering_oasis": false,
     "tengu_glimmering_pizza": false,
@@ -891,7 +902,6 @@
     "tengu_groovy_cook": {},
     "tengu_groovy_eclipse": true,
     "tengu_gypsum_kite": true,
-    "tengu_happy_axolotl": true,
     "tengu_happy_ocean": false,
     "tengu_happy_tarjan": true,
     "tengu_happy_thimble": true,
@@ -997,7 +1007,9 @@
     "tengu_import": true,
     "tengu_indexed_ladybug": false,
     "tengu_inked_lantern": false,
-    "tengu_iridescent_coral": false,
+    "tengu_iridescent_coral": [
+      "claude-fable-5-2"
+    ],
     "tengu_iridescent_crystal": false,
     "tengu_iridescent_gem": 0.01,
     "tengu_iridescent_nest": false,
@@ -1032,7 +1044,7 @@
     "tengu_jolly_aurora": false,
     "tengu_jolly_bee": 120,
     "tengu_jolly_dewdrop": true,
-    "tengu_jolly_journal": true,
+    "tengu_jolly_journal": false,
     "tengu_jolly_quilt": true,
     "tengu_jolly_sprout": true,
     "tengu_jolly_teapot": false,
@@ -1068,7 +1080,7 @@
     "tengu_keen_lantern": true,
     "tengu_keen_pudding": 58720256,
     "tengu_keen_snail": false,
-    "tengu_keen_willow": false,
+    "tengu_keen_willow": true,
     "tengu_kestrel_arch": "OFF",
     "tengu_kestrel_moor": false,
     "tengu_keybinding_customization_release": true,
@@ -1139,14 +1151,13 @@
     "tengu_lovely_orbit": false,
     "tengu_lovely_quail": false,
     "tengu_lovely_rain": true,
-    "tengu_lovely_rivest": true,
     "tengu_lovely_umbrella": false,
     "tengu_loyal_otter": true,
     "tengu_lucid_anchor": true,
     "tengu_lucid_bittern": false,
     "tengu_lucky_brooks": false,
-    "tengu_lucky_dusk": false,
-    "tengu_lucky_forest": true,
+    "tengu_lucky_dusk": true,
+    "tengu_lucky_forest": false,
     "tengu_lucky_nebula": true,
     "tengu_lucky_quill": true,
     "tengu_lumen_thicket_q7": false,
@@ -1263,7 +1274,7 @@
     "tengu_memoized_turtle": 100,
     "tengu_memoized_wreath": false,
     "tengu_mended_kite": false,
-    "tengu_mended_ribbon": false,
+    "tengu_mended_ribbon": true,
     "tengu_merry_floyd": true,
     "tengu_merry_hanrahan": true,
     "tengu_merry_kite": 1,
@@ -1311,7 +1322,7 @@
     "tengu_mossy_ferry": true,
     "tengu_mossy_gable": false,
     "tengu_mossy_gray": true,
-    "tengu_mossy_lake": "off",
+    "tengu_mossy_lake": "on",
     "tengu_mossy_lantern": true,
     "tengu_mossy_melody": true,
     "tengu_mossy_planet": {
@@ -1335,8 +1346,14 @@
     "tengu_nifty_cupcake": false,
     "tengu_nifty_finch": true,
     "tengu_nifty_lemur": {
-      "enabled": false,
-      "version": 0
+      "enabled": true,
+      "version": 1,
+      "autoContinue": true,
+      "label": "Reset your session limit now",
+      "noticeLine": "/limit-reset to reset your session limit now · uses weekly limit · 1/week",
+      "spentLine": "Weekly reset used · available again {date}",
+      "successLine": "Session limit reset · next reset available {date} · your weekly limit still applies",
+      "unavailableLine": "Couldn't reset your session limit right now · try again in a moment"
     },
     "tengu_nifty_petal": false,
     "tengu_nifty_prism": true,
@@ -1346,6 +1363,7 @@
     "tengu_nimble_osprey": false,
     "tengu_noble_dove": {},
     "tengu_noble_piglet": null,
+    "tengu_noble_pine": false,
     "tengu_noble_spring": false,
     "tengu_noble_sundae": 0,
     "tengu_noble_twilight": [],
@@ -1388,7 +1406,7 @@
     },
     "tengu_osprey_lantern": false,
     "tengu_otk_slot_v1": false,
-    "tengu_pale_juniper": 16,
+    "tengu_pale_juniper": 1,
     "tengu_parallel_lantern": null,
     "tengu_parchment_fern": false,
     "tengu_parsed_creek": false,
@@ -1403,7 +1421,7 @@
     "tengu_patient_meteor": false,
     "tengu_patient_raccoon": true,
     "tengu_peaceful_lemur": true,
-    "tengu_peaceful_valiant": false,
+    "tengu_peaceful_valiant": true,
     "tengu_peaceful_wigderson": false,
     "tengu_peaceful_wren": false,
     "tengu_pebble_brook": false,
@@ -1444,8 +1462,8 @@
     "tengu_plan_artifact": false,
     "tengu_plank_river_frost": "user_intent",
     "tengu_playful_river": true,
-    "tengu_playful_shannon": "on",
-    "tengu_playful_sifakis": false,
+    "tengu_playful_shannon": "off",
+    "tengu_playful_sifakis": true,
     "tengu_playful_stroustrup": "off",
     "tengu_playful_tarjan": false,
     "tengu_playful_ullman": false,
@@ -1483,8 +1501,7 @@
         "agent_classifier",
         "prompt_suggestion",
         "away_summary",
-        "extract_memories",
-        "side_question"
+        "extract_memories"
       ]
     },
     "tengu_prompt_cache_diagnostics": true,
@@ -1507,7 +1524,7 @@
     "tengu_quiet_almanac": true,
     "tengu_quiet_badger": true,
     "tengu_quiet_basalt_echo": false,
-    "tengu_quiet_dolphin": false,
+    "tengu_quiet_dolphin": true,
     "tengu_quiet_ember": false,
     "tengu_quiet_harbor": false,
     "tengu_quiet_heron": true,
@@ -1515,7 +1532,7 @@
     "tengu_quiet_kestrel": false,
     "tengu_quiet_lantern": true,
     "tengu_quiet_larkspur": true,
-    "tengu_quiet_lerdorf": false,
+    "tengu_quiet_lerdorf": true,
     "tengu_quiet_locket": true,
     "tengu_quiet_pike": false,
     "tengu_quiet_postmark": true,
@@ -1628,11 +1645,9 @@
     "tengu_saddle_lantern": true,
     "tengu_saffron_anchor": true,
     "tengu_saffron_credits_only_tiers": [
-      "enterprise",
-      "pro",
-      "max"
+      "enterprise"
     ],
-    "tengu_saffron_ladder": null,
+    "tengu_saffron_ladder": true,
     "tengu_saffron_lattice": {
       "enabled": true,
       "planLimitsEndDate": "2026-07-20T07:00:00Z",
@@ -1704,7 +1719,7 @@
     "tengu_sharded_snowflake": false,
     "tengu_shimmering_acorn": false,
     "tengu_shimmering_firefly": false,
-    "tengu_shimmying_grove": false,
+    "tengu_shimmying_grove": true,
     "tengu_shimmying_plum": false,
     "tengu_shimmying_stardust": false,
     "tengu_shining_fractals": false,
@@ -1717,7 +1732,7 @@
     "tengu_silk_almanac": false,
     "tengu_silk_hinge": false,
     "tengu_silly_glacier": false,
-    "tengu_silly_owl": false,
+    "tengu_silly_owl": true,
     "tengu_silly_pie": false,
     "tengu_silly_waterfall": true,
     "tengu_skills_dashboard_enabled": false,
@@ -1814,7 +1829,7 @@
     "tengu_sorrel_trellis_tenon": false,
     "tengu_sorted_hippo": null,
     "tengu_sorted_hopper": false,
-    "tengu_sorted_otter": true,
+    "tengu_sorted_otter": false,
     "tengu_sorted_sunrise": true,
     "tengu_sorted_wand": 350,
     "tengu_sorted_willow": true,
@@ -1837,6 +1852,7 @@
     "tengu_squishy_deer": true,
     "tengu_squishy_pearl": true,
     "tengu_squishy_prism": false,
+    "tengu_staged_clover": 240,
     "tengu_staged_storm": true,
     "tengu_staged_waffle": "off",
     "tengu_starry_breeze": 0,
@@ -1871,7 +1887,7 @@
     "tengu_steady_locket": false,
     "tengu_steady_marshmallow": false,
     "tengu_steady_mitten": true,
-    "tengu_steady_otter": 0,
+    "tengu_steady_otter": 30,
     "tengu_steady_panda": true,
     "tengu_steady_plum": {
       "title": "Use {model} at {to} effort by default?",
@@ -1927,7 +1943,7 @@
     "tengu_sunny_deer": false,
     "tengu_sunny_dewdrop": true,
     "tengu_sunny_locket": {
-      "mode": "compact_on_return"
+      "mode": "compact"
     },
     "tengu_sunny_mountain": true,
     "tengu_surreal_dali": true,
@@ -1959,7 +1975,7 @@
     "tengu_swirling_deer": true,
     "tengu_swirling_kazoo": true,
     "tengu_swirling_seahorse": 0,
-    "tengu_swirling_spark": "off",
+    "tengu_swirling_spark": "on",
     "tengu_swirling_squid": false,
     "tengu_synchronous_bunny": true,
     "tengu_synthetic_fog": 4259840,
@@ -2020,8 +2036,15 @@
     "tengu_tips_booping": false,
     "tengu_toasty_beacon": true,
     "tengu_toasty_breeze": {
-      "enabled": false,
-      "version": 0
+      "enabled": true,
+      "version": 3,
+      "label": "Continue now at lower priority",
+      "noticeLine": "/low-priority to continue now at lower priority · uses your weekly limit",
+      "statusLine": "Lower priority until {reset}",
+      "allowanceNote": "{percent} allowance left",
+      "cooloffMinutes": 10,
+      "waitBanner": "Working at lower priority · waiting for capacity",
+      "budgetExhaustedCopy": "You've used this week's lower-priority allowance"
     },
     "tengu_toasty_floyd": 0,
     "tengu_toasty_oasis": false,
@@ -2060,7 +2083,7 @@
     "tengu_twinkling_marble": false,
     "tengu_twinkling_swan": 60000,
     "tengu_twinkling_thunder": true,
-    "tengu_twinkly_brook": true,
+    "tengu_twinkly_brook": false,
     "tengu_twinkly_island": false,
     "tengu_twinkly_moler": true,
     "tengu_twinkly_prism": false,
@@ -2083,7 +2106,7 @@
       "startup_tip": true
     },
     "tengu_ultrareview_git_init_recovery_enabled": false,
-    "tengu_umber_kestrel": false,
+    "tengu_umber_kestrel": true,
     "tengu_umber_lattice": true,
     "tengu_umber_petrel": false,
     "tengu_umber_sluice": true,
@@ -2104,7 +2127,6 @@
     "tengu_valiant_rain": true,
     "tengu_validated_clover": false,
     "tengu_validated_scroll": false,
-    "tengu_validated_seal": false,
     "tengu_vast_fog": false,
     "tengu_vast_jellyfish": false,
     "tengu_vast_otter": true,
@@ -2120,19 +2142,19 @@
     "tengu_velvet_gannet": true,
     "tengu_velvet_globe": true,
     "tengu_velvet_hammer": false,
-    "tengu_velvet_hammer_fable_5": false,
+    "tengu_velvet_hammer_fable_5": true,
     "tengu_velvet_hammer_falcon": false,
     "tengu_velvet_hammer_haiku": false,
-    "tengu_velvet_hammer_haiku_4_5": false,
-    "tengu_velvet_hammer_mythos_5": false,
+    "tengu_velvet_hammer_haiku_4_5": true,
+    "tengu_velvet_hammer_mythos_5": true,
     "tengu_velvet_hammer_opus": false,
     "tengu_velvet_hammer_opus_4_6": false,
-    "tengu_velvet_hammer_opus_4_7": false,
+    "tengu_velvet_hammer_opus_4_7": true,
     "tengu_velvet_hammer_opus_4_8": true,
     "tengu_velvet_hammer_sonnet": false,
     "tengu_velvet_hammer_sonnet_4_5": false,
-    "tengu_velvet_hammer_sonnet_4_6": false,
-    "tengu_velvet_hammer_sonnet_5": false,
+    "tengu_velvet_hammer_sonnet_4_6": true,
+    "tengu_velvet_hammer_sonnet_5": true,
     "tengu_velvet_harbor": false,
     "tengu_velvet_harbor_owl": "off",
     "tengu_velvet_ibis": {},
@@ -2161,7 +2183,6 @@
     "tengu_velvety_finch": false,
     "tengu_velvety_kay": true,
     "tengu_velvety_leaf": true,
-    "tengu_velvety_melody": false,
     "tengu_velvety_orbit": false,
     "tengu_velvety_ripple": false,
     "tengu_velvety_robin": false,
@@ -2298,12 +2319,12 @@
     "tengu_witty_journal": false,
     "tengu_witty_meteor": false,
     "tengu_witty_mist": false,
+    "tengu_witty_octopus": true,
     "tengu_witty_starlight": "off",
     "tengu_wobbly_coral": false,
     "tengu_wobbly_dahl": false,
     "tengu_wobbly_dewdrop": false,
     "tengu_wobbly_goblet": 0,
-    "tengu_wobbly_orbit": false,
     "tengu_wobbly_petal": {
       "sessionModelFamilies": [
         "sonnet",
@@ -2312,7 +2333,7 @@
         "fable",
         "other"
       ],
-      "sdkHosts": true
+      "sdkHosts": false
     },
     "tengu_wobbly_zephyr": false,
     "tengu_wondrous_acorn": {
@@ -2330,7 +2351,7 @@
     "tengu_woolen_sparrow": false,
     "tengu_woolly_blanket": false,
     "tengu_woolly_blossom": false,
-    "tengu_woolly_cerf": false,
+    "tengu_woolly_cerf": true,
     "tengu_woolly_forest": true,
     "tengu_woolly_glacier": false,
     "tengu_woolly_kettle": false,
@@ -2362,7 +2383,7 @@
     "tengu_zippy_harbor": false,
     "tengu_zippy_parasol": false,
     "tengu_zippy_piglet": true,
-    "tengu_zippy_pine": true,
+    "tengu_zippy_pine": false,
     "tengu_zippy_snowglobe": true,
     "tengu_zippy_sparrow": false
   },
@@ -2391,40 +2412,51 @@
       "hasClaudeMdExternalIncludesWarningShown": false,
       "lastGracefulShutdown": false,
       "lastVersionBase": "2.1.337",
-      "lastCost": 0.43237970000000003,
-      "lastAPIDuration": 64848,
-      "lastAPIDurationWithoutRetries": 64815,
-      "lastToolDuration": 20000,
-      "lastDuration": 33031814,
-      "lastStartTime": 1796683153393,
-      "lastLinesAdded": 47,
-      "lastLinesRemoved": 2,
-      "lastTotalInputTokens": 994,
-      "lastTotalOutputTokens": 7868,
-      "lastTotalCacheCreationInputTokens": 67824,
-      "lastTotalCacheReadInputTokens": 821200,
+      "lastCost": 2.148358375,
+      "lastAPIDuration": 345732,
+      "lastAPIDurationWithoutRetries": 345650,
+      "lastToolDuration": 230848,
+      "lastDuration": 1914576,
+      "lastStartTime": 1796779881013,
+      "lastLinesAdded": 173,
+      "lastLinesRemoved": 10,
+      "lastTotalInputTokens": 276935,
+      "lastTotalOutputTokens": 51323,
+      "lastTotalCacheCreationInputTokens": 224645,
+      "lastTotalCacheReadInputTokens": 2961897,
       "lastTotalWebSearchRequests": 0,
       "lastModelUsage": {
-        "claude-sonnet-5-5": {
-          "inputTokens": 182,
-          "outputTokens": 7851,
-          "thinkingTokens": 1502,
-          "cacheReadInputTokens": 821200,
-          "cacheCreationInputTokens": 67824,
-          "webSearchRequests": 0,
-          "costUSD": 0.43229000000000006
-        },
         "claude-haiku-5-5": {
-          "inputTokens": 812,
-          "outputTokens": 17,
-          "thinkingTokens": 0,
-          "cacheReadInputTokens": 0,
-          "cacheCreationInputTokens": 0,
+          "inputTokens": 193711,
+          "outputTokens": 24826,
+          "thinkingTokens": 13788,
+          "cacheReadInputTokens": 286435,
+          "cacheCreationInputTokens": 72425,
           "webSearchRequests": 0,
-          "costUSD": 0.00008970000000000001
+          "costUSD": 0.043701575000000006
+        },
+        "claude-opus-5-5": {
+          "inputTokens": 82474,
+          "outputTokens": 19130,
+          "thinkingTokens": 4962,
+          "cacheReadInputTokens": 1569676,
+          "cacheCreationInputTokens": 71851,
+          "webSearchRequests": 0,
+          "costUSD": 1.5974322
+        },
+        "claude-sonnet-5-5": {
+          "inputTokens": 750,
+          "outputTokens": 7367,
+          "thinkingTokens": 417,
+          "cacheReadInputTokens": 1105786,
+          "cacheCreationInputTokens": 80369,
+          "webSearchRequests": 0,
+          "costUSD": 0.5072246
         }
       },
-      "lastSessionId": "a809f3cf-73a8-40aa-b570-016b58f20227"
+      "lastSessionId": "654ad4b6-1f10-4cb1-8b98-ccd9dccfe62c",
+      "lastFpsAverage": 1.35,
+      "lastFpsLow1Pct": 378.67
     },
     "F:/work-space/siger-app": {
       "allowedTools": [],
@@ -2579,9 +2611,9 @@
   },
   "pluginUsage": {
     "codex@openai-codex": {
-      "usageCount": 19,
-      "lastUsedAt": 1796781599932,
-      "lastUsedNumStartups": 3
+      "usageCount": 21,
+      "lastUsedAt": 1796781804661,
+      "lastUsedNumStartups": 4
     },
     "anthropic-skills@inline": {
       "usageCount": 0,
@@ -2609,9 +2641,9 @@
       "lastUsedNumStartups": 0
     },
     "postman@claude-plugins-official": {
-      "usageCount": 2,
-      "lastUsedAt": 1796779881355,
-      "lastUsedNumStartups": 3
+      "usageCount": 3,
+      "lastUsedAt": 1796781804661,
+      "lastUsedNumStartups": 4
     },
     "cc-plugin-agents-md@builtin": {
       "usageCount": 0,
@@ -2679,13 +2711,15 @@
   "machineID": "5c14d4ddf4b660af72889a3eca038a8238397009a969483673895f76c644aa5b",
   "cachedExperimentFeatures": [
     "tengu_amber_prism",
-    "tengu_cowork_chrome_automode_default",
+    "tengu_drifting_nova",
     "tengu_flint_harbor",
+    "tengu_floofy_sketch",
     "tengu_harmonic_scone",
     "tengu_linear_taco",
     "tengu_mcp_subagent_prompt",
     "tengu_plank_river_frost",
     "tengu_radiant_fox",
+    "tengu_sparkling_turtle",
     "tengu_swift_lynx",
     "tengu_ultrareview_awareness"
   ],
@@ -2695,13 +2729,18 @@
       "variationId": 0,
       "value": false
     },
-    "tengu_cowork_chrome_automode_default": {
-      "experimentId": "cowork_chrome_automode_default_experiment_cli",
-      "variationId": 1,
-      "value": true
+    "tengu_drifting_nova": {
+      "experimentId": "tengu_drifting_nova_experiment",
+      "variationId": 0,
+      "value": false
     },
     "tengu_flint_harbor": {
       "experimentId": "tengu_flint_harbor",
+      "variationId": 0,
+      "value": false
+    },
+    "tengu_floofy_sketch": {
+      "experimentId": "tengu_floofy_sketch_experiment",
       "variationId": 0,
       "value": false
     },
@@ -2733,6 +2772,11 @@
       "experimentId": "tengu_radiant_fox_experiment",
       "variationId": 1,
       "value": true
+    },
+    "tengu_sparkling_turtle": {
+      "experimentId": "tengu_sparkling_turtle_experiment",
+      "variationId": 0,
+      "value": false
     },
     "tengu_swift_lynx": {
       "experimentId": "cai_giggly_dream",
@@ -2770,7 +2814,7 @@
       }
     }
   },
-  "cachedFeatureFlagsAt": 1796781466999,
+  "cachedFeatureFlagsAt": 1796786009972,
   "cachedGrowthBookFeatures": {
     "bot_protected_tengu_compressed_zephyr": false,
     "bot_protected_tengu_ethereal_honey": "all_shell",
@@ -2923,8 +2967,12 @@
     },
     "tengu_amber_lynx": false,
     "tengu_amber_moleskin": {
-      "1000000": {
+      "200000": {
         "repl": 0.15,
+        "sdk": 0.15
+      },
+      "1000000": {
+        "repl": 0.06,
         "sdk": 0.05
       },
       "default": {
@@ -2975,7 +3023,6 @@
     "tengu_ancient_backus": true,
     "tengu_ancient_hearth": false,
     "tengu_ashen_kelp": true,
-    "tengu_ashen_plover": "off",
     "tengu_async_snowglobe": false,
     "tengu_atomic_goblet": 0,
     "tengu_atomic_ocean": true,
@@ -3018,6 +3065,12 @@
         "sandboxNetwork": "on",
         "investigator": "on",
         "compactFabCheck": "on"
+      },
+      "modelByMainModel": {
+        "claude-sonnet-5-5": "claude-sonnet-5[1m]",
+        "claude-sonnet-5-5[1m]": "claude-sonnet-5[1m]",
+        "claude-opus-5-5": "claude-sonnet-5[1m]",
+        "claude-opus-5-5[1m]": "claude-sonnet-5[1m]"
       },
       "listHumanReplies": true
     },
@@ -3133,6 +3186,7 @@
     "tengu_calm_bear": false,
     "tengu_calm_canyon": 50,
     "tengu_calm_eagle": false,
+    "tengu_calm_fern": false,
     "tengu_calm_ferry": false,
     "tengu_calm_fountain": [],
     "tengu_calm_koala": false,
@@ -3268,6 +3322,7 @@
     "tengu_compiled_acorn": true,
     "tengu_compiled_harp": true,
     "tengu_composed_flamingo": false,
+    "tengu_composed_octopus": false,
     "tengu_composed_quail": true,
     "tengu_compressed_thimble": false,
     "tengu_concurrent_candle": false,
@@ -3396,7 +3451,7 @@
     "tengu_dune_wren": false,
     "tengu_dunwich_bell": false,
     "tengu_dynamic_duckling": true,
-    "tengu_dynamic_flurry": false,
+    "tengu_dynamic_flurry": true,
     "tengu_dynamic_snowglobe": true,
     "tengu_eager_fiddle": true,
     "tengu_eager_hare": false,
@@ -3423,9 +3478,8 @@
     "tengu_enchanted_leaf": 0,
     "tengu_enchanted_pond": false,
     "tengu_enchanted_willow": 0,
-    "tengu_enumerated_snowflake": false,
+    "tengu_enumerated_snowflake": true,
     "tengu_ethereal_nova": false,
-    "tengu_ethereal_ripple": false,
     "tengu_ethereal_snail": true,
     "tengu_event_loop_stall": true,
     "tengu_event_sampling_config": {
@@ -3465,7 +3519,7 @@
     },
     "tengu_event_watchdog_default_on": true,
     "tengu_eventual_beacon": false,
-    "tengu_eventual_flute": true,
+    "tengu_eventual_flute": false,
     "tengu_eventual_neumann": true,
     "tengu_eventual_planet": true,
     "tengu_expressive_church": true,
@@ -3506,7 +3560,7 @@
       "probability": 0.5
     },
     "tengu_fizzy_grove": false,
-    "tengu_fizzy_panda": true,
+    "tengu_fizzy_panda": false,
     "tengu_fizzy_papert": "off",
     "tengu_fizzy_petal": true,
     "tengu_fizzy_spring": false,
@@ -3546,6 +3600,7 @@
     "tengu_foamy_newell": true,
     "tengu_foamy_orbit": true,
     "tengu_foamy_pond": false,
+    "tengu_foamy_riddle": false,
     "tengu_foamy_sedgewick": false,
     "tengu_foamy_treehouse": false,
     "tengu_frolicking_frost": true,
@@ -3564,7 +3619,7 @@
     "tengu_gentle_comet": "off",
     "tengu_gentle_cupcake": false,
     "tengu_gentle_dream": true,
-    "tengu_gentle_frost": true,
+    "tengu_gentle_frost": false,
     "tengu_gentle_grove": true,
     "tengu_gentle_hammock": true,
     "tengu_gentle_lantern": "off",
@@ -3602,7 +3657,7 @@
         "cloudAsWarning": true
       }
     },
-    "tengu_glimmering_firefly": false,
+    "tengu_glimmering_firefly": true,
     "tengu_glimmering_glade": true,
     "tengu_glimmering_oasis": false,
     "tengu_glimmering_pizza": false,
@@ -3647,7 +3702,6 @@
     "tengu_groovy_cook": {},
     "tengu_groovy_eclipse": true,
     "tengu_gypsum_kite": true,
-    "tengu_happy_axolotl": true,
     "tengu_happy_ocean": false,
     "tengu_happy_tarjan": true,
     "tengu_happy_thimble": true,
@@ -3753,7 +3807,9 @@
     "tengu_import": true,
     "tengu_indexed_ladybug": false,
     "tengu_inked_lantern": false,
-    "tengu_iridescent_coral": false,
+    "tengu_iridescent_coral": [
+      "claude-fable-5-2"
+    ],
     "tengu_iridescent_crystal": false,
     "tengu_iridescent_gem": 0.01,
     "tengu_iridescent_nest": false,
@@ -3788,7 +3844,7 @@
     "tengu_jolly_aurora": false,
     "tengu_jolly_bee": 120,
     "tengu_jolly_dewdrop": true,
-    "tengu_jolly_journal": true,
+    "tengu_jolly_journal": false,
     "tengu_jolly_quilt": true,
     "tengu_jolly_sprout": true,
     "tengu_jolly_teapot": false,
@@ -3824,7 +3880,7 @@
     "tengu_keen_lantern": true,
     "tengu_keen_pudding": 58720256,
     "tengu_keen_snail": false,
-    "tengu_keen_willow": false,
+    "tengu_keen_willow": true,
     "tengu_kestrel_arch": "OFF",
     "tengu_kestrel_moor": false,
     "tengu_keybinding_customization_release": true,
@@ -3895,14 +3951,13 @@
     "tengu_lovely_orbit": false,
     "tengu_lovely_quail": false,
     "tengu_lovely_rain": true,
-    "tengu_lovely_rivest": true,
     "tengu_lovely_umbrella": false,
     "tengu_loyal_otter": true,
     "tengu_lucid_anchor": true,
     "tengu_lucid_bittern": false,
     "tengu_lucky_brooks": false,
-    "tengu_lucky_dusk": false,
-    "tengu_lucky_forest": true,
+    "tengu_lucky_dusk": true,
+    "tengu_lucky_forest": false,
     "tengu_lucky_nebula": true,
     "tengu_lucky_quill": true,
     "tengu_lumen_thicket_q7": false,
@@ -4019,7 +4074,7 @@
     "tengu_memoized_turtle": 100,
     "tengu_memoized_wreath": false,
     "tengu_mended_kite": false,
-    "tengu_mended_ribbon": false,
+    "tengu_mended_ribbon": true,
     "tengu_merry_floyd": true,
     "tengu_merry_hanrahan": true,
     "tengu_merry_kite": 1,
@@ -4067,7 +4122,7 @@
     "tengu_mossy_ferry": true,
     "tengu_mossy_gable": false,
     "tengu_mossy_gray": true,
-    "tengu_mossy_lake": "off",
+    "tengu_mossy_lake": "on",
     "tengu_mossy_lantern": true,
     "tengu_mossy_melody": true,
     "tengu_mossy_planet": {
@@ -4091,8 +4146,14 @@
     "tengu_nifty_cupcake": false,
     "tengu_nifty_finch": true,
     "tengu_nifty_lemur": {
-      "enabled": false,
-      "version": 0
+      "enabled": true,
+      "version": 1,
+      "autoContinue": true,
+      "label": "Reset your session limit now",
+      "noticeLine": "/limit-reset to reset your session limit now · uses weekly limit · 1/week",
+      "spentLine": "Weekly reset used · available again {date}",
+      "successLine": "Session limit reset · next reset available {date} · your weekly limit still applies",
+      "unavailableLine": "Couldn't reset your session limit right now · try again in a moment"
     },
     "tengu_nifty_petal": false,
     "tengu_nifty_prism": true,
@@ -4102,6 +4163,7 @@
     "tengu_nimble_osprey": false,
     "tengu_noble_dove": {},
     "tengu_noble_piglet": null,
+    "tengu_noble_pine": false,
     "tengu_noble_spring": false,
     "tengu_noble_sundae": 0,
     "tengu_noble_twilight": [],
@@ -4144,7 +4206,7 @@
     },
     "tengu_osprey_lantern": false,
     "tengu_otk_slot_v1": false,
-    "tengu_pale_juniper": 16,
+    "tengu_pale_juniper": 1,
     "tengu_parallel_lantern": null,
     "tengu_parchment_fern": false,
     "tengu_parsed_creek": false,
@@ -4159,7 +4221,7 @@
     "tengu_patient_meteor": false,
     "tengu_patient_raccoon": true,
     "tengu_peaceful_lemur": true,
-    "tengu_peaceful_valiant": false,
+    "tengu_peaceful_valiant": true,
     "tengu_peaceful_wigderson": false,
     "tengu_peaceful_wren": false,
     "tengu_pebble_brook": false,
@@ -4200,8 +4262,8 @@
     "tengu_plan_artifact": false,
     "tengu_plank_river_frost": "user_intent",
     "tengu_playful_river": true,
-    "tengu_playful_shannon": "on",
-    "tengu_playful_sifakis": false,
+    "tengu_playful_shannon": "off",
+    "tengu_playful_sifakis": true,
     "tengu_playful_stroustrup": "off",
     "tengu_playful_tarjan": false,
     "tengu_playful_ullman": false,
@@ -4239,8 +4301,7 @@
         "agent_classifier",
         "prompt_suggestion",
         "away_summary",
-        "extract_memories",
-        "side_question"
+        "extract_memories"
       ]
     },
     "tengu_prompt_cache_diagnostics": true,
@@ -4263,7 +4324,7 @@
     "tengu_quiet_almanac": true,
     "tengu_quiet_badger": true,
     "tengu_quiet_basalt_echo": false,
-    "tengu_quiet_dolphin": false,
+    "tengu_quiet_dolphin": true,
     "tengu_quiet_ember": false,
     "tengu_quiet_harbor": false,
     "tengu_quiet_heron": true,
@@ -4271,7 +4332,7 @@
     "tengu_quiet_kestrel": false,
     "tengu_quiet_lantern": true,
     "tengu_quiet_larkspur": true,
-    "tengu_quiet_lerdorf": false,
+    "tengu_quiet_lerdorf": true,
     "tengu_quiet_locket": true,
     "tengu_quiet_pike": false,
     "tengu_quiet_postmark": true,
@@ -4384,11 +4445,9 @@
     "tengu_saddle_lantern": true,
     "tengu_saffron_anchor": true,
     "tengu_saffron_credits_only_tiers": [
-      "enterprise",
-      "pro",
-      "max"
+      "enterprise"
     ],
-    "tengu_saffron_ladder": null,
+    "tengu_saffron_ladder": true,
     "tengu_saffron_lattice": {
       "enabled": true,
       "planLimitsEndDate": "2026-07-20T07:00:00Z",
@@ -4460,7 +4519,7 @@
     "tengu_sharded_snowflake": false,
     "tengu_shimmering_acorn": false,
     "tengu_shimmering_firefly": false,
-    "tengu_shimmying_grove": false,
+    "tengu_shimmying_grove": true,
     "tengu_shimmying_plum": false,
     "tengu_shimmying_stardust": false,
     "tengu_shining_fractals": false,
@@ -4473,7 +4532,7 @@
     "tengu_silk_almanac": false,
     "tengu_silk_hinge": false,
     "tengu_silly_glacier": false,
-    "tengu_silly_owl": false,
+    "tengu_silly_owl": true,
     "tengu_silly_pie": false,
     "tengu_silly_waterfall": true,
     "tengu_skills_dashboard_enabled": false,
@@ -4570,7 +4629,7 @@
     "tengu_sorrel_trellis_tenon": false,
     "tengu_sorted_hippo": null,
     "tengu_sorted_hopper": false,
-    "tengu_sorted_otter": true,
+    "tengu_sorted_otter": false,
     "tengu_sorted_sunrise": true,
     "tengu_sorted_wand": 350,
     "tengu_sorted_willow": true,
@@ -4593,6 +4652,7 @@
     "tengu_squishy_deer": true,
     "tengu_squishy_pearl": true,
     "tengu_squishy_prism": false,
+    "tengu_staged_clover": 240,
     "tengu_staged_storm": true,
     "tengu_staged_waffle": "off",
     "tengu_starry_breeze": 0,
@@ -4627,7 +4687,7 @@
     "tengu_steady_locket": false,
     "tengu_steady_marshmallow": false,
     "tengu_steady_mitten": true,
-    "tengu_steady_otter": 0,
+    "tengu_steady_otter": 30,
     "tengu_steady_panda": true,
     "tengu_steady_plum": {
       "title": "Use {model} at {to} effort by default?",
@@ -4683,7 +4743,7 @@
     "tengu_sunny_deer": false,
     "tengu_sunny_dewdrop": true,
     "tengu_sunny_locket": {
-      "mode": "compact_on_return"
+      "mode": "compact"
     },
     "tengu_sunny_mountain": true,
     "tengu_surreal_dali": true,
@@ -4715,7 +4775,7 @@
     "tengu_swirling_deer": true,
     "tengu_swirling_kazoo": true,
     "tengu_swirling_seahorse": 0,
-    "tengu_swirling_spark": "off",
+    "tengu_swirling_spark": "on",
     "tengu_swirling_squid": false,
     "tengu_synchronous_bunny": true,
     "tengu_synthetic_fog": 4259840,
@@ -4776,8 +4836,15 @@
     "tengu_tips_booping": false,
     "tengu_toasty_beacon": true,
     "tengu_toasty_breeze": {
-      "enabled": false,
-      "version": 0
+      "enabled": true,
+      "version": 3,
+      "label": "Continue now at lower priority",
+      "noticeLine": "/low-priority to continue now at lower priority · uses your weekly limit",
+      "statusLine": "Lower priority until {reset}",
+      "allowanceNote": "{percent} allowance left",
+      "cooloffMinutes": 10,
+      "waitBanner": "Working at lower priority · waiting for capacity",
+      "budgetExhaustedCopy": "You've used this week's lower-priority allowance"
     },
     "tengu_toasty_floyd": 0,
     "tengu_toasty_oasis": false,
@@ -4816,7 +4883,7 @@
     "tengu_twinkling_marble": false,
     "tengu_twinkling_swan": 60000,
     "tengu_twinkling_thunder": true,
-    "tengu_twinkly_brook": true,
+    "tengu_twinkly_brook": false,
     "tengu_twinkly_island": false,
     "tengu_twinkly_moler": true,
     "tengu_twinkly_prism": false,
@@ -4839,7 +4906,7 @@
       "startup_tip": true
     },
     "tengu_ultrareview_git_init_recovery_enabled": false,
-    "tengu_umber_kestrel": false,
+    "tengu_umber_kestrel": true,
     "tengu_umber_lattice": true,
     "tengu_umber_petrel": false,
     "tengu_umber_sluice": true,
@@ -4860,7 +4927,6 @@
     "tengu_valiant_rain": true,
     "tengu_validated_clover": false,
     "tengu_validated_scroll": false,
-    "tengu_validated_seal": false,
     "tengu_vast_fog": false,
     "tengu_vast_jellyfish": false,
     "tengu_vast_otter": true,
@@ -4876,19 +4942,19 @@
     "tengu_velvet_gannet": true,
     "tengu_velvet_globe": true,
     "tengu_velvet_hammer": false,
-    "tengu_velvet_hammer_fable_5": false,
+    "tengu_velvet_hammer_fable_5": true,
     "tengu_velvet_hammer_falcon": false,
     "tengu_velvet_hammer_haiku": false,
-    "tengu_velvet_hammer_haiku_4_5": false,
-    "tengu_velvet_hammer_mythos_5": false,
+    "tengu_velvet_hammer_haiku_4_5": true,
+    "tengu_velvet_hammer_mythos_5": true,
     "tengu_velvet_hammer_opus": false,
     "tengu_velvet_hammer_opus_4_6": false,
-    "tengu_velvet_hammer_opus_4_7": false,
+    "tengu_velvet_hammer_opus_4_7": true,
     "tengu_velvet_hammer_opus_4_8": true,
     "tengu_velvet_hammer_sonnet": false,
     "tengu_velvet_hammer_sonnet_4_5": false,
-    "tengu_velvet_hammer_sonnet_4_6": false,
-    "tengu_velvet_hammer_sonnet_5": false,
+    "tengu_velvet_hammer_sonnet_4_6": true,
+    "tengu_velvet_hammer_sonnet_5": true,
     "tengu_velvet_harbor": false,
     "tengu_velvet_harbor_owl": "off",
     "tengu_velvet_ibis": {},
@@ -4917,7 +4983,6 @@
     "tengu_velvety_finch": false,
     "tengu_velvety_kay": true,
     "tengu_velvety_leaf": true,
-    "tengu_velvety_melody": false,
     "tengu_velvety_orbit": false,
     "tengu_velvety_ripple": false,
     "tengu_velvety_robin": false,
@@ -5054,12 +5119,12 @@
     "tengu_witty_journal": false,
     "tengu_witty_meteor": false,
     "tengu_witty_mist": false,
+    "tengu_witty_octopus": true,
     "tengu_witty_starlight": "off",
     "tengu_wobbly_coral": false,
     "tengu_wobbly_dahl": false,
     "tengu_wobbly_dewdrop": false,
     "tengu_wobbly_goblet": 0,
-    "tengu_wobbly_orbit": false,
     "tengu_wobbly_petal": {
       "sessionModelFamilies": [
         "sonnet",
@@ -5068,7 +5133,7 @@
         "fable",
         "other"
       ],
-      "sdkHosts": true
+      "sdkHosts": false
     },
     "tengu_wobbly_zephyr": false,
     "tengu_wondrous_acorn": {
@@ -5086,7 +5151,7 @@
     "tengu_woolen_sparrow": false,
     "tengu_woolly_blanket": false,
     "tengu_woolly_blossom": false,
-    "tengu_woolly_cerf": false,
+    "tengu_woolly_cerf": true,
     "tengu_woolly_forest": true,
     "tengu_woolly_glacier": false,
     "tengu_woolly_kettle": false,
@@ -5118,11 +5183,11 @@
     "tengu_zippy_harbor": false,
     "tengu_zippy_parasol": false,
     "tengu_zippy_piglet": true,
-    "tengu_zippy_pine": true,
+    "tengu_zippy_pine": false,
     "tengu_zippy_snowglobe": true,
     "tengu_zippy_sparrow": false
   },
-  "cachedGrowthBookFeaturesAt": 1796781466999,
+  "cachedGrowthBookFeaturesAt": 1796786009972,
   "opusProMigrationComplete": true,
   "seenNotifications": {},
   "hasResetAutoModeOptInForDefaultOffer": true,
@@ -5178,7 +5243,7 @@
     "fetchedAt": 1796781466078
   },
   "groveChoiceSeenAt": {
-    "07b983e8-9fab-4b99-b763-1e271f12afa7": 1796781466142
+    "07b983e8-9fab-4b99-b763-1e271f12afa7": 1796785987082
   },
   "additionalModelOptionsCache": [
     {
@@ -5453,5 +5518,8 @@
         "id": "gitflow"
       }
     ]
-  }
+  },
+  "lastClawdEntranceVersion": "2.1.337",
+  "lastReleaseNotesSeen": "2.1.337",
+  "hasSeenAutoDefaultNotice": true
 }

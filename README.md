@@ -159,9 +159,9 @@ Invócala con `/migrate-harness-artifacts` en OpenCode y Claude Code, o `$migrat
 
 ## Prompt Augmenter
 
-Invoca `$prompt-augmenter` en Codex, `/prompt-augmenter` en OpenCode o `/prompt-augmenter` en Claude Code. Selecciona uno o varios augmenters de Analysis, Safety, Behavior y UI/UX; proporciona el prompt base si aún falta. La skill leerá **solo las instrucciones de los elegidos**, informará qué aplicará y ejecutará la solicitud preservando su objetivo. En los tres arneses el selector es el mismo: una pregunta por grupo con **No usar / Sí, todos / Elegir cuáles**, y **Elegir cuáles** abre preguntas **Sí, aplicar / No aplicar** por augmenter.
+Invoca `$prompt-augmenter` en Codex, `/prompt-augmenter` en OpenCode o `/prompt-augmenter` en Claude Code. La skill obtiene primero el prompt base y propone hasta tres criterios pertinentes en una sola pregunta: **Aplicar sugeridos / Ver catálogo / Seguir sin criterios**. Si ningún criterio aporta algo al pedido, ejecuta la solicitud sin abrir el selector.
 
-Ejemplo: invocar `/prompt-augmenter` → en «Revisar» elegir **Elegir cuáles** y aplicar solo «Ver qué se afecta» (`impact-analysis`), y en «Proteger» elegir **Sí, todos** (`regression-safety`, `scope-guard`) → escribir «Corrige el cálculo del costo de envío en el carrito» → la skill aplica esos tres criterios mientras corrige el cálculo.
+Por ejemplo, para «Corrige el cálculo de envío en el servicio compartido sin cambiar la pantalla del carrito», puede sugerir `reuse-analysis` para localizar otros consumidores y omitir los criterios de UI. Si ya sabes qué criterios quieres, indica sus nombres técnicos junto con la solicitud para saltar el selector, o pide ver el catálogo y elige por nombre o etiqueta. La skill lee **solo las referencias elegidas**, informa qué aplicará y ejecuta la solicitud respetando su alcance.
 
 Para añadir un augmenter, crea `references/<nombre>.md` dentro de `prompt-augmenter` y una entrada en `SKILL.md`; copia el cambio a Codex para que ambas versiones queden idénticas. OpenCode y Claude Code ya comparten una sola fuente.
 
