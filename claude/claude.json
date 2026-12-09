@@ -1,11 +1,11 @@
 {
-  "numStartups": 6,
+  "numStartups": 10,
   "theme": "dark-daltonized",
   "hasSeenTasksHint": true,
   "tipsHistory": {
     "artifact-publish-plan": 1,
-    "new-user-warmup": 1,
-    "agents-view-multiclauding": 3,
+    "new-user-warmup": 8,
+    "agents-view-multiclauding": 10,
     "ultrareview-awareness": 3,
     "default-permission-mode-config": 3,
     "color-when-multi-clauding": 3,
@@ -15,12 +15,28 @@
     "prompt-queue": 3,
     "auto-copy-config-hint": 3,
     "enter-to-steer-in-relatime": 5,
-    "ide-upsell-external-terminal": 5,
-    "frontend-design-plugin": 5,
+    "ide-upsell-external-terminal": 9,
+    "frontend-design-plugin": 10,
     "install-github-app": 5,
-    "install-slack-app": 5
+    "install-slack-app": 5,
+    "artifact-duplicate": 7,
+    "drag-and-drop-images": 7,
+    "double-esc-code-restore": 8,
+    "continue": 8,
+    "shift-tab": 8,
+    "image-paste": 8,
+    "effort-step-keys": 8,
+    "agent-flag": 8,
+    "desktop-shortcut": 8,
+    "web-app": 8,
+    "remote-control": 8,
+    "voice-mode": 8,
+    "focus-view": 8,
+    "you-should-know-plugin": 8,
+    "guest-passes": 8,
+    "feedback-command": 8
   },
-  "promptQueueUseCount": 3,
+  "promptQueueUseCount": 11,
   "cachedFeatureFlags": {
     "bot_protected_tengu_compressed_zephyr": false,
     "bot_protected_tengu_ethereal_honey": "all_shell",
@@ -55,7 +71,7 @@
     "tengu_abstract_fountain": null,
     "tengu_abstract_lark": "off",
     "tengu_abstract_moon": true,
-    "tengu_abstract_pebble": false,
+    "tengu_abstract_pebble": true,
     "tengu_abstract_toucan": false,
     "tengu_abundant_planet": true,
     "tengu_abundant_river": false,
@@ -377,7 +393,6 @@
       "mode": "off"
     },
     "tengu_bubbly_harbor": true,
-    "tengu_bubbly_leaf": false,
     "tengu_bubbly_meteor": true,
     "tengu_buzzing_balloon": false,
     "tengu_buzzing_falcon": false,
@@ -571,6 +586,7 @@
     "tengu_cozy_volcano": true,
     "tengu_crimson_echo": {},
     "tengu_crimson_vector": false,
+    "tengu_crispy_alpaca": false,
     "tengu_crispy_flame": false,
     "tengu_crispy_frost": 0,
     "tengu_cryptic_brook": false,
@@ -610,6 +626,7 @@
     "tengu_dazzling_floyd": true,
     "tengu_dazzling_glacier": false,
     "tengu_dazzling_platypus": true,
+    "tengu_declarative_nebula": false,
     "tengu_deep_acorn": false,
     "tengu_deep_dusk": true,
     "tengu_deep_locket": true,
@@ -670,6 +687,7 @@
     "tengu_eager_thimble": false,
     "tengu_ebbing_tide": false,
     "tengu_effervescent_fountain": "off",
+    "tengu_elegant_beacon": false,
     "tengu_elegant_crown": false,
     "tengu_elegant_forest": false,
     "tengu_elegant_ocean": true,
@@ -1113,7 +1131,6 @@
     "tengu_lazy_parasol": false,
     "tengu_lazy_river": true,
     "tengu_lazy_spindle": true,
-    "tengu_lean_osprey": true,
     "tengu_lexical_alpaca": "answer",
     "tengu_lexical_crystal": true,
     "tengu_lexical_cupcake": 10000,
@@ -1281,6 +1298,7 @@
     "tengu_memoized_wreath": false,
     "tengu_mended_kite": false,
     "tengu_mended_ribbon": true,
+    "tengu_merry_eclipse": false,
     "tengu_merry_floyd": true,
     "tengu_merry_hanrahan": true,
     "tengu_merry_kite": 1,
@@ -1328,6 +1346,7 @@
     "tengu_mossy_ferry": true,
     "tengu_mossy_gable": false,
     "tengu_mossy_gray": true,
+    "tengu_mossy_index": false,
     "tengu_mossy_lake": "on",
     "tengu_mossy_lantern": true,
     "tengu_mossy_melody": true,
@@ -1343,6 +1362,7 @@
     "tengu_negative_interaction_transcript_ask_config": {
       "probability": 0
     },
+    "tengu_nested_meteor": false,
     "tengu_nested_mountain": false,
     "tengu_nested_pebble": {
       "servers": []
@@ -1482,6 +1502,7 @@
     "tengu_plum_vx3": true,
     "tengu_polished_axolotl": false,
     "tengu_polished_dewdrop": "off",
+    "tengu_polished_koala": false,
     "tengu_polished_lagoon": true,
     "tengu_polished_salamander": true,
     "tengu_polished_tulip": true,
@@ -1519,6 +1540,7 @@
     "tengu_proud_wigderson": 0,
     "tengu_proud_wren": true,
     "tengu_pruned_cedar": false,
+    "tengu_pure_quasar": false,
     "tengu_pure_squid": false,
     "tengu_purring_aurora": false,
     "tengu_purring_breeze": true,
@@ -1822,6 +1844,7 @@
     "tengu_snuggly_meadow": false,
     "tengu_snuggly_mist": true,
     "tengu_snuggly_mochi": true,
+    "tengu_snuggly_noodle": [],
     "tengu_soft_dawn": false,
     "tengu_soft_kurzweil": true,
     "tengu_soft_pascal": true,
@@ -2292,7 +2315,6 @@
     "tengu_webfetch_deadline_ms": 300000,
     "tengu_whimsical_elephant": true,
     "tengu_whimsical_otter": "0",
-    "tengu_whimsical_trinket": true,
     "tengu_whispering_otter": false,
     "tengu_wiggly_cascade": false,
     "tengu_wiggly_crystal": true,
@@ -2419,51 +2441,33 @@
       "hasClaudeMdExternalIncludesWarningShown": false,
       "lastGracefulShutdown": false,
       "lastVersionBase": "2.1.337",
-      "lastCost": 2.148358375,
-      "lastAPIDuration": 345732,
-      "lastAPIDurationWithoutRetries": 345650,
-      "lastToolDuration": 230848,
-      "lastDuration": 1914576,
-      "lastStartTime": 1796779881013,
-      "lastLinesAdded": 173,
-      "lastLinesRemoved": 10,
-      "lastTotalInputTokens": 276935,
-      "lastTotalOutputTokens": 51323,
-      "lastTotalCacheCreationInputTokens": 224645,
-      "lastTotalCacheReadInputTokens": 2961897,
+      "lastCost": 0.0000672,
+      "lastAPIDuration": 0,
+      "lastAPIDurationWithoutRetries": 0,
+      "lastToolDuration": 0,
+      "lastDuration": 91610,
+      "lastStartTime": 1796804554842,
+      "lastLinesAdded": 0,
+      "lastLinesRemoved": 0,
+      "lastTotalInputTokens": 627,
+      "lastTotalOutputTokens": 9,
+      "lastTotalCacheCreationInputTokens": 0,
+      "lastTotalCacheReadInputTokens": 0,
       "lastTotalWebSearchRequests": 0,
       "lastModelUsage": {
         "claude-haiku-5-5": {
-          "inputTokens": 193711,
-          "outputTokens": 24826,
-          "thinkingTokens": 13788,
-          "cacheReadInputTokens": 286435,
-          "cacheCreationInputTokens": 72425,
+          "inputTokens": 627,
+          "outputTokens": 9,
+          "thinkingTokens": 0,
+          "cacheReadInputTokens": 0,
+          "cacheCreationInputTokens": 0,
           "webSearchRequests": 0,
-          "costUSD": 0.043701575000000006
-        },
-        "claude-opus-5-5": {
-          "inputTokens": 82474,
-          "outputTokens": 19130,
-          "thinkingTokens": 4962,
-          "cacheReadInputTokens": 1569676,
-          "cacheCreationInputTokens": 71851,
-          "webSearchRequests": 0,
-          "costUSD": 1.5974322
-        },
-        "claude-sonnet-5-5": {
-          "inputTokens": 750,
-          "outputTokens": 7367,
-          "thinkingTokens": 417,
-          "cacheReadInputTokens": 1105786,
-          "cacheCreationInputTokens": 80369,
-          "webSearchRequests": 0,
-          "costUSD": 0.5072246
+          "costUSD": 0.0000672
         }
       },
-      "lastSessionId": "654ad4b6-1f10-4cb1-8b98-ccd9dccfe62c",
-      "lastFpsAverage": 1.35,
-      "lastFpsLow1Pct": 378.67
+      "lastSessionId": "2c870dbb-57d5-4e13-b819-fb78ea392c28",
+      "lastFpsAverage": 1.41,
+      "lastFpsLow1Pct": 332.41
     },
     "F:/work-space/siger-app": {
       "allowedTools": [],
@@ -2523,7 +2527,50 @@
       "hasClaudeMdExternalIncludesApproved": false,
       "hasClaudeMdExternalIncludesWarningShown": false,
       "lastGracefulShutdown": false,
-      "lastVersionBase": "2.1.337"
+      "lastVersionBase": "2.1.337",
+      "lastCost": 7.3747934100000005,
+      "lastAPIDuration": 853724,
+      "lastAPIDurationWithoutRetries": 853203,
+      "lastToolDuration": 24481,
+      "lastDuration": 15662864,
+      "lastStartTime": 1796790132102,
+      "lastLinesAdded": 1056,
+      "lastLinesRemoved": 311,
+      "lastTotalInputTokens": 13435,
+      "lastTotalOutputTokens": 121913,
+      "lastTotalCacheCreationInputTokens": 753235,
+      "lastTotalCacheReadInputTokens": 11630621,
+      "lastTotalWebSearchRequests": 0,
+      "lastModelUsage": {
+        "claude-haiku-5-5": {
+          "inputTokens": 10905,
+          "outputTokens": 7679,
+          "thinkingTokens": 2935,
+          "cacheReadInputTokens": 93876,
+          "cacheCreationInputTokens": 34102,
+          "webSearchRequests": 0,
+          "costUSD": 0.01013151
+        },
+        "claude-opus-5-5": {
+          "inputTokens": 72,
+          "outputTokens": 29120,
+          "thinkingTokens": 8637,
+          "cacheReadInputTokens": 3197089,
+          "cacheCreationInputTokens": 394187,
+          "webSearchRequests": 0,
+          "costUSD": 4.3756018
+        },
+        "claude-sonnet-5-5": {
+          "inputTokens": 2458,
+          "outputTokens": 85114,
+          "thinkingTokens": 30117,
+          "cacheReadInputTokens": 8339656,
+          "cacheCreationInputTokens": 324946,
+          "webSearchRequests": 0,
+          "costUSD": 2.9890600999999997
+        }
+      },
+      "lastSessionId": "e3c04d2f-5372-4628-a74f-2c29df8ee8dd"
     },
     "F:/work-space/piip-monorepo": {
       "allowedTools": [],
@@ -2642,9 +2689,9 @@
   },
   "pluginUsage": {
     "codex@openai-codex": {
-      "usageCount": 28,
-      "lastUsedAt": 1796793979973,
-      "lastUsedNumStartups": 6
+      "usageCount": 88,
+      "lastUsedAt": 1796806470153,
+      "lastUsedNumStartups": 10
     },
     "anthropic-skills@inline": {
       "usageCount": 0,
@@ -2672,9 +2719,9 @@
       "lastUsedNumStartups": 0
     },
     "postman@claude-plugins-official": {
-      "usageCount": 6,
-      "lastUsedAt": 1796793979973,
-      "lastUsedNumStartups": 6
+      "usageCount": 18,
+      "lastUsedAt": 1796805809387,
+      "lastUsedNumStartups": 10
     },
     "cc-plugin-agents-md@builtin": {
       "usageCount": 0,
@@ -2740,6 +2787,26 @@
       "usageCount": 0,
       "lastUsedAt": 1796790134206,
       "lastUsedNumStartups": 5
+    },
+    "session-handoff@inline": {
+      "usageCount": 0,
+      "lastUsedAt": 1796802922502,
+      "lastUsedNumStartups": 8
+    },
+    "gitflow@dotfiles-mods": {
+      "usageCount": 0,
+      "lastUsedAt": 1796804555425,
+      "lastUsedNumStartups": 9
+    },
+    "dev-server-manager@dotfiles-mods": {
+      "usageCount": 0,
+      "lastUsedAt": 1796804555425,
+      "lastUsedNumStartups": 9
+    },
+    "session-handoff@dotfiles-mods": {
+      "usageCount": 0,
+      "lastUsedAt": 1796804555425,
+      "lastUsedNumStartups": 9
     }
   },
   "firstStartTime": "2026-12-07T06:42:53.576Z",
@@ -2850,7 +2917,7 @@
       }
     }
   },
-  "cachedFeatureFlagsAt": 1796793979122,
+  "cachedFeatureFlagsAt": 1796805426736,
   "cachedGrowthBookFeatures": {
     "bot_protected_tengu_compressed_zephyr": false,
     "bot_protected_tengu_ethereal_honey": "all_shell",
@@ -2885,7 +2952,7 @@
     "tengu_abstract_fountain": null,
     "tengu_abstract_lark": "off",
     "tengu_abstract_moon": true,
-    "tengu_abstract_pebble": false,
+    "tengu_abstract_pebble": true,
     "tengu_abstract_toucan": false,
     "tengu_abundant_planet": true,
     "tengu_abundant_river": false,
@@ -3207,7 +3274,6 @@
       "mode": "off"
     },
     "tengu_bubbly_harbor": true,
-    "tengu_bubbly_leaf": false,
     "tengu_bubbly_meteor": true,
     "tengu_buzzing_balloon": false,
     "tengu_buzzing_falcon": false,
@@ -3401,6 +3467,7 @@
     "tengu_cozy_volcano": true,
     "tengu_crimson_echo": {},
     "tengu_crimson_vector": false,
+    "tengu_crispy_alpaca": false,
     "tengu_crispy_flame": false,
     "tengu_crispy_frost": 0,
     "tengu_cryptic_brook": false,
@@ -3440,6 +3507,7 @@
     "tengu_dazzling_floyd": true,
     "tengu_dazzling_glacier": false,
     "tengu_dazzling_platypus": true,
+    "tengu_declarative_nebula": false,
     "tengu_deep_acorn": false,
     "tengu_deep_dusk": true,
     "tengu_deep_locket": true,
@@ -3500,6 +3568,7 @@
     "tengu_eager_thimble": false,
     "tengu_ebbing_tide": false,
     "tengu_effervescent_fountain": "off",
+    "tengu_elegant_beacon": false,
     "tengu_elegant_crown": false,
     "tengu_elegant_forest": false,
     "tengu_elegant_ocean": true,
@@ -3943,7 +4012,6 @@
     "tengu_lazy_parasol": false,
     "tengu_lazy_river": true,
     "tengu_lazy_spindle": true,
-    "tengu_lean_osprey": true,
     "tengu_lexical_alpaca": "answer",
     "tengu_lexical_crystal": true,
     "tengu_lexical_cupcake": 10000,
@@ -4111,6 +4179,7 @@
     "tengu_memoized_wreath": false,
     "tengu_mended_kite": false,
     "tengu_mended_ribbon": true,
+    "tengu_merry_eclipse": false,
     "tengu_merry_floyd": true,
     "tengu_merry_hanrahan": true,
     "tengu_merry_kite": 1,
@@ -4158,6 +4227,7 @@
     "tengu_mossy_ferry": true,
     "tengu_mossy_gable": false,
     "tengu_mossy_gray": true,
+    "tengu_mossy_index": false,
     "tengu_mossy_lake": "on",
     "tengu_mossy_lantern": true,
     "tengu_mossy_melody": true,
@@ -4173,6 +4243,7 @@
     "tengu_negative_interaction_transcript_ask_config": {
       "probability": 0
     },
+    "tengu_nested_meteor": false,
     "tengu_nested_mountain": false,
     "tengu_nested_pebble": {
       "servers": []
@@ -4312,6 +4383,7 @@
     "tengu_plum_vx3": true,
     "tengu_polished_axolotl": false,
     "tengu_polished_dewdrop": "off",
+    "tengu_polished_koala": false,
     "tengu_polished_lagoon": true,
     "tengu_polished_salamander": true,
     "tengu_polished_tulip": true,
@@ -4349,6 +4421,7 @@
     "tengu_proud_wigderson": 0,
     "tengu_proud_wren": true,
     "tengu_pruned_cedar": false,
+    "tengu_pure_quasar": false,
     "tengu_pure_squid": false,
     "tengu_purring_aurora": false,
     "tengu_purring_breeze": true,
@@ -4652,6 +4725,7 @@
     "tengu_snuggly_meadow": false,
     "tengu_snuggly_mist": true,
     "tengu_snuggly_mochi": true,
+    "tengu_snuggly_noodle": [],
     "tengu_soft_dawn": false,
     "tengu_soft_kurzweil": true,
     "tengu_soft_pascal": true,
@@ -5122,7 +5196,6 @@
     "tengu_webfetch_deadline_ms": 300000,
     "tengu_whimsical_elephant": true,
     "tengu_whimsical_otter": "0",
-    "tengu_whimsical_trinket": true,
     "tengu_whispering_otter": false,
     "tengu_wiggly_cascade": false,
     "tengu_wiggly_crystal": true,
@@ -5224,10 +5297,10 @@
     "tengu_zippy_snowglobe": true,
     "tengu_zippy_sparrow": false
   },
-  "cachedGrowthBookFeaturesAt": 1796793979122,
+  "cachedGrowthBookFeaturesAt": 1796805426736,
   "opusProMigrationComplete": true,
   "seenNotifications": {
-    "api-console-link": 2
+    "api-console-link": 3
   },
   "hasResetAutoModeOptInForDefaultOffer": true,
   "migrationVersion": 15,
@@ -5487,9 +5560,13 @@
     "prompt-augmenter": {
       "usageCount": 4,
       "lastUsedAt": 1796792776129
+    },
+    "plugin-authoring": {
+      "usageCount": 2,
+      "lastUsedAt": 1796801671085
     }
   },
-  "remoteControlUpsellSeenCount": 2,
+  "remoteControlUpsellSeenCount": 3,
   "closedIssuesLastChecked": 1796779166696,
   "passesUpsellSeenCount": 3,
   "hasVisitedPasses": false,
@@ -5517,7 +5594,7 @@
     ]
   },
   "trainingConsentSettledAt": {
-    "07b983e8-9fab-4b99-b763-1e271f12afa7/729f7b56-69d1-493c-9560-ead1f452708b": 1796793979148
+    "07b983e8-9fab-4b99-b763-1e271f12afa7/729f7b56-69d1-493c-9560-ead1f452708b": 1796801639435
   },
   "hasCompletedClaudeInChromeOnboarding": true,
   "officialMarketplaceAutoInstallAttempted": true,
@@ -5538,8 +5615,8 @@
   "lastPlanModeUse": 1796779946086,
   "tipLifetimeShownCounts": {
     "artifact-publish-plan": 1,
-    "new-user-warmup": 1,
-    "agents-view-multiclauding": 1,
+    "new-user-warmup": 2,
+    "agents-view-multiclauding": 4,
     "ultrareview-awareness": 1,
     "default-permission-mode-config": 1,
     "color-when-multi-clauding": 1,
@@ -5549,10 +5626,26 @@
     "prompt-queue": 1,
     "auto-copy-config-hint": 1,
     "enter-to-steer-in-relatime": 1,
-    "ide-upsell-external-terminal": 1,
-    "frontend-design-plugin": 1,
+    "ide-upsell-external-terminal": 2,
+    "frontend-design-plugin": 2,
     "install-github-app": 1,
-    "install-slack-app": 1
+    "install-slack-app": 1,
+    "artifact-duplicate": 1,
+    "drag-and-drop-images": 1,
+    "double-esc-code-restore": 1,
+    "continue": 1,
+    "shift-tab": 1,
+    "image-paste": 1,
+    "effort-step-keys": 1,
+    "agent-flag": 1,
+    "desktop-shortcut": 1,
+    "web-app": 1,
+    "remote-control": 1,
+    "voice-mode": 1,
+    "focus-view": 1,
+    "you-should-know-plugin": 1,
+    "guest-passes": 1,
+    "feedback-command": 1
   },
   "hasSeenAutoModeOutsideReadPrompt": true,
   "tipsHistoryByCommand": {
@@ -5566,11 +5659,11 @@
     },
     "ide": {
       "tipId": "ide-upsell-external-terminal",
-      "numStartups": 5
+      "numStartups": 9
     },
     "plugin": {
       "tipId": "frontend-design-plugin",
-      "numStartups": 5
+      "numStartups": 10
     },
     "install-github-app": {
       "tipId": "install-github-app",
@@ -5579,6 +5672,18 @@
     "install-slack-app": {
       "tipId": "install-slack-app",
       "numStartups": 5
+    },
+    "desktop": {
+      "tipId": "desktop-shortcut",
+      "numStartups": 8
+    },
+    "voice": {
+      "tipId": "voice-mode",
+      "numStartups": 8
+    },
+    "focus": {
+      "tipId": "focus-view",
+      "numStartups": 8
     }
   },
   "pluginPanes": {
@@ -5586,6 +5691,14 @@
       {
         "plugin": "gitflow",
         "id": "gitflow"
+      },
+      {
+        "plugin": "dev-server-manager",
+        "id": "dev-server-manager"
+      },
+      {
+        "plugin": "session-handoff",
+        "id": "session-handoff"
       }
     ]
   },
@@ -5594,5 +5707,7 @@
   "hasSeenAutoDefaultNotice": true,
   "feedbackSurveyState": {
     "lastShownTime": 1796793138618
-  }
+  },
+  "declinedPlugins": [],
+  "hasUsedBackslashReturn": true
 }

@@ -66,7 +66,7 @@ El script solo instala las rutas que mapea. No reemplaza enteros `~/.codex/`, `~
 | `claude/rules/` | `~/.claude/rules/` |
 | `claude/commands/` | `~/.claude/commands/` |
 | `claude/statusline.js` | `~/.claude/statusline.js` |
-| `claude/mods/<mod>/` (con `.claude-plugin/plugin.json`) | `~/.claude/mods/<mod>/` (autodescubierto por `install.ps1`; ver «Mod GitFlow») |
+| `claude/mods/` (marketplace local) | No se enlaza: `install.ps1` lo registra con el CLI como `dotfiles-mods` e instala cada mod listado en `marketplace.json` (ver «Mod GitFlow») |
 | `claude/settings.json`, `opencode/opencode.jsonc`, `opencode/dcp.jsonc` | Ver «Archivos de configuración» |
 
 ### Archivos de configuración
@@ -75,7 +75,7 @@ Las configuraciones se administran en el clon y los destinos son enlaces a archi
 
 | Fuente en el clon | Destino | Notas |
 |---|---|---|
-| `claude/settings.json` | `~/.claude/settings.json` | Incluye la `statusLine` (requiere `node` y `git` en el PATH de Git Bash) y `env.CLAUDE_CODE_PLUGIN_DIRS`, que carga el mod GitFlow desde `~/.claude/mods/<mod>` |
+| `claude/settings.json` | `~/.claude/settings.json` | Incluye la `statusLine` (requiere `node` y `git` en el PATH de Git Bash) y `enabledPlugins` de los mods de `claude/mods` (marketplace local `dotfiles-mods`) |
 | `claude/claude.json` | `~/.claude.json` | Configuración global y MCP; Claude también puede guardar aquí estado de proyectos y cachés |
 | `codex/config.toml` | `~/.codex/config.toml` | Configuración global y MCP; requiere revisar y migrar la configuración anterior |
 | `opencode/opencode.jsonc` | `~/.config/opencode/opencode.jsonc` | La clave de Context7 aún requiere configuración; el bloque comentado usa `<USERPROFILE>` |
@@ -170,7 +170,7 @@ Las skills `git-push-cloud` y `kill-session-processes` también tienen entradas 
 
 ## Mod GitFlow
 
-`claude/mods/gitflow/` es un mod de Claude Code (hooks module TSX) que añade un asistente Git a la terminal. `install.ps1` lo enlaza en `~/.claude/mods/gitflow` y `claude/settings.json` lo carga con `CLAUDE_CODE_PLUGIN_DIRS`; tras instalar, **abre una sesión nueva** (la variable se lee al arrancar). En sesiones interactivas la carpeta se recarga en caliente al guardar.
+`claude/mods/gitflow/` es un mod de Claude Code (hooks module TSX) que añade un asistente Git a la terminal. `install.ps1` registra `claude/mods` como marketplace local `dotfiles-mods` (ruta del clon, sin enlaces simbólicos) e instala cada mod listado en `claude/mods/.claude-plugin/marketplace.json`; tras instalar, **abre una sesión nueva**. Para desarrollar con recarga en caliente: `claude --plugin-dir claude/mods/<mod>`.
 
 - **Compacto**: una fila sobre el prompt con rama, `+añadidos ~modificados -eliminados`, `↓entrantes ↑salientes`, estado (`● watching`, `◌ fetching`, `⚠ offline`, `✖ conflict`) y `[ ⤢ ]` para expandir.
 - **Expandido** (`/gitflow` o `[ ⤢ ]`): repositorio, working tree, sincronización remota, commit sugerido (`Regenerate`, `Edit`, `View diff →` con selección por archivo) y acciones `↓ Pull · Commit · ↑ Push · Commit & Push`, con la recomendada resaltada y las no seguras atenuadas (sin botón) con su motivo.
@@ -189,6 +189,7 @@ Checklist manual tras instalar: la banda aparece en un repo Git y no en otra car
 `claude/mods/dev-server-manager/` es un mod de Claude Code que administra los servidores de desarrollo del proyecto (frontend y backend) desde un panel. Detectar, iniciar, detener, reiniciar, consultar el estado y ver logs es **código determinista: no consume tokens**. Se abre con `/devservers` o con `[ ⤢ ]` en la fila compacta sobre el prompt (`◆ dev ● web :4200 ◌ api :8080`).
 
 - **Detección**: Angular, React/Vue/Svelte (Vite, CRA, Vue CLI), Next.js, Nuxt, Astro, Remix, NestJS, Express/Fastify/Koa/Hono, Spring Boot y Quarkus (Maven/Gradle, con `mvnw`/`gradlew` si existen), Django, FastAPI y Flask (respeta `.venv`). Recorre la raíz y dos niveles de subcarpetas, prioriza los scripts del propio proyecto (`dev`, `start`, `serve`, `start:dev`) y el gestor por lockfile (`pnpm`, `yarn`, `bun`, `npm`). El puerto sale del script, `angular.json`, `vite.config.*`, `.env` o `application.properties/yml`, y si no, del valor habitual del framework. Nunca se inventan servicios: un proyecto solo con frontend muestra solo el frontend.
+- **Banda**: igual que GitFlow, aparece sola sobre el prompt; en un proyecto sin configurar anuncia `N servers detected · press d to set up` (la detección solo lee manifiestos) y no aparece si no hay nada detectable.
 - **Primera vez**: una pantalla de revisión muestra cada servicio con su comando (editable, con scripts alternativos) y el cuerpo del script; **nada se ejecuta hasta confirmar y pulsar Start**. La configuración validada se guarda por proyecto en el `$.store` del mod (fuera del repo, indexada por la ruta real) y no se repite el análisis. Si cambian los scripts o dependencias de un manifiesto vigilado aparece `⚠ … changed · Re-detect`.
 - **Estado real**: `● RUNNING` exige proceso vivo con la identidad que lanzó el mod **y** un puerto TCP en escucha dentro de su árbol de procesos; hasta entonces es `◌ STARTING`. Una caída o un arranque sin puerto en 60 s (120 s en JVM) es `✖ ERROR` con la última línea de error del log. Si el servidor escucha en otro puerto que el esperado se muestra el real.
 - **Acciones por estado**: detenido o con error → `▶ Start`, `≡ Logs`, `✎ Edit`; en marcha → `■ Stop`, `↻ Restart`, `≡ Logs`, `↗ Open`. Globales: `Start All` (backends primero) y `Stop All`.
@@ -197,7 +198,7 @@ Checklist manual tras instalar: la banda aparece en un repo Git y no en otra car
 - **Persistencia**: los servidores se lanzan desacoplados de Claude Code (en Windows mediante WMI; en POSIX con `set -m` y `nohup`), con la salida en un archivo bajo `CLAUDE_PLUGIN_DATA`. Sobreviven a recargar el mod y, con `onExit: keep` (por defecto), a cerrar Claude Code: la siguiente sesión los reconoce por su identidad. Con `onExit: stop` se intentan detener al cerrar la sesión (best effort: el motor da 1,5 s).
 - **Haiku**: solo si una carpeta tiene manifiestos y las reglas no deducen el comando, aparece `✦ Ask Haiku` en la revisión. Envía extractos recortados y redactados de los manifiestos con `model: 'haiku'`, acepta solo comandos simples de ejecutores conocidos y siempre pide confirmación. No cambia el modelo de la sesión; si Haiku no está disponible informa y **no** recurre a otro modelo. `ai: off` lo desactiva.
 
-Instalación: `install.ps1` lo enlaza en `~/.claude/mods/dev-server-manager` y `claude/settings.json` lo carga con `CLAUDE_CODE_PLUGIN_DIRS` (lista separada por `;` en Windows y `:` en Linux/macOS; ajusta el separador en un equipo POSIX). Tras instalar, **abre una sesión nueva** y comprueba `claude plugin list` (`dev-server-manager@inline … loaded`). No lo cargues por marketplace local: los enlaces simbólicos resuelven fuera de la carpeta del marketplace y Claude Code responde `Path escapes plugin directory`.
+Instalación: se instala con el resto de mods (ver GitFlow). Tras instalar, abre una sesión nueva y comprueba `claude plugin list` (`dev-server-manager@dotfiles-mods … enabled`).
 
 Opciones (`/config` → dev-server-manager): `onExit` (`keep`/`stop`), `ai` (`on`/`off`), `palette` (`auto`/`dark`/`light`).
 

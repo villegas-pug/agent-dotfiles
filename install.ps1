@@ -67,16 +67,13 @@ if ($IsWindows) {
     $targets += @{ Source = 'powershell/themes/jandedobbeleer.omp.json'; Target = (Join-Path $env:LOCALAPPDATA 'oh-my-posh/themes/jandedobbeleer.omp.json'); Materialize = $true }
 }
 
-# Mods de Claude Code: cada carpeta de claude/mods con .claude-plugin/plugin.json se enlaza en
-# ~/.claude/mods/<nombre>. claude/settings.json los carga con CLAUDE_CODE_PLUGIN_DIRS desde esa ruta.
-# Añadir un mod no requiere editar este script: basta crear su carpeta y reinstalar.
+# Mods de Claude Code: claude/mods es un marketplace local (claude/mods/.claude-plugin/marketplace.json).
+# Más abajo se registra con el CLI apuntando a esa carpeta del clon y se instala cada mod listado; así no
+# hay enlaces simbólicos de por medio (el motor rechaza módulos cuyo realpath sale del marketplace) ni
+# separadores de ruta que dependan del sistema operativo.
+# Añadir un mod: crear su carpeta, listarlo en marketplace.json y volver a ejecutar este script.
 $claudeMods = Join-Path $repoRoot 'claude/mods'
-if (Test-Path -LiteralPath $claudeMods) {
-    foreach ($mod in Get-ChildItem -LiteralPath $claudeMods -Directory) {
-        if (-not (Test-Path -LiteralPath (Join-Path $mod.FullName '.claude-plugin/plugin.json'))) { continue }
-        $targets += @{ Source = "claude/mods/$($mod.Name)"; Target = (Join-Path $HOME ".claude/mods/$($mod.Name)") }
-    }
-}
+$modsMarketplace = 'dotfiles-mods'
 
 # Convención: toda skill de opencode/skills es compartida por defecto y se
 # instala una sola vez en ~/.claude/skills (OpenCode también lo descubre),
@@ -241,4 +238,65 @@ foreach ($entry in $targets) {
     $relative = [IO.Path]::GetRelativePath($parent, $source)
     New-Item -ItemType SymbolicLink -Path $target -Target $relative | Out-Null
     "linked $target -> $($entry.Source)"
+}
+
+# Registro e instalación de los mods con el CLI de Claude Code (idempotente, igual en cualquier SO).
+# La ruta del marketplace se calcula aquí (la del clon actual); nada específico del equipo se versiona.
+# `claude plugin install` deja cada mod en enabledPlugins de ~/.claude/settings.json.
+$marketplaceFile = Join-Path $claudeMods '.claude-plugin/marketplace.json'
+if (Test-Path -LiteralPath $marketplaceFile) {
+    if (-not (Get-Command claude -ErrorAction SilentlyContinue)) {
+        if (-not $Doctor) { "WARN mods sin registrar: el comando claude no está en el PATH" }
+    } else {
+        $comparison = if ($IsWindows) { [StringComparison]::OrdinalIgnoreCase } else { [StringComparison]::Ordinal }
+        $normalize = { param($p) [IO.Path]::GetFullPath($p).TrimEnd('\', '/') }
+        $listing = (& claude plugin marketplace list 2>$null) -join "`n"
+        $found = [regex]::Match($listing, "$([regex]::Escape($modsMarketplace))\s*\r?\n\s*Source: Folder \((?<path>[^)]+)\)")
+        $isRegistered = [regex]::IsMatch($listing, "$([regex]::Escape($modsMarketplace))\s*\r?\n\s*Source:")
+        $isCurrent = $found.Success -and [string]::Equals((& $normalize $found.Groups['path'].Value), (& $normalize $claudeMods), $comparison)
+        $modNames = @((Get-Content -LiteralPath $marketplaceFile -Raw | ConvertFrom-Json).plugins | ForEach-Object { $_.name })
+
+        $parsed = (& claude plugin list --json 2>$null) -join "`n" | ConvertFrom-Json -ErrorAction SilentlyContinue
+        $items = if ($parsed -is [array]) { $parsed } elseif ($parsed.installed) { $parsed.installed } else { @() }
+        $installed = @($items | ForEach-Object { $_.id })
+
+        if ($Doctor) {
+            if ($isCurrent) { "OK marketplace $modsMarketplace -> $claudeMods" }
+            elseif ($isRegistered) { "WARN marketplace $modsMarketplace apunta a otra carpeta (ejecuta install.ps1)" }
+            else { "WARN marketplace $modsMarketplace sin registrar (ejecuta install.ps1)" }
+            foreach ($name in $modNames) {
+                if ("$name@$modsMarketplace" -in $installed) { "OK mod $name" } else { "WARN mod $name sin instalar" }
+            }
+        } elseif ($Uninstall) {
+            if (-not $isRegistered) { "skip marketplace $modsMarketplace (no registrado)" }
+            elseif ($DryRun) { "would-unregister marketplace $modsMarketplace" }
+            else { & claude plugin marketplace remove $modsMarketplace | Out-Null; "unregistered marketplace $modsMarketplace" }
+        } else {
+            if ($isRegistered -and -not $isCurrent) {
+                if ($DryRun) { "would-replace marketplace $modsMarketplace (apunta a otra carpeta)"; $isRegistered = $false }
+                else { & claude plugin marketplace remove $modsMarketplace | Out-Null; $isRegistered = $false; $installed = @(); "unregistered marketplace $modsMarketplace (carpeta distinta)" }
+            }
+            if (-not $isRegistered) {
+                if ($DryRun) { "would-register marketplace $modsMarketplace ($claudeMods)" }
+                else { & claude plugin marketplace add $claudeMods | Out-Null; "registered marketplace $modsMarketplace ($claudeMods)" }
+            } else { "OK marketplace $modsMarketplace" }
+            foreach ($name in $modNames) {
+                if ("$name@$modsMarketplace" -in $installed) { "OK mod $name"; continue }
+                if ($DryRun) { "would-install mod $name"; continue }
+                & claude plugin install "$name@$modsMarketplace" --scope user | Out-Null
+                "installed mod $name"
+            }
+        }
+    }
+}
+
+# Enlaces antiguos de ~/.claude/mods (esquema anterior con CLAUDE_CODE_PLUGIN_DIRS): ya no se usan.
+# Se retiran al final, una vez registrados e instalados los mods, para no dejar Git Flow sin cargar si algo falla.
+$legacyModsDir = Join-Path $HOME '.claude/mods'
+if (Test-Path -LiteralPath $legacyModsDir) {
+    foreach ($link in Get-ChildItem -LiteralPath $legacyModsDir -Force | Where-Object { $_.LinkType -eq 'SymbolicLink' }) {
+        if ($Doctor) { "WARN $($link.FullName) (enlace antiguo de mods; reinstalar para retirarlo)" }
+        elseif ($DryRun) { "would-remove $($link.FullName) (enlace antiguo de mods)" }
+        else { Remove-Item -LiteralPath $link.FullName -Force; "removed $($link.FullName) (enlace antiguo de mods)" }
+    }
 }

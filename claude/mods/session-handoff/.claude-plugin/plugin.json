@@ -1,0 +1,34 @@
+{
+  "name": "session-handoff",
+  "version": "0.1.0",
+  "description": "Preserva y transfiere contexto técnico entre sesiones: handoffs compactos, editables y aislados por proyecto",
+  "types": "./types/index.d.ts",
+  "userConfig": {
+    "ai": {
+      "type": "string",
+      "title": "Resumen con IA",
+      "description": "on: una llamada a Haiku al guardar (digest acotado y redactado); off: solo datos deterministas, sin tokens. Nunca se usa otro modelo.",
+      "options": ["on", "off"],
+      "default": "on"
+    },
+    "alertPercent": {
+      "type": "number",
+      "title": "Umbral de aviso de contexto (%)",
+      "description": "Sugiere guardar un handoff al superar este porcentaje de la ventana de contexto (0 desactiva el aviso).",
+      "default": 80
+    },
+    "maxPerProject": {
+      "type": "number",
+      "title": "Máximo de handoffs por proyecto",
+      "description": "Al superarlo se elimina el más antiguo (el checkpoint automático no cuenta).",
+      "default": 20
+    },
+    "palette": {
+      "type": "string",
+      "title": "Paleta",
+      "description": "Variante de colores: auto sigue el tema de Claude Code (light si su nombre lo indica).",
+      "options": ["auto", "dark", "light"],
+      "default": "auto"
+    }
+  }
+}

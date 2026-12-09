@@ -1,0 +1,23 @@
+{
+  "name": "dotfiles-mods",
+  "owner": {
+    "name": "dotfiles"
+  },
+  "plugins": [
+    {
+      "name": "gitflow",
+      "source": "./gitflow",
+      "description": "Asistente Git en la terminal: monitoreo, sincronización y commits sugeridos con aprobación por clic"
+    },
+    {
+      "name": "dev-server-manager",
+      "source": "./dev-server-manager",
+      "description": "Administra los servidores de desarrollo del proyecto (frontend y backend) desde un panel: detección determinista, inicio, parada, reinicio, logs y estado real, sin gastar tokens"
+    },
+    {
+      "name": "session-handoff",
+      "source": "./session-handoff",
+      "description": "Preserva y transfiere contexto técnico entre sesiones: handoffs compactos, editables y aislados por proyecto"
+    }
+  ]
+}

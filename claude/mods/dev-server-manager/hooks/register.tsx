@@ -3,7 +3,7 @@
 // Ninguna operación habitual usa el modelo: detectar, iniciar, detener, estado y logs son código determinista.
 import type { Register } from 'claude-code'
 import { createActions, projectView, type Actions } from './actions'
-import { checkStale, type FsPort } from './detect/scan'
+import { checkStale, scanProject, type FsPort } from './detect/scan'
 import { createMonitor, type Monitor } from './monitor'
 import { createPlatform } from './proc/platform'
 import { PANE_ID, readOptions, type Runtime } from './runtime'
@@ -62,10 +62,14 @@ export const register: Register = (on, options) => {
       actions = ready
       await setProject($, () => projectView(rt, null))
       await started.start()
+      const fs: FsPort = { list: dir => $.fs.list(dir), read: path => $.fs.read(path) }
       if (config) {
-        const fs: FsPort = { list: dir => $.fs.list(dir), read: path => $.fs.read(path) }
         const reason = await checkStale(fs, config)
         if (reason) await ready.setStale(reason)
+      } else {
+        // Solo lee manifiestos (sin ejecutar nada ni usar el modelo): la banda anuncia lo detectado.
+        const scan = await scanProject(fs, root, rt.platform.isWindows)
+        if (scan.candidates.length > 0) await ready.setDetected(scan.candidates.length)
       }
     })().catch(() => undefined)
     return next(e)

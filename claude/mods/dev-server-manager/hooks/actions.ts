@@ -21,13 +21,15 @@ export type Outcome = 'started' | 'already' | 'conflict' | 'error'
 const NOTICE_MS = 10_000
 
 /** Vista del proyecto para el panel a partir del runtime. */
-export function projectView(rt: Runtime, staleReason: string | null): ProjectView {
-  return { root: rt.root, name: rt.name, services: rt.services, isConfirmed: rt.services.length > 0, staleReason }
+export function projectView(rt: Runtime, staleReason: string | null, detected = 0): ProjectView {
+  return { root: rt.root, name: rt.name, services: rt.services, isConfirmed: rt.services.length > 0, staleReason, detected }
 }
 
 export function createActions($: EngineInterface, rt: Runtime, monitor: Monitor) {
   let noticeTimer: Timer | null = null
   let staleReason: string | null = null
+  // Servicios propuestos por la detección silenciosa del arranque (la banda los anuncia).
+  let detected = 0
   // Servicios con una operación en curso: un segundo clic (o Start All) no puede lanzar dos instancias.
   const inFlight = new Set<string>()
 
@@ -57,7 +59,7 @@ export function createActions($: EngineInterface, rt: Runtime, monitor: Monitor)
   }
 
   async function publishProject(): Promise<void> {
-    await setProject($, () => projectView(rt, staleReason))
+    await setProject($, () => projectView(rt, staleReason, detected))
   }
 
   async function persistServices(): Promise<void> {
@@ -426,6 +428,11 @@ export function createActions($: EngineInterface, rt: Runtime, monitor: Monitor)
     say('success', 'Port saved.')
   }
 
+  async function setDetected(count: number): Promise<void> {
+    detected = count
+    await publishProject()
+  }
+
   async function setStale(reason: string | null): Promise<void> {
     staleReason = reason
     await publishProject()
@@ -459,6 +466,7 @@ export function createActions($: EngineInterface, rt: Runtime, monitor: Monitor)
     saveCommand,
     savePort,
     setStale,
+    setDetected,
     isPaneOpen: () => getIsPaneOpen($),
   }
 }

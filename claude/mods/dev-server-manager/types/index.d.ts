@@ -97,6 +97,8 @@ export type ProjectView = {
   isConfirmed: boolean
   /** Los manifiestos cambiaron desde la confirmación. */
   staleReason: string | null
+  /** Servicios que la detección encontró sin que el usuario los haya confirmado aún. */
+  detected: number
 }
 
 /** Revisión pendiente: propuestas que el usuario acepta, edita o descarta antes del primer arranque. */
