@@ -21,6 +21,7 @@ claude/commands/          Comandos slash nativos de Claude Code (adaptaciones de
 claude/statusline.js      Status line HUD con marco de Claude Code (Node, requiere Nerd Font)
 claude/claude.json        Configuración global y servidores MCP de Claude Code
 claude/mods/gitflow/      Mod GitFlow: asistente Git en la terminal de Claude Code
+claude/mods/dev-server-manager/  Mod Dev Server Manager: servidores de desarrollo (frontend y backend) desde un panel
 herdr/config.toml         Configuración portable del multiplexor herdr
 powershell/               Perfil de PowerShell 7, tema oh-my-posh, modules.json y fragmento de Windows Terminal
 ```
@@ -182,6 +183,29 @@ IA: Haiku solo al abrir el panel sin sugerencia válida o al pulsar `Regenerate`
 Pruebas: `claude plugin test claude/mods/gitflow` (unitarias y de UI con un git simulado) y, con `bun` instalado, `bun claude/mods/gitflow/sandbox/real-git.ts` (escenarios con git real en un directorio temporal aislado: dos dispositivos, cambios simultáneos, divergencia, conflicto, desconexión, lock, rama sin upstream, HEAD desacoplado y hooks). Comprobación estática: `claude plugin validate claude/mods/gitflow`.
 
 Checklist manual tras instalar: la banda aparece en un repo Git y no en otra carpeta · editar un archivo actualiza los contadores en ~3 s · un push desde otro equipo muestra `↓1` y un aviso discreto tras el siguiente fetch · Pull/Push piden confirmación y Cancel no cambia nada · el panel se adapta al estrechar la terminal.
+
+## Mod Dev Server Manager
+
+`claude/mods/dev-server-manager/` es un mod de Claude Code que administra los servidores de desarrollo del proyecto (frontend y backend) desde un panel. Detectar, iniciar, detener, reiniciar, consultar el estado y ver logs es **código determinista: no consume tokens**. Se abre con `/devservers` o con `[ ⤢ ]` en la fila compacta sobre el prompt (`◆ dev ● web :4200 ◌ api :8080`).
+
+- **Detección**: Angular, React/Vue/Svelte (Vite, CRA, Vue CLI), Next.js, Nuxt, Astro, Remix, NestJS, Express/Fastify/Koa/Hono, Spring Boot y Quarkus (Maven/Gradle, con `mvnw`/`gradlew` si existen), Django, FastAPI y Flask (respeta `.venv`). Recorre la raíz y dos niveles de subcarpetas, prioriza los scripts del propio proyecto (`dev`, `start`, `serve`, `start:dev`) y el gestor por lockfile (`pnpm`, `yarn`, `bun`, `npm`). El puerto sale del script, `angular.json`, `vite.config.*`, `.env` o `application.properties/yml`, y si no, del valor habitual del framework. Nunca se inventan servicios: un proyecto solo con frontend muestra solo el frontend.
+- **Primera vez**: una pantalla de revisión muestra cada servicio con su comando (editable, con scripts alternativos) y el cuerpo del script; **nada se ejecuta hasta confirmar y pulsar Start**. La configuración validada se guarda por proyecto en el `$.store` del mod (fuera del repo, indexada por la ruta real) y no se repite el análisis. Si cambian los scripts o dependencias de un manifiesto vigilado aparece `⚠ … changed · Re-detect`.
+- **Estado real**: `● RUNNING` exige proceso vivo con la identidad que lanzó el mod **y** un puerto TCP en escucha dentro de su árbol de procesos; hasta entonces es `◌ STARTING`. Una caída o un arranque sin puerto en 60 s (120 s en JVM) es `✖ ERROR` con la última línea de error del log. Si el servidor escucha en otro puerto que el esperado se muestra el real.
+- **Acciones por estado**: detenido o con error → `▶ Start`, `≡ Logs`, `✎ Edit`; en marcha → `■ Stop`, `↻ Restart`, `≡ Logs`, `↗ Open`. Globales: `Start All` (backends primero) y `Stop All`.
+- **Puertos y procesos ajenos**: antes de iniciar se comprueba el puerto esperado; si lo ocupa otro proceso se muestra quién (nombre y PID) y se elige `Start anyway` o `Cancel`. **Nunca** se detiene un proceso que no lanzó el mod ni se cambia un puerto. Antes de cada Stop/Restart se verifica PID + hora de creación + marcador en su línea de comandos, y se mata el árbol completo (`taskkill /T /F` en Windows; grupo de procesos con TERM y luego KILL en Linux/macOS).
+- **Logs**: visor por servicio con la cola del archivo (64 KiB y 400 líneas como máximo), errores en rojo y avisos en ámbar, `⏸ Pause`/`▶ Follow` y `Issues only`.
+- **Persistencia**: los servidores se lanzan desacoplados de Claude Code (en Windows mediante WMI; en POSIX con `set -m` y `nohup`), con la salida en un archivo bajo `CLAUDE_PLUGIN_DATA`. Sobreviven a recargar el mod y, con `onExit: keep` (por defecto), a cerrar Claude Code: la siguiente sesión los reconoce por su identidad. Con `onExit: stop` se intentan detener al cerrar la sesión (best effort: el motor da 1,5 s).
+- **Haiku**: solo si una carpeta tiene manifiestos y las reglas no deducen el comando, aparece `✦ Ask Haiku` en la revisión. Envía extractos recortados y redactados de los manifiestos con `model: 'haiku'`, acepta solo comandos simples de ejecutores conocidos y siempre pide confirmación. No cambia el modelo de la sesión; si Haiku no está disponible informa y **no** recurre a otro modelo. `ai: off` lo desactiva.
+
+Instalación: `install.ps1` lo enlaza en `~/.claude/mods/dev-server-manager` y `claude/settings.json` lo carga con `CLAUDE_CODE_PLUGIN_DIRS` (lista separada por `;` en Windows y `:` en Linux/macOS; ajusta el separador en un equipo POSIX). Tras instalar, **abre una sesión nueva** y comprueba `claude plugin list` (`dev-server-manager@inline … loaded`). No lo cargues por marketplace local: los enlaces simbólicos resuelven fuera de la carpeta del marketplace y Claude Code responde `Path escapes plugin directory`.
+
+Opciones (`/config` → dev-server-manager): `onExit` (`keep`/`stop`), `ai` (`on`/`off`), `palette` (`auto`/`dark`/`light`).
+
+Limitaciones conocidas: en Windows el servidor hereda el entorno del registro (PATH de usuario y de sistema), no el de la terminal donde abriste Claude Code; no instala dependencias (solo avisa si falta `node_modules`); los logs de un servidor en marcha crecen hasta el siguiente Start (se truncan entonces); un daemon que el servidor deja fuera de su árbol (p. ej. el daemon de Gradle) no se detiene.
+
+Pruebas: `claude plugin test claude/mods/dev-server-manager` (detección con un sistema de archivos simulado, máquina de estados, scripts y logs), `bun claude/mods/dev-server-manager/sandbox/real-servers.ts` (procesos reales: lanzamiento desacoplado, Running con puerto real, conflicto, negativa a matar un proceso ajeno, Stop sin huérfanos) y la comprobación estática `claude plugin validate claude/mods/dev-server-manager`.
+
+Checklist manual tras instalar: `/devservers` en un proyecto con frontend y backend propone ambos · nada corre antes de `Confirm` y `Start` · tras `Start All` los estados pasan de `◌ STARTING` a `● RUNNING` solo cuando el puerto responde · ocupar el puerto a mano y pulsar Start muestra el conflicto sin matar nada · `Stop` libera el puerto y no deja `node`/`java` huérfanos · recargar el mod (`/reload-plugins`) y cerrar y reabrir Claude Code mantiene los servidores y los reconoce · un segundo proyecto no ve los servicios del primero.
 
 ## App Dotfiles Manager
 

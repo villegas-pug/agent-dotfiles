@@ -1,0 +1,29 @@
+{
+  "name": "dev-server-manager",
+  "version": "0.1.0",
+  "description": "Administra los servidores de desarrollo del proyecto (frontend y backend) desde un panel: detección determinista, inicio, parada, reinicio, logs y estado real, sin gastar tokens",
+  "types": "./types/index.d.ts",
+  "userConfig": {
+    "onExit": {
+      "type": "string",
+      "title": "Al cerrar Claude Code",
+      "description": "keep: los servidores siguen corriendo y la próxima sesión los reconoce; stop: se intentan detener al cerrar la sesión (best effort, el motor da 1,5 s).",
+      "options": ["keep", "stop"],
+      "default": "keep"
+    },
+    "ai": {
+      "type": "string",
+      "title": "Detección asistida por Haiku",
+      "description": "on: muestra el botón «Ask Haiku» cuando un manifiesto no permite deducir el comando; off: solo reglas deterministas. Nunca se usa de forma automática.",
+      "options": ["on", "off"],
+      "default": "on"
+    },
+    "palette": {
+      "type": "string",
+      "title": "Paleta",
+      "description": "Variante de colores: auto sigue el tema de Claude Code (light si su nombre lo indica).",
+      "options": ["auto", "dark", "light"],
+      "default": "auto"
+    }
+  }
+}

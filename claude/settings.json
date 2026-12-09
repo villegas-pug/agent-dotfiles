@@ -1,6 +1,6 @@
 {
   "env": {
-    "CLAUDE_CODE_PLUGIN_DIRS": "~/.claude/mods/gitflow",
+    "CLAUDE_CODE_PLUGIN_DIRS": "~/.claude/mods/gitflow;~/.claude/mods/dev-server-manager",
     "DISABLE_AUTOUPDATER": "1"
   },
   "model": "opusplan",
