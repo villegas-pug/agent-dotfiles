@@ -47,7 +47,7 @@ No usa timers ni tokens: se actualiza al terminar cada turno, reutilizando el Gi
 
 ## Instalación
 
-El mod vive en `claude/mods/session-handoff` y se carga mediante el marketplace local `claude/mods/.claude-plugin/marketplace.json`. `install.ps1` enlaza `claude/mods` en `~/.claude/mods`; consulta el README raíz de dotfiles.
+El mod vive en `claude/mods/session-handoff`. `install.ps1` lo enlaza en `~/.claude/mods/session-handoff` y `claude/settings.json` lo carga con `CLAUDE_CODE_PLUGIN_DIRS`; consulta el README raíz de dotfiles.
 
 ## Estructura
 

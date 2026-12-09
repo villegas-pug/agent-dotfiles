@@ -67,13 +67,17 @@ if ($IsWindows) {
     $targets += @{ Source = 'powershell/themes/jandedobbeleer.omp.json'; Target = (Join-Path $env:LOCALAPPDATA 'oh-my-posh/themes/jandedobbeleer.omp.json'); Materialize = $true }
 }
 
-# Mods de Claude Code: claude/mods es un marketplace local (claude/mods/.claude-plugin/marketplace.json).
-# Más abajo se registra con el CLI apuntando a esa carpeta del clon y se instala cada mod listado; así no
-# hay enlaces simbólicos de por medio (el motor rechaza módulos cuyo realpath sale del marketplace) ni
-# separadores de ruta que dependan del sistema operativo.
-# Añadir un mod: crear su carpeta, listarlo en marketplace.json y volver a ejecutar este script.
+# Mods de Claude Code: cada carpeta de claude/mods con .claude-plugin/plugin.json se enlaza en
+# ~/.claude/mods/<nombre>. claude/settings.json los carga con CLAUDE_CODE_PLUGIN_DIRS desde esa ruta
+# (lista separada por ';', válida en Windows). Añadir un mod: crear su carpeta, añadir su ruta a
+# CLAUDE_CODE_PLUGIN_DIRS en claude/settings.json y volver a ejecutar este script.
 $claudeMods = Join-Path $repoRoot 'claude/mods'
-$modsMarketplace = 'dotfiles-mods'
+if (Test-Path -LiteralPath $claudeMods) {
+    foreach ($mod in Get-ChildItem -LiteralPath $claudeMods -Directory) {
+        if (-not (Test-Path -LiteralPath (Join-Path $mod.FullName '.claude-plugin/plugin.json'))) { continue }
+        $targets += @{ Source = "claude/mods/$($mod.Name)"; Target = (Join-Path $HOME ".claude/mods/$($mod.Name)") }
+    }
+}
 
 # Convención: toda skill de opencode/skills es compartida por defecto y se
 # instala una sola vez en ~/.claude/skills (OpenCode también lo descubre),
@@ -240,63 +244,22 @@ foreach ($entry in $targets) {
     "linked $target -> $($entry.Source)"
 }
 
-# Registro e instalación de los mods con el CLI de Claude Code (idempotente, igual en cualquier SO).
-# La ruta del marketplace se calcula aquí (la del clon actual); nada específico del equipo se versiona.
-# `claude plugin install` deja cada mod en enabledPlugins de ~/.claude/settings.json.
-$marketplaceFile = Join-Path $claudeMods '.claude-plugin/marketplace.json'
-if (Test-Path -LiteralPath $marketplaceFile) {
-    if (-not (Get-Command claude -ErrorAction SilentlyContinue)) {
-        if (-not $Doctor) { "WARN mods sin registrar: el comando claude no está en el PATH" }
-    } else {
-        $comparison = if ($IsWindows) { [StringComparison]::OrdinalIgnoreCase } else { [StringComparison]::Ordinal }
-        $normalize = { param($p) [IO.Path]::GetFullPath($p).TrimEnd('\', '/') }
-        $listing = (& claude plugin marketplace list 2>$null) -join "`n"
-        $found = [regex]::Match($listing, "$([regex]::Escape($modsMarketplace))\s*\r?\n\s*Source: Folder \((?<path>[^)]+)\)")
-        $isRegistered = [regex]::IsMatch($listing, "$([regex]::Escape($modsMarketplace))\s*\r?\n\s*Source:")
-        $isCurrent = $found.Success -and [string]::Equals((& $normalize $found.Groups['path'].Value), (& $normalize $claudeMods), $comparison)
-        $modNames = @((Get-Content -LiteralPath $marketplaceFile -Raw | ConvertFrom-Json).plugins | ForEach-Object { $_.name })
-
-        $parsed = (& claude plugin list --json 2>$null) -join "`n" | ConvertFrom-Json -ErrorAction SilentlyContinue
-        $items = if ($parsed -is [array]) { $parsed } elseif ($parsed.installed) { $parsed.installed } else { @() }
-        $installed = @($items | ForEach-Object { $_.id })
-
-        if ($Doctor) {
-            if ($isCurrent) { "OK marketplace $modsMarketplace -> $claudeMods" }
-            elseif ($isRegistered) { "WARN marketplace $modsMarketplace apunta a otra carpeta (ejecuta install.ps1)" }
-            else { "WARN marketplace $modsMarketplace sin registrar (ejecuta install.ps1)" }
-            foreach ($name in $modNames) {
-                if ("$name@$modsMarketplace" -in $installed) { "OK mod $name" } else { "WARN mod $name sin instalar" }
-            }
-        } elseif ($Uninstall) {
-            if (-not $isRegistered) { "skip marketplace $modsMarketplace (no registrado)" }
-            elseif ($DryRun) { "would-unregister marketplace $modsMarketplace" }
-            else { & claude plugin marketplace remove $modsMarketplace | Out-Null; "unregistered marketplace $modsMarketplace" }
+# Migración: el esquema anterior registraba claude/mods como marketplace «dotfiles-mods» e instalaba
+# cada mod. Se retira para que los mods no se carguen dos veces (@inline y @dotfiles-mods).
+$legacyMarketplace = 'dotfiles-mods'
+if (Get-Command claude -ErrorAction SilentlyContinue) {
+    $legacyListing = (& claude plugin marketplace list 2>$null) -join "`n"
+    if ([regex]::IsMatch($legacyListing, "(?m)^[^\r\n]{0,8}\b$([regex]::Escape($legacyMarketplace))\s*$")) {
+        $legacyParsed = (& claude plugin list --json 2>$null) -join "`n" | ConvertFrom-Json -ErrorAction SilentlyContinue
+        $legacyIds = @(@($legacyParsed) | ForEach-Object { $_.id } | Where-Object { $_ -like "*@$legacyMarketplace" })
+        if ($Doctor) { "WARN marketplace $legacyMarketplace antiguo sin retirar (ejecuta install.ps1)" }
+        elseif ($DryRun) {
+            foreach ($id in $legacyIds) { "would-uninstall $id" }
+            "would-unregister marketplace $legacyMarketplace"
         } else {
-            if ($isRegistered -and -not $isCurrent) {
-                if ($DryRun) { "would-replace marketplace $modsMarketplace (apunta a otra carpeta)"; $isRegistered = $false }
-                else { & claude plugin marketplace remove $modsMarketplace | Out-Null; $isRegistered = $false; $installed = @(); "unregistered marketplace $modsMarketplace (carpeta distinta)" }
-            }
-            if (-not $isRegistered) {
-                if ($DryRun) { "would-register marketplace $modsMarketplace ($claudeMods)" }
-                else { & claude plugin marketplace add $claudeMods | Out-Null; "registered marketplace $modsMarketplace ($claudeMods)" }
-            } else { "OK marketplace $modsMarketplace" }
-            foreach ($name in $modNames) {
-                if ("$name@$modsMarketplace" -in $installed) { "OK mod $name"; continue }
-                if ($DryRun) { "would-install mod $name"; continue }
-                & claude plugin install "$name@$modsMarketplace" --scope user | Out-Null
-                "installed mod $name"
-            }
+            foreach ($id in $legacyIds) { & claude plugin uninstall $id --scope user | Out-Null; "uninstalled $id" }
+            & claude plugin marketplace remove $legacyMarketplace | Out-Null
+            "unregistered marketplace $legacyMarketplace"
         }
-    }
-}
-
-# Enlaces antiguos de ~/.claude/mods (esquema anterior con CLAUDE_CODE_PLUGIN_DIRS): ya no se usan.
-# Se retiran al final, una vez registrados e instalados los mods, para no dejar Git Flow sin cargar si algo falla.
-$legacyModsDir = Join-Path $HOME '.claude/mods'
-if (Test-Path -LiteralPath $legacyModsDir) {
-    foreach ($link in Get-ChildItem -LiteralPath $legacyModsDir -Force | Where-Object { $_.LinkType -eq 'SymbolicLink' }) {
-        if ($Doctor) { "WARN $($link.FullName) (enlace antiguo de mods; reinstalar para retirarlo)" }
-        elseif ($DryRun) { "would-remove $($link.FullName) (enlace antiguo de mods)" }
-        else { Remove-Item -LiteralPath $link.FullName -Force; "removed $($link.FullName) (enlace antiguo de mods)" }
     }
 }

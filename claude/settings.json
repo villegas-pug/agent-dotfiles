@@ -1,5 +1,6 @@
 {
   "env": {
+    "CLAUDE_CODE_PLUGIN_DIRS": "~/.claude/mods/gitflow;~/.claude/mods/dev-server-manager;~/.claude/mods/session-handoff",
     "DISABLE_AUTOUPDATER": "1"
   },
   "model": "opusplan",
@@ -24,10 +25,7 @@
   },
   "enabledPlugins": {
     "postman@claude-plugins-official": true,
-    "codex@openai-codex": true,
-    "gitflow@dotfiles-mods": true,
-    "dev-server-manager@dotfiles-mods": true,
-    "session-handoff@dotfiles-mods": true
+    "codex@openai-codex": true
   },
   "extraKnownMarketplaces": {
     "claude-code-mods": {
@@ -40,12 +38,6 @@
       "source": {
         "source": "github",
         "repo": "openai/codex-plugin-cc"
-      }
-    },
-    "dotfiles-mods": {
-      "source": {
-        "source": "directory",
-        "path": "F:\\work-space\\agent-dotfiles\\claude\\mods"
       }
     }
   },

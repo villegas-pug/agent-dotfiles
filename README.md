@@ -66,7 +66,7 @@ El script solo instala las rutas que mapea. No reemplaza enteros `~/.codex/`, `~
 | `claude/rules/` | `~/.claude/rules/` |
 | `claude/commands/` | `~/.claude/commands/` |
 | `claude/statusline.js` | `~/.claude/statusline.js` |
-| `claude/mods/` (marketplace local) | No se enlaza: `install.ps1` lo registra con el CLI como `dotfiles-mods` e instala cada mod listado en `marketplace.json` (ver «Mod GitFlow») |
+| `claude/mods/<mod>` | `~/.claude/mods/<mod>` | Un enlace por mod (cada carpeta con `.claude-plugin/plugin.json`); `claude/settings.json` los carga con `CLAUDE_CODE_PLUGIN_DIRS` (ver «Mod GitFlow») |
 | `claude/settings.json`, `opencode/opencode.jsonc`, `opencode/dcp.jsonc` | Ver «Archivos de configuración» |
 
 ### Archivos de configuración
@@ -75,7 +75,7 @@ Las configuraciones se administran en el clon y los destinos son enlaces a archi
 
 | Fuente en el clon | Destino | Notas |
 |---|---|---|
-| `claude/settings.json` | `~/.claude/settings.json` | Incluye la `statusLine` (requiere `node` y `git` en el PATH de Git Bash) y `enabledPlugins` de los mods de `claude/mods` (marketplace local `dotfiles-mods`) |
+| `claude/settings.json` | `~/.claude/settings.json` | Incluye la `statusLine` (requiere `node` y `git` en el PATH de Git Bash) y `CLAUDE_CODE_PLUGIN_DIRS` con la ruta de cada mod de `claude/mods` |
 | `claude/claude.json` | `~/.claude.json` | Configuración global y MCP; Claude también puede guardar aquí estado de proyectos y cachés |
 | `codex/config.toml` | `~/.codex/config.toml` | Configuración global y MCP; requiere revisar y migrar la configuración anterior |
 | `opencode/opencode.jsonc` | `~/.config/opencode/opencode.jsonc` | La clave de Context7 aún requiere configuración; el bloque comentado usa `<USERPROFILE>` |
@@ -170,7 +170,7 @@ Las skills `git-push-cloud` y `kill-session-processes` también tienen entradas 
 
 ## Mod GitFlow
 
-`claude/mods/gitflow/` es un mod de Claude Code (hooks module TSX) que añade un asistente Git a la terminal. `install.ps1` registra `claude/mods` como marketplace local `dotfiles-mods` (ruta del clon, sin enlaces simbólicos) e instala cada mod listado en `claude/mods/.claude-plugin/marketplace.json`; tras instalar, **abre una sesión nueva**. Para desarrollar con recarga en caliente: `claude --plugin-dir claude/mods/<mod>`.
+`claude/mods/gitflow/` es un mod de Claude Code (hooks module TSX) que añade un asistente Git a la terminal. `install.ps1` enlaza cada mod en `~/.claude/mods/<mod>` y `claude/settings.json` los carga con `CLAUDE_CODE_PLUGIN_DIRS` (rutas separadas por `;`, formato de Windows; en Linux/macOS el separador es `:`). Para añadir un mod: crea su carpeta, añade su ruta a esa variable y vuelve a ejecutar el script. Tras instalar, **abre una sesión nueva**; los cambios del repo se recogen con `/reload-plugins`. Si venías del esquema de marketplace, el script retira `dotfiles-mods` y sus instalaciones.
 
 - **Compacto**: una fila sobre el prompt con rama, `+añadidos ~modificados -eliminados`, `↓entrantes ↑salientes`, estado (`● watching`, `◌ fetching`, `⚠ offline`, `✖ conflict`) y `[ ⤢ ]` para expandir.
 - **Expandido** (`/gitflow` o `[ ⤢ ]`): repositorio, working tree, sincronización remota, commit sugerido (`Regenerate`, `Edit`, `View diff →` con selección por archivo) y acciones `↓ Pull · Commit · ↑ Push · Commit & Push`, con la recomendada resaltada y las no seguras atenuadas (sin botón) con su motivo.
@@ -198,7 +198,7 @@ Checklist manual tras instalar: la banda aparece en un repo Git y no en otra car
 - **Persistencia**: los servidores se lanzan desacoplados de Claude Code (en Windows mediante WMI; en POSIX con `set -m` y `nohup`), con la salida en un archivo bajo `CLAUDE_PLUGIN_DATA`. Sobreviven a recargar el mod y, con `onExit: keep` (por defecto), a cerrar Claude Code: la siguiente sesión los reconoce por su identidad. Con `onExit: stop` se intentan detener al cerrar la sesión (best effort: el motor da 1,5 s).
 - **Haiku**: solo si una carpeta tiene manifiestos y las reglas no deducen el comando, aparece `✦ Ask Haiku` en la revisión. Envía extractos recortados y redactados de los manifiestos con `model: 'haiku'`, acepta solo comandos simples de ejecutores conocidos y siempre pide confirmación. No cambia el modelo de la sesión; si Haiku no está disponible informa y **no** recurre a otro modelo. `ai: off` lo desactiva.
 
-Instalación: se instala con el resto de mods (ver GitFlow). Tras instalar, abre una sesión nueva y comprueba `claude plugin list` (`dev-server-manager@dotfiles-mods … enabled`).
+Instalación: se instala con el resto de mods (ver GitFlow). Tras instalar, abre una sesión nueva y comprueba `claude plugin list` (`dev-server-manager@inline … loaded`).
 
 Opciones (`/config` → dev-server-manager): `onExit` (`keep`/`stop`), `ai` (`on`/`off`), `palette` (`auto`/`dark`/`light`).
 

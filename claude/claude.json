@@ -36,7 +36,7 @@
     "guest-passes": 8,
     "feedback-command": 8
   },
-  "promptQueueUseCount": 11,
+  "promptQueueUseCount": 12,
   "cachedFeatureFlags": {
     "bot_protected_tengu_compressed_zephyr": false,
     "bot_protected_tengu_ethereal_honey": "all_shell",
@@ -2322,6 +2322,7 @@
     "tengu_wiggly_fog": false,
     "tengu_wiggly_gray": false,
     "tengu_wiggly_lemur": false,
+    "tengu_wiggly_quasar": false,
     "tengu_wild_beacon": true,
     "tengu_wild_coral": false,
     "tengu_wild_crayon": true,
@@ -2441,33 +2442,49 @@
       "hasClaudeMdExternalIncludesWarningShown": false,
       "lastGracefulShutdown": false,
       "lastVersionBase": "2.1.337",
-      "lastCost": 0.0000672,
-      "lastAPIDuration": 0,
-      "lastAPIDurationWithoutRetries": 0,
-      "lastToolDuration": 0,
-      "lastDuration": 91610,
-      "lastStartTime": 1796804554842,
-      "lastLinesAdded": 0,
-      "lastLinesRemoved": 0,
-      "lastTotalInputTokens": 627,
-      "lastTotalOutputTokens": 9,
-      "lastTotalCacheCreationInputTokens": 0,
-      "lastTotalCacheReadInputTokens": 0,
+      "lastCost": 11.514481055,
+      "lastAPIDuration": 1618241,
+      "lastAPIDurationWithoutRetries": 1617630,
+      "lastToolDuration": 177886,
+      "lastDuration": 25449029,
+      "lastStartTime": 1796781803553,
+      "lastLinesAdded": 2756,
+      "lastLinesRemoved": 351,
+      "lastTotalInputTokens": 499367,
+      "lastTotalOutputTokens": 236500,
+      "lastTotalCacheCreationInputTokens": 932988,
+      "lastTotalCacheReadInputTokens": 37756821,
       "lastTotalWebSearchRequests": 0,
       "lastModelUsage": {
         "claude-haiku-5-5": {
-          "inputTokens": 627,
-          "outputTokens": 9,
-          "thinkingTokens": 0,
-          "cacheReadInputTokens": 0,
-          "cacheCreationInputTokens": 0,
+          "inputTokens": 209676,
+          "outputTokens": 33515,
+          "thinkingTokens": 17907,
+          "cacheReadInputTokens": 853407,
+          "cacheCreationInputTokens": 234549,
           "webSearchRequests": 0,
-          "costUSD": 0.0000672
+          "costUSD": 0.180888055
+        },
+        "claude-opus-5-5": {
+          "inputTokens": 280067,
+          "outputTokens": 35660,
+          "thinkingTokens": 7110,
+          "cacheReadInputTokens": 3784676,
+          "cacheCreationInputTokens": 237869,
+          "webSearchRequests": 0,
+          "costUSD": 4.4869412
+        },
+        "claude-sonnet-5-5": {
+          "inputTokens": 9624,
+          "outputTokens": 167325,
+          "thinkingTokens": 50187,
+          "cacheReadInputTokens": 33118738,
+          "cacheCreationInputTokens": 460570,
+          "webSearchRequests": 0,
+          "costUSD": 6.846651799999999
         }
       },
-      "lastSessionId": "2c870dbb-57d5-4e13-b819-fb78ea392c28",
-      "lastFpsAverage": 1.41,
-      "lastFpsLow1Pct": 332.41
+      "lastSessionId": "c1eeae0d-2b75-4cdb-8993-f2c998e8e705"
     },
     "F:/work-space/siger-app": {
       "allowedTools": [],
@@ -2689,8 +2706,8 @@
   },
   "pluginUsage": {
     "codex@openai-codex": {
-      "usageCount": 88,
-      "lastUsedAt": 1796806470153,
+      "usageCount": 93,
+      "lastUsedAt": 1796807253017,
       "lastUsedNumStartups": 10
     },
     "anthropic-skills@inline": {
@@ -2719,8 +2736,8 @@
       "lastUsedNumStartups": 0
     },
     "postman@claude-plugins-official": {
-      "usageCount": 18,
-      "lastUsedAt": 1796805809387,
+      "usageCount": 19,
+      "lastUsedAt": 1796807253017,
       "lastUsedNumStartups": 10
     },
     "cc-plugin-agents-md@builtin": {
@@ -2792,21 +2809,6 @@
       "usageCount": 0,
       "lastUsedAt": 1796802922502,
       "lastUsedNumStartups": 8
-    },
-    "gitflow@dotfiles-mods": {
-      "usageCount": 0,
-      "lastUsedAt": 1796804555425,
-      "lastUsedNumStartups": 9
-    },
-    "dev-server-manager@dotfiles-mods": {
-      "usageCount": 0,
-      "lastUsedAt": 1796804555425,
-      "lastUsedNumStartups": 9
-    },
-    "session-handoff@dotfiles-mods": {
-      "usageCount": 0,
-      "lastUsedAt": 1796804555425,
-      "lastUsedNumStartups": 9
     }
   },
   "firstStartTime": "2026-12-07T06:42:53.576Z",
@@ -2917,7 +2919,7 @@
       }
     }
   },
-  "cachedFeatureFlagsAt": 1796805426736,
+  "cachedFeatureFlagsAt": 1796807372035,
   "cachedGrowthBookFeatures": {
     "bot_protected_tengu_compressed_zephyr": false,
     "bot_protected_tengu_ethereal_honey": "all_shell",
@@ -5203,6 +5205,7 @@
     "tengu_wiggly_fog": false,
     "tengu_wiggly_gray": false,
     "tengu_wiggly_lemur": false,
+    "tengu_wiggly_quasar": false,
     "tengu_wild_beacon": true,
     "tengu_wild_coral": false,
     "tengu_wild_crayon": true,
@@ -5297,7 +5300,7 @@
     "tengu_zippy_snowglobe": true,
     "tengu_zippy_sparrow": false
   },
-  "cachedGrowthBookFeaturesAt": 1796805426736,
+  "cachedGrowthBookFeaturesAt": 1796807372035,
   "opusProMigrationComplete": true,
   "seenNotifications": {
     "api-console-link": 3
@@ -5708,6 +5711,10 @@
   "feedbackSurveyState": {
     "lastShownTime": 1796793138618
   },
-  "declinedPlugins": [],
+  "declinedPlugins": [
+    "dev-server-manager@dotfiles-mods",
+    "gitflow@dotfiles-mods",
+    "session-handoff@dotfiles-mods"
+  ],
   "hasUsedBackslashReturn": true
 }
