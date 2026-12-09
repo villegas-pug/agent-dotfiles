@@ -45,6 +45,7 @@ $targets = @(
     @{ Source = 'opencode/commands'; Target = (Join-Path $HOME '.config/opencode/commands') },
     @{ Source = 'opencode/themes'; Target = (Join-Path $HOME '.config/opencode/themes') },
     @{ Source = 'claude/agents'; Target = (Join-Path $HOME '.claude/agents') },
+    @{ Source = 'claude/rules'; Target = (Join-Path $HOME '.claude/rules') },
     @{ Source = 'claude/commands'; Target = (Join-Path $HOME '.claude/commands') },
     @{ Source = 'claude/statusline.js'; Target = (Join-Path $HOME '.claude/statusline.js') },
     @{ Source = 'codex/config.toml'; Target = (Join-Path $HOME '.codex/config.toml'); Materialize = $true },

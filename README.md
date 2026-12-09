@@ -5,7 +5,7 @@ Dotfiles versionados para **OpenCode**, **Codex CLI** y **Claude Code CLI** en W
 ## Estructura
 
 ```text
-AGENTS.md                 Única fuente de reglas globales para los tres arneses
+AGENTS.md                 Reglas globales compartidas por los tres arneses
 install.ps1               Instalación y auditoría de enlaces (PowerShell 7+)
 opencode/commands/        Comandos slash propios de OpenCode
 opencode/skills/          Skills propias y compartidas con Claude Code
@@ -15,7 +15,8 @@ opencode/themes/          Temas de OpenCode
 codex/skills/             Skills de Codex, espejos semánticos de las compatibles
 codex/agents/             Agentes TOML de Codex
 codex/config.toml         Configuración global de Codex y servidores MCP
-claude/agents/            Agentes Markdown con frontmatter de Claude Code
+claude/agents/            Agentes Markdown con frontmatter de Claude Code (Explore, code-reviewer, test-runner)
+claude/rules/             Reglas globales exclusivas de Claude Code (orquestación y ahorro de tokens)
 claude/commands/          Comandos slash nativos de Claude Code (adaptaciones de OpenCode)
 claude/statusline.js      Status line HUD con marco de Claude Code (Node, requiere Nerd Font)
 claude/claude.json        Configuración global y servidores MCP de Claude Code
@@ -61,6 +62,7 @@ El script solo instala las rutas que mapea. No reemplaza enteros `~/.codex/`, `~
 | `opencode/agents/`, `opencode/commands/`, `opencode/themes/` | `~/.config/opencode/agents/`, `commands/`, `themes/` |
 | `opencode/plugins/session-rename.ts` | `~/.config/opencode/plugins/session-rename.ts` (solo este archivo) |
 | `claude/agents/` | `~/.claude/agents/` |
+| `claude/rules/` | `~/.claude/rules/` |
 | `claude/commands/` | `~/.claude/commands/` |
 | `claude/statusline.js` | `~/.claude/statusline.js` |
 | `claude/mods/<mod>/` (con `.claude-plugin/plugin.json`) | `~/.claude/mods/<mod>/` (autodescubierto por `install.ps1`; ver «Mod GitFlow») |
@@ -123,6 +125,18 @@ Get-Content powershell/modules.json | ConvertFrom-Json | ForEach-Object { Instal
 **Fuentes (`powershell/fonts/`)**: deja ahí los `.ttf`, `.otf` y `.ttc` (admite subcarpetas, p. ej. `powershell/fonts/FiraCode/`; los nombres de archivo no deben repetirse). La app instala todas **por usuario, sin administrador**: las copia a `%LOCALAPPDATA%\Microsoft\Windows\Fonts` y las registra en `HKCU:\Software\Microsoft\Windows NT\CurrentVersion\Fonts`. Es idempotente (compara nombre y hash) y **nunca desinstala** ninguna fuente. Reinicia las apps que ya estuvieran abiertas para ver las nuevas. Si la carpeta no existe o está vacía, la app muestra «Sin fuentes en el repo» y sigue.
 
 `powershell/windows-terminal.fragment.json` es solo el fragmento (fuentes y perfil de pwsh) para fusionar a mano en el `settings.json` de Windows Terminal; el archivo completo contiene perfiles propios de cada equipo y no se enlaza.
+
+### Modelos y subagentes de Claude Code
+
+`claude/settings.json` fija `"model": "opusplan"`: Opus planifica en plan mode y Sonnet implementa. `modelSettings` define el esfuerzo por modelo. Los subagentes de `claude/agents/` fijan su propio `model` y `effort` en el frontmatter (no definas `CLAUDE_CODE_EFFORT_LEVEL` ni `CLAUDE_CODE_SUBAGENT_MODEL`: anularían esos valores):
+
+| Agente | Modelo | Esfuerzo |
+|---|---|---|
+| `Explore` (sustituye al integrado, que hereda el modelo principal) | Haiku | bajo |
+| `code-reviewer` | Sonnet | alto |
+| `test-runner` | Sonnet | bajo |
+
+Las reglas de delegación y ahorro de tokens están en `claude/rules/orchestration.md`. Elegir un modelo con Enter en `/model` (o `/effort`) escribe en `claude/settings.json`; con `s` en el selector el cambio vale solo para la sesión. Para volver, elige `opusplan` en `/model`.
 
 ### Comandos de Claude Code
 
