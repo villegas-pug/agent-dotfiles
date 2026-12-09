@@ -121,28 +121,25 @@ NODE_REPL_TRUSTED_CODE_PATHS = 'C:\Users\cristopher\.codex;C:\Program Files\Wind
 CODEX_HOME = 'C:\Users\cristopher\.codex'
 BROWSER_USE_AVAILABLE_BACKENDS = "chrome,iab,mcpapps"
 BROWSER_USE_TINYSKY_ENABLED = "1"
-NODE_REPL_INSTRUCTIONS_USE_CASE_BROWSER = "Control the in-app browser in conjunction with the Browser Plugin."
-NODE_REPL_INSTRUCTIONS_USE_CASE_CHROME = "Control the Chrome browser in conjunction with the Chrome Plugin. Prefer this method of controlling Chrome over alternatives (such as Computer Use) unless the user explicitly mentions an alternative."
+NODE_REPL_INSTRUCTIONS_USE_CASE_BROWSER = ""
+NODE_REPL_INSTRUCTIONS_USE_CASE_CHROME = ""
 BROWSER_USE_CODEX_APP_BUILD_FLAVOR = "prod"
 BROWSER_USE_CODEX_APP_VERSION = "26.1201.41126"
 NODE_REPL_TRUSTED_SERVICES = '{"browser":"C:/Users/cristopher/.codex/plugins/cache/openai-bundled/browser/26.1201.41126/scripts/browser-service.mjs","sky":"@oai/sky/service"}'
 SKY_CUA_NATIVE_PIPE = "1"
-SKY_CUA_NATIVE_PIPE_DIRECTORY = '\\.\pipe\codex-computer-use-e7e572fd-0aef-4990-8812-569e950de7cd'
+SKY_CUA_NATIVE_PIPE_DIRECTORY = '\\.\pipe\codex-computer-use-83b17192-7b2e-4a9a-80c4-daf02b0a3d9f'
 CODEX_CLI_PATH = 'C:\Program Files\WindowsApps\OpenAI.Codex_26.1201.5006.0_x64__2p2nqsd0c76g0\app\resources\codex.exe'
 NODE_REPL_UNTRUSTED_ENV_ALLOWLIST = "CODEX_WINDOWS_REGISTERED_CORE"
 NODE_REPL_LAZY_TRUSTED_WORKER = "0"
-
-[mcp_servers.cua_repl]
-command = 'C:\Program Files\WindowsApps\OpenAI.Codex_26.1201.5006.0_x64__2p2nqsd0c76g0\app\ChatGPT.exe'
-enabled = false
+NODE_REPL_INSTRUCTIONS_USE_CASE_COMPUTER_USE = ""
 
 [marketplaces.openai-primary-runtime]
 source_type = "local"
-source = '\\?\C:\Users\uti.rguevara_01\.cache\codex-runtimes\codex-primary-runtime\plugins\openai-primary-runtime'
+source = '\\?\C:\Users\cristopher\.cache\codex-runtimes\codex-primary-runtime\plugins\openai-primary-runtime'
 
 [marketplaces.openai-bundled]
 source_type = "local"
-source = '\\?\C:\Users\uti.rguevara_01\.codex\.tmp\bundled-marketplaces\openai-bundled'
+source = '\\?\C:\Users\cristopher\.codex\.tmp\bundled-marketplaces\openai-bundled'
 
 [projects.'c:\work-space\sigeif-app\sigeif-app']
 trust_level = "trusted"
