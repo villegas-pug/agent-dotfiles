@@ -3,7 +3,7 @@
     "CLAUDE_CODE_PLUGIN_DIRS": "~/.claude/mods/gitflow;~/.claude/mods/dev-server-manager;~/.claude/mods/session-handoff",
     "DISABLE_AUTOUPDATER": "1"
   },
-  "model": "opusplan",
+  "model": "sonnet",
   "hooks": {
     "SessionStart": [
       {

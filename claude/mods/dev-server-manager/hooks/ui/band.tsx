@@ -36,7 +36,7 @@ export async function renderBand($: EngineInterface, ui: Ui, bodyColumns: number
   if (!project || (project.services.length === 0 && project.detected === 0)) return null
   const { Box, Text, Button } = ui
   const views = await getServices($)
-  const header: Segment = { text: '◆ dev  ', color: p.accent, bold: true, priority: 0 }
+  const header: Segment = { text: '◆ DevSrv  ', color: p.accent, bold: true, priority: 0 }
   const segments: Segment[] = project.services.length === 0
     ? [header, { text: `${project.detected} server${project.detected === 1 ? '' : 's'} detected · press d to set up  `, color: p.muted, priority: 1 }]
     : [

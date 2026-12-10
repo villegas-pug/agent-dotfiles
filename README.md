@@ -186,7 +186,7 @@ Checklist manual tras instalar: la banda aparece en un repo Git y no en otra car
 
 ## Mod Dev Server Manager
 
-`claude/mods/dev-server-manager/` es un mod de Claude Code que administra los servidores de desarrollo del proyecto (frontend y backend) desde un panel. Detectar, iniciar, detener, reiniciar, consultar el estado y ver logs es **código determinista: no consume tokens**. Se abre con `/devservers` o con `[ ⤢ ]` en la fila compacta sobre el prompt (`◆ dev ● web :4200 ◌ api :8080`).
+`claude/mods/dev-server-manager/` es un mod de Claude Code que administra los servidores de desarrollo del proyecto (frontend y backend) desde un panel. Detectar, iniciar, detener, reiniciar, consultar el estado y ver logs es **código determinista: no consume tokens**. Se abre con `/devservers` o con `[ ⤢ ]` en la fila compacta sobre el prompt (`◆ DevSrv ● web :4200 ◌ api :8080`).
 
 - **Detección**: Angular, React/Vue/Svelte (Vite, CRA, Vue CLI), Next.js, Nuxt, Astro, Remix, NestJS, Express/Fastify/Koa/Hono, Spring Boot y Quarkus (Maven/Gradle, con `mvnw`/`gradlew` si existen), Django, FastAPI y Flask (respeta `.venv`). Recorre la raíz y dos niveles de subcarpetas, prioriza los scripts del propio proyecto (`dev`, `start`, `serve`, `start:dev`) y el gestor por lockfile (`pnpm`, `yarn`, `bun`, `npm`). El puerto sale del script, `angular.json`, `vite.config.*`, `.env` o `application.properties/yml`, y si no, del valor habitual del framework. Nunca se inventan servicios: un proyecto solo con frontend muestra solo el frontend.
 - **Banda**: igual que GitFlow, aparece sola sobre el prompt; en un proyecto sin configurar anuncia `N servers detected · press d to set up` (la detección solo lee manifiestos) y no aparece si no hay nada detectable.
