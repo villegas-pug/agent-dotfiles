@@ -14,7 +14,7 @@ import {
   getConflict, getDraft, getIsPaneOpen, getServices, setBusy, setConflict, setDraft, setIsPaneOpen, setLogs, setNotice, setProject, setView,
 } from './state'
 import { loadConfig, projectKey, saveConfig, saveRecords } from './store'
-import { joinPath } from './util'
+import { joinPath, normalizeName } from './util'
 
 export type Outcome = 'started' | 'already' | 'conflict' | 'error'
 
@@ -397,6 +397,17 @@ export function createActions($: EngineInterface, rt: Runtime, monitor: Monitor)
     await setView($, () => ({ name: 'edit', id }))
   }
 
+  async function saveName(id: string, raw: string): Promise<void> {
+    const parsed = normalizeName(raw)
+    if (!parsed.isOk) {
+      say('error', parsed.message)
+      return
+    }
+    rt.services = rt.services.map(service => (service.id === id ? { ...service, name: parsed.value } : service))
+    await persistServices()
+    say('success', 'Name saved.')
+  }
+
   async function saveCommand(id: string, command: string): Promise<void> {
     const value = command.trim()
     if (!value || /[\r\n]/.test(value)) {
@@ -463,6 +474,7 @@ export function createActions($: EngineInterface, rt: Runtime, monitor: Monitor)
     togglePause,
     toggleIssues,
     showEdit,
+    saveName,
     saveCommand,
     savePort,
     setStale,

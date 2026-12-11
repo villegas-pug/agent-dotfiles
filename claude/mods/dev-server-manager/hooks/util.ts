@@ -45,6 +45,17 @@ export function clip(text: string, max: number): string {
   return text.length > max ? `${text.slice(0, Math.max(0, max - 1))}…` : text
 }
 
+export type NameResult = { isOk: true; value: string } | { isOk: false; message: string }
+
+/** Nombre visible de un servicio: una sola línea, 1-24 caracteres y sin espacios sobrantes. */
+export function normalizeName(raw: string): NameResult {
+  const value = raw.trim()
+  if (!value || /[\r\n]/.test(value) || value.length > 24) {
+    return { isOk: false, message: 'The name must be 1-24 characters on a single line.' }
+  }
+  return { isOk: true, value }
+}
+
 /** Último tramo de una ruta, para nombrar el proyecto. */
 export function baseName(path: string): string {
   const parts = path.replace(/[\\/]+$/, '').split(/[\\/]/)

@@ -150,7 +150,7 @@ export function serviceRow(ctx: Ctx, config: ServiceConfig) {
     view.status === 'running' ? <Button key={`restart-${id}`} onPress={later(() => act.restartService(id))}>↻ Restart</Button> : null,
     <Button key={`logs-${id}`} onPress={later(() => act.showLogs(id))}>≡ Logs</Button>,
     view.status === 'running' && view.url ? <Button key={`open-${id}`} onPress={later(() => act.openService(id))}>↗ Open</Button> : null,
-    view.status === 'stopped' || view.status === 'error' ? <Button key={`edit-${id}`} dimColor onPress={later(() => act.showEdit(id))}>✎ Edit</Button> : null,
+    <Button key={`edit-${id}`} dimColor onPress={later(() => act.showEdit(id))}>✎ Edit</Button>,
   ]
 
   return (
@@ -257,7 +257,8 @@ export function editView(ctx: Ctx, config: ServiceConfig | undefined) {
   return (
     <Box flexDirection="column" gap={1}>
       <Text color={p.accent}>{`✎ EDIT ${config.name}`}</Text>
-      <Input key="edit-command" label="Command" value={config.command} placeholder="npm run dev" submitLabel="Save" autoFocus onSubmit={value => void act.saveCommand(id, value)} />
+      <Input key="edit-name" label="Name" value={config.name} placeholder={config.id} submitLabel="Save" autoFocus onSubmit={value => void act.saveName(id, value)} />
+      <Input key="edit-command" label="Command" value={config.command} placeholder="npm run dev" submitLabel="Save" onSubmit={value => void act.saveCommand(id, value)} />
       <Input key="edit-port" label="Port" value={port} placeholder="empty: auto · 0: none" submitLabel="Save" onSubmit={value => void act.savePort(id, value)} />
       <Text color={p.muted} wrap="truncate-end">{`Runs in ${config.cwd === '.' ? 'the project root' : config.cwd}. Saved for this project, outside the repository.`}</Text>
       <Button key="edit-back" onPress={later(act.backToServices)}>← Back</Button>
