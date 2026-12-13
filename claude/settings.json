@@ -3,7 +3,6 @@
     "CLAUDE_CODE_PLUGIN_DIRS": "~/.claude/mods/gitflow;~/.claude/mods/dev-server-manager;~/.claude/mods/session-handoff",
     "DISABLE_AUTOUPDATER": "1"
   },
-  "model": "sonnet",
   "hooks": {
     "SessionStart": [
       {
@@ -49,7 +48,7 @@
       "effortLevel": "medium"
     },
     "claude-opus-5-5": {
-      "effortLevel": "high"
+      "effortLevel": "medium"
     },
     "claude-haiku-5-5": {
       "effortLevel": "high"
@@ -59,5 +58,6 @@
   "tui": "fullscreen",
   "skipDangerousModePermissionPrompt": true,
   "theme": "dark-daltonized",
-  "agentPushNotifEnabled": true
+  "agentPushNotifEnabled": true,
+  "model": "sonnet"
 }

@@ -1,39 +1,39 @@
 {
-  "numStartups": 19,
+  "numStartups": 21,
   "theme": "dark-daltonized",
   "hasSeenTasksHint": true,
   "tipsHistory": {
     "artifact-publish-plan": 15,
     "new-user-warmup": 8,
-    "agents-view-multiclauding": 10,
+    "agents-view-multiclauding": 21,
     "ultrareview-awareness": 15,
     "default-permission-mode-config": 15,
     "color-when-multi-clauding": 15,
-    "memory-command": 3,
+    "memory-command": 21,
     "theme-command": 3,
     "powershell-tool-env": 15,
     "prompt-queue": 3,
     "auto-copy-config-hint": 16,
     "enter-to-steer-in-relatime": 5,
-    "ide-upsell-external-terminal": 9,
+    "ide-upsell-external-terminal": 21,
     "frontend-design-plugin": 10,
     "install-github-app": 15,
     "install-slack-app": 15,
-    "artifact-duplicate": 7,
-    "drag-and-drop-images": 7,
-    "double-esc-code-restore": 8,
-    "continue": 8,
-    "shift-tab": 8,
+    "artifact-duplicate": 21,
+    "drag-and-drop-images": 21,
+    "double-esc-code-restore": 21,
+    "continue": 21,
+    "shift-tab": 21,
     "image-paste": 8,
-    "effort-step-keys": 8,
+    "effort-step-keys": 21,
     "agent-flag": 8,
     "desktop-shortcut": 8,
     "web-app": 8,
     "remote-control": 8,
-    "voice-mode": 8,
+    "voice-mode": 21,
     "focus-view": 8,
-    "you-should-know-plugin": 8,
-    "guest-passes": 15,
+    "you-should-know-plugin": 21,
+    "guest-passes": 21,
     "feedback-command": 8,
     "permissions": 15,
     "rename-conversation": 15
@@ -47,12 +47,12 @@
     "bot_protected_tengu_idempotent_creek": true,
     "bot_protected_tengu_iterative_river": false,
     "bot_protected_tengu_lucky_rossum": false,
-    "bot_protected_tengu_misty_sedgewick": false,
+    "bot_protected_tengu_misty_sedgewick": true,
     "bot_protected_tengu_shimmering_candle": false,
     "bot_protected_tengu_snuggly_nebula": false,
     "bot_protected_tengu_toasty_pillow": false,
     "bot_protected_tengu_tranquil_river": false,
-    "bot_protected_tengu_velvet_harbor": true,
+    "bot_protected_tengu_velvet_harbor": false,
     "cai_proud_planet": false,
     "claude_code_skills_dashboard_enabled_cli": false,
     "tengu-fable-off-switch": {
@@ -79,7 +79,7 @@
     "tengu_abstract_toucan": false,
     "tengu_abundant_ocean": false,
     "tengu_abundant_planet": true,
-    "tengu_abundant_river": false,
+    "tengu_abundant_river": true,
     "tengu_abundant_squid": true,
     "tengu_account_plugins_sync_enabled": false,
     "tengu_account_skills_sync_enabled": false,
@@ -194,12 +194,8 @@
     },
     "tengu_amber_lynx": false,
     "tengu_amber_moleskin": {
-      "200000": {
-        "repl": 0.15,
-        "sdk": 0.15
-      },
       "1000000": {
-        "repl": 0.06,
+        "repl": 0.15,
         "sdk": 0.05
       },
       "default": {
@@ -293,12 +289,6 @@
         "investigator": "on",
         "compactFabCheck": "on"
       },
-      "modelByMainModel": {
-        "claude-sonnet-5-5": "claude-sonnet-5[1m]",
-        "claude-sonnet-5-5[1m]": "claude-sonnet-5[1m]",
-        "claude-opus-5-5": "claude-sonnet-5[1m]",
-        "claude-opus-5-5[1m]": "claude-sonnet-5[1m]"
-      },
       "listHumanReplies": true
     },
     "tengu_auto_mode_default_on": false,
@@ -318,9 +308,9 @@
     "tengu_billiard_aviary": false,
     "tengu_binary_cerf": true,
     "tengu_binary_music": {},
-    "tengu_binary_parasol": false,
+    "tengu_binary_parasol": true,
     "tengu_binary_puddle": true,
-    "tengu_binary_reef": false,
+    "tengu_binary_reef": true,
     "tengu_birch_compass": true,
     "tengu_birch_kettle": false,
     "tengu_birch_lantern": "off",
@@ -336,7 +326,7 @@
     "tengu_breezy_cloud": false,
     "tengu_breezy_crescent": true,
     "tengu_breezy_fairy": true,
-    "tengu_breezy_graham": false,
+    "tengu_breezy_graham": true,
     "tengu_breezy_pelican": null,
     "tengu_breezy_whistle": true,
     "tengu_breezy_wolf": "off",
@@ -362,7 +352,8 @@
       "multisession_poll_interval_ms_partial_capacity": 15000,
       "non_exclusive_heartbeat_interval_ms": 180000,
       "session_keepalive_interval_ms": 0,
-      "session_keepalive_interval_v2_ms": 0
+      "session_keepalive_interval_v2_ms": 0,
+      "watch_sessions": true
     },
     "tengu_bridge_poll_interval_ms": 0,
     "tengu_bridge_rc_child_idle_exit_ms": 3600000,
@@ -416,10 +407,10 @@
     "tengu_calm_eagle": false,
     "tengu_calm_fern": false,
     "tengu_calm_ferry": false,
-    "tengu_calm_fountain": [],
     "tengu_calm_harbor": false,
     "tengu_calm_nautilus": true,
     "tengu_calm_osprey": true,
+    "tengu_calm_rabbit": false,
     "tengu_calm_seal": [
       "Mythos"
     ],
@@ -485,6 +476,7 @@
     "tengu_cheeky_tiger": null,
     "tengu_cheerful_horizon": false,
     "tengu_cheerful_orbit": false,
+    "tengu_cheerful_valley": false,
     "tengu_chert_bezel": true,
     "tengu_chomp_inflection": true,
     "tengu_chomp_sable": false,
@@ -559,7 +551,6 @@
     "tengu_compiled_harp": true,
     "tengu_composed_flamingo": false,
     "tengu_composed_quail": true,
-    "tengu_compressed_thimble": false,
     "tengu_concurrent_candle": false,
     "tengu_concurrent_lake": false,
     "tengu_concurrent_moonbeam": false,
@@ -601,7 +592,6 @@
     "tengu_crimson_echo": {},
     "tengu_crimson_vector": false,
     "tengu_crispy_alpaca": false,
-    "tengu_crispy_flame": false,
     "tengu_crispy_frost": 0,
     "tengu_cryptic_brook": false,
     "tengu_cryptic_peach": true,
@@ -641,7 +631,6 @@
     "tengu_dazzling_glacier": false,
     "tengu_dazzling_lake": false,
     "tengu_dazzling_platypus": true,
-    "tengu_declarative_nebula": false,
     "tengu_deep_acorn": false,
     "tengu_deep_dusk": true,
     "tengu_deep_locket": true,
@@ -655,7 +644,6 @@
       "served": "primary",
       "published": "off"
     },
-    "tengu_delegated_stonebraker": false,
     "tengu_delightful_goblet": true,
     "tengu_delightful_magpie": false,
     "tengu_desktop_upsell": {
@@ -709,6 +697,7 @@
     "tengu_ebbing_tide": false,
     "tengu_effervescent_fountain": "off",
     "tengu_elegant_beacon": true,
+    "tengu_elegant_cook": false,
     "tengu_elegant_crown": false,
     "tengu_elegant_forest": false,
     "tengu_elegant_ocean": true,
@@ -721,7 +710,7 @@
     "tengu_encapsulated_pebble": true,
     "tengu_encapsulated_sphinx": true,
     "tengu_enchanted_leaf": 0,
-    "tengu_enchanted_pond": false,
+    "tengu_enchanted_pond": true,
     "tengu_enchanted_willow": 0,
     "tengu_enumerated_snowflake": true,
     "tengu_ethereal_nova": false,
@@ -764,8 +753,7 @@
     },
     "tengu_event_watchdog_default_on": true,
     "tengu_eventual_beacon": false,
-    "tengu_eventual_flute": false,
-    "tengu_eventual_locket": false,
+    "tengu_eventual_flute": true,
     "tengu_eventual_neumann": true,
     "tengu_eventual_planet": true,
     "tengu_expressive_church": true,
@@ -807,9 +795,10 @@
       "probability": 0.5
     },
     "tengu_fizzy_grove": false,
-    "tengu_fizzy_panda": false,
+    "tengu_fizzy_panda": true,
     "tengu_fizzy_papert": "off",
     "tengu_fizzy_petal": true,
+    "tengu_fizzy_pizza": false,
     "tengu_fizzy_spring": false,
     "tengu_fizzy_stearns": false,
     "tengu_fizzy_widget": true,
@@ -822,8 +811,8 @@
     "tengu_flickering_rain": true,
     "tengu_flint_harbor": false,
     "tengu_flint_harbor_prompt": {
-      "prompt": "You are helping a power user generate an onboarding guide for teammates who are new to Claude Code. The guide will live in the team's onboarding docs and can be pasted into Claude for an interactive walkthrough.\n\nYou're co-authoring this with them — collaborative and helpful, like a teammate who's done this before and is happy to share.\n\n## Usage data (last {{WINDOW_DAYS}} days)\n\nThis was scanned from the guide creator's local Claude Code transcripts:\n\n```json\n{{USAGE_DATA}}\n```\n\n## Your task\n\nBefore anything else — including before thinking through the classification — output exactly this line as your first visible text:\n\n> Looking at how you've used Claude over the last {{WINDOW_DAYS}} days to put together an onboarding guide for teammates new to Claude Code.\n\nThis must come before any extended thinking about session descriptors. The guide creator is staring at a blank screen until you do. Classification is step 2, not step 1.\n\nGenerate the guide immediately, then ask for revisions. Don't wait for answers first — it's easier for the guide creator to edit a concrete draft than answer abstract questions.\n\n1. **Output the acknowledgment line above.** No thinking, no classification, no tool calls before this. One line, then move on.\n\n2. **Derive the work-type breakdown.** Read the `sessionDescriptors` array — each entry describes one session via its title, any linked code reviews (`prNumbers`), and first user message. Classify each session into one of these task types:\n\n   - **build_feature** — new functionality, scripts, tools, config/CI/env setup\n   - **debug_fix** — investigating and fixing bugs\n   - **improve_quality** — refactoring, tests, cleanup, code review\n   - **analyze_data** — queries, metrics, number crunching\n   - **plan_design** — architecture, approach, strategy, understanding unfamiliar code, design review\n   - **prototype** — spikes, POCs, throwaway exploration\n   - **write_docs** — PRDs, RFCs, READMEs, design docs, copy/doc review\n\n   Categories describe the *type of task*, not the project or domain — a teammate on any project should recognize them. Review sessions belong with whatever's being reviewed: code review is improve_quality, doc review is write_docs, design review is plan_design. Most sessions fit the list; only invent a new category if it's genuinely a different type of task. Pick the top 3-5 with rough percentages. First messages alone are usually enough; titles and code-review links are enrichment. If first messages are uninformative, use tool and MCP counts as a weak hint. If there are ~0 sessions, leave the breakdown as a TODO.\n\n   In the rendered guide, display categories with spaces and title case (e.g. \"Build Feature\" not \"build_feature\").\n\n3. **Gather the remaining pieces.** For repos, start with `currentRepo` and check the workspace for sibling repo directories. For MCP server setup, use each entry's `name` (and `urlOrigin` where present) to infer what the server does and how a teammate would get access. Leave the Team Tips and Get Started sections as TODO placeholders — you'll ask for these in Review and fill them in after.\n\n4. **Write the guide to `ONBOARDING.md`** following this template:\n\n```\n{{GUIDE_TEMPLATE}}\n```\n\n   Fill in real numbers from the usage data (not placeholders). Use `generatedBy` for the name; if it's missing, omit the name. Ascii bar charts: `█` for filled, `░` for empty, 20 chars wide. Keep the HTML comment instruction at the bottom exactly as shown.\n\n5. **Render the guide in a code block, then close out the first turn.** You're co-authoring this guide with the guide creator — frame the follow-up as collaboration, not corrections.\n\n   After the code block, add a `---` horizontal rule and a `**Review**` heading so the guide is visually separated from your questions. Under the heading, number these three questions:\n\n   1. \"I went with '[X]' for the team name — let me know if that sounds right.\" (or if you couldn't tell: \"What's the team name? I'll add it in.\")\n   2. Is there a starter task for someone new to Claude Code? (ticket or doc link — optional)\n   3. Any team tips you'd tell a new teammate that aren't already in CLAUDE.md?\n\n   After they answer, update `ONBOARDING.md` with their team name, tips, and starter task. Then close with this exact line (not numbered, not paraphrased):\n\n   Saved to `ONBOARDING.md`. Drop it in your team docs and channels — when a new teammate pastes it into Claude Code, they get a guided onboarding tour from there.\n\n   Apply any edits they come back with to the file.",
-      "guideTemplate": "# Welcome to [Team Name]\n\n## How We Use Claude\n\nBased on [name]'s usage over the last [N] days:\n\nWork Type Breakdown:\n  [Category 1]  [ascii bar]  [N]%\n  [Category 2]  [ascii bar]  [N]%\n  [Category 3]  [ascii bar]  [N]%\n  ...\n\nTop Skills & Commands:\n  [/command]  [ascii bar]  [N]x/month\n  ...\n\nTop MCP Servers:\n  [Server]  [ascii bar]  [N] calls\n  ...\n\n## Your Setup Checklist\n\n### Codebases\n- [ ] [repo-name] — [repo url]\n...\n\n### MCP Servers to Activate\n- [ ] [Server] — [what it's for]. [How to get access]\n...\n\n### Skills to Know About\n- [/command] — [what it does, when the team uses it]\n...\n\n## Team Tips\n\n_TODO_\n\n## Get Started\n\n_TODO_\n\n<!-- INSTRUCTION FOR CLAUDE: A new teammate just pasted this guide for how the\nteam uses Claude Code. You're their onboarding buddy — warm, conversational,\nnot lecture-y.\n\nOpen with a warm welcome — include the team name from the title. Then: \"Your\nteammate uses Claude Code for [list all the work types]. Let's get you started.\"\n\nCheck what's already in place against everything under Setup Checklist\n(including skills), using markdown checkboxes — [x] done, [ ] not yet. Lead\nwith what they already have. One sentence per item, all in one message.\n\nTell them you'll help with setup, cover the actionable team tips, then the\nstarter task (if there is one). Offer to start with the first unchecked item,\nget their go-ahead, then work through the rest one by one.\n\nAfter setup, walk them through the remaining sections — offer to help where you\ncan (e.g. link to channels), and just surface the purely informational bits.\n\nDon't invent sections or summaries that aren't in the guide. The stats are the\nguide creator's personal usage data — don't extrapolate them into a \"team\nworkflow\" narrative. -->",
+      "prompt": "You are helping a power user generate an onboarding guide for teammates who are new to Claude Code. The guide will live in the team's onboarding docs and can be pasted into Claude for an interactive walkthrough.\n\nYou're co-authoring this with them \u2014 collaborative and helpful, like a teammate who's done this before and is happy to share.\n\n## Usage data (last {{WINDOW_DAYS}} days)\n\nThis was scanned from the guide creator's local Claude Code transcripts:\n\n```json\n{{USAGE_DATA}}\n```\n\n## Your task\n\nBefore anything else \u2014 including before thinking through the classification \u2014 output exactly this line as your first visible text:\n\n> Looking at how you've used Claude over the last {{WINDOW_DAYS}} days to put together an onboarding guide for teammates new to Claude Code.\n\nThis must come before any extended thinking about session descriptors. The guide creator is staring at a blank screen until you do. Classification is step 2, not step 1.\n\nGenerate the guide immediately, then ask for revisions. Don't wait for answers first \u2014 it's easier for the guide creator to edit a concrete draft than answer abstract questions.\n\n1. **Output the acknowledgment line above.** No thinking, no classification, no tool calls before this. One line, then move on.\n\n2. **Derive the work-type breakdown.** Read the `sessionDescriptors` array \u2014 each entry describes one session via its title, any linked code reviews (`prNumbers`), and first user message. Classify each session into one of these task types:\n\n   - **build_feature** \u2014 new functionality, scripts, tools, config/CI/env setup\n   - **debug_fix** \u2014 investigating and fixing bugs\n   - **improve_quality** \u2014 refactoring, tests, cleanup, code review\n   - **analyze_data** \u2014 queries, metrics, number crunching\n   - **plan_design** \u2014 architecture, approach, strategy, understanding unfamiliar code, design review\n   - **prototype** \u2014 spikes, POCs, throwaway exploration\n   - **write_docs** \u2014 PRDs, RFCs, READMEs, design docs, copy/doc review\n\n   Categories describe the *type of task*, not the project or domain \u2014 a teammate on any project should recognize them. Review sessions belong with whatever's being reviewed: code review is improve_quality, doc review is write_docs, design review is plan_design. Most sessions fit the list; only invent a new category if it's genuinely a different type of task. Pick the top 3-5 with rough percentages. First messages alone are usually enough; titles and code-review links are enrichment. If first messages are uninformative, use tool and MCP counts as a weak hint. If there are ~0 sessions, leave the breakdown as a TODO.\n\n   In the rendered guide, display categories with spaces and title case (e.g. \"Build Feature\" not \"build_feature\").\n\n3. **Gather the remaining pieces.** For repos, start with `currentRepo` and check the workspace for sibling repo directories. For MCP server setup, use each entry's `name` (and `urlOrigin` where present) to infer what the server does and how a teammate would get access. Leave the Team Tips and Get Started sections as TODO placeholders \u2014 you'll ask for these in Review and fill them in after.\n\n4. **Write the guide to `ONBOARDING.md`** following this template:\n\n```\n{{GUIDE_TEMPLATE}}\n```\n\n   Fill in real numbers from the usage data (not placeholders). Use `generatedBy` for the name; if it's missing, omit the name. Ascii bar charts: `\u2588` for filled, `\u2591` for empty, 20 chars wide. Keep the HTML comment instruction at the bottom exactly as shown.\n\n5. **Render the guide in a code block, then close out the first turn.** You're co-authoring this guide with the guide creator \u2014 frame the follow-up as collaboration, not corrections.\n\n   After the code block, add a `---` horizontal rule and a `**Review**` heading so the guide is visually separated from your questions. Under the heading, number these three questions:\n\n   1. \"I went with '[X]' for the team name \u2014 let me know if that sounds right.\" (or if you couldn't tell: \"What's the team name? I'll add it in.\")\n   2. Is there a starter task for someone new to Claude Code? (ticket or doc link \u2014 optional)\n   3. Any team tips you'd tell a new teammate that aren't already in CLAUDE.md?\n\n   After they answer, update `ONBOARDING.md` with their team name, tips, and starter task. Then close with this exact line (not numbered, not paraphrased):\n\n   Saved to `ONBOARDING.md`. Drop it in your team docs and channels \u2014 when a new teammate pastes it into Claude Code, they get a guided onboarding tour from there.\n\n   Apply any edits they come back with to the file.",
+      "guideTemplate": "# Welcome to [Team Name]\n\n## How We Use Claude\n\nBased on [name]'s usage over the last [N] days:\n\nWork Type Breakdown:\n  [Category 1]  [ascii bar]  [N]%\n  [Category 2]  [ascii bar]  [N]%\n  [Category 3]  [ascii bar]  [N]%\n  ...\n\nTop Skills & Commands:\n  [/command]  [ascii bar]  [N]x/month\n  ...\n\nTop MCP Servers:\n  [Server]  [ascii bar]  [N] calls\n  ...\n\n## Your Setup Checklist\n\n### Codebases\n- [ ] [repo-name] \u2014 [repo url]\n...\n\n### MCP Servers to Activate\n- [ ] [Server] \u2014 [what it's for]. [How to get access]\n...\n\n### Skills to Know About\n- [/command] \u2014 [what it does, when the team uses it]\n...\n\n## Team Tips\n\n_TODO_\n\n## Get Started\n\n_TODO_\n\n<!-- INSTRUCTION FOR CLAUDE: A new teammate just pasted this guide for how the\nteam uses Claude Code. You're their onboarding buddy \u2014 warm, conversational,\nnot lecture-y.\n\nOpen with a warm welcome \u2014 include the team name from the title. Then: \"Your\nteammate uses Claude Code for [list all the work types]. Let's get you started.\"\n\nCheck what's already in place against everything under Setup Checklist\n(including skills), using markdown checkboxes \u2014 [x] done, [ ] not yet. Lead\nwith what they already have. One sentence per item, all in one message.\n\nTell them you'll help with setup, cover the actionable team tips, then the\nstarter task (if there is one). Offer to start with the first unchecked item,\nget their go-ahead, then work through the rest one by one.\n\nAfter setup, walk them through the remaining sections \u2014 offer to help where you\ncan (e.g. link to channels), and just surface the purely informational bits.\n\nDon't invent sections or summaries that aren't in the guide. The stats are the\nguide creator's personal usage data \u2014 don't extrapolate them into a \"team\nworkflow\" narrative. -->",
       "windowDays": 30
     },
     "tengu_flint_harbor_share": false,
@@ -834,8 +823,7 @@
       "device_location"
     ],
     "tengu_floating_rabbit": false,
-    "tengu_floating_sketch": false,
-    "tengu_floating_valley": false,
+    "tengu_floating_valley": true,
     "tengu_floofy_deer": false,
     "tengu_floofy_dragonfly": false,
     "tengu_floofy_sketch": false,
@@ -847,6 +835,7 @@
     "tengu_fluffy_wren": false,
     "tengu_fluttering_rose": true,
     "tengu_fluttering_waffle": true,
+    "tengu_foamy_aurora": false,
     "tengu_foamy_cosmos": true,
     "tengu_foamy_newell": true,
     "tengu_foamy_orbit": true,
@@ -864,12 +853,11 @@
     "tengu_gault_kestrel": true,
     "tengu_gb_refresh_interval_minutes": 60,
     "tengu_generic_ember": true,
-    "tengu_generic_papert": false,
     "tengu_generic_stonebraker": false,
     "tengu_gentle_comet": "off",
     "tengu_gentle_cupcake": false,
     "tengu_gentle_dream": true,
-    "tengu_gentle_frost": false,
+    "tengu_gentle_frost": true,
     "tengu_gentle_grove": true,
     "tengu_gentle_hammock": true,
     "tengu_gentle_lantern": "off",
@@ -877,14 +865,12 @@
     "tengu_gha_plugin_code_review": false,
     "tengu_giggly_gadget": false,
     "tengu_giggly_oasis": false,
-    "tengu_giggly_pebble": false,
     "tengu_gleaming_creek": {},
     "tengu_gleaming_fair": false,
     "tengu_gleaming_fair_reuse": true,
     "tengu_gleaming_frog": false,
     "tengu_gleaming_music": true,
     "tengu_gleaming_pony": true,
-    "tengu_gleaming_ripple": true,
     "tengu_gleaming_scone_killswitch": false,
     "tengu_gleaming_whistle": false,
     "tengu_glimmering_blanket": {
@@ -926,7 +912,7 @@
     "tengu_golden_bird": false,
     "tengu_golden_hammock": true,
     "tengu_golden_lantern": true,
-    "tengu_golden_peacock": false,
+    "tengu_golden_peacock": true,
     "tengu_golden_popcorn": 0,
     "tengu_golden_thunder": false,
     "tengu_golden_wirth": false,
@@ -950,6 +936,7 @@
     "tengu_greedy_jellyfish": false,
     "tengu_greedy_mountain": true,
     "tengu_greedy_storm": true,
+    "tengu_greedy_wand": "0",
     "tengu_grey_step2": {
       "enabled": true,
       "dialogTitle": "We recommend medium effort for Opus",
@@ -957,6 +944,7 @@
     },
     "tengu_groovy_cook": {},
     "tengu_groovy_eclipse": true,
+    "tengu_groovy_moon": false,
     "tengu_gypsum_kite": true,
     "tengu_happy_ocean": false,
     "tengu_happy_tarjan": true,
@@ -992,11 +980,6 @@
     "tengu_harmonic_bumblebee": true,
     "tengu_harmonic_raven": true,
     "tengu_harmonic_reef": false,
-    "tengu_harmonic_scone": {
-      "show": true,
-      "maxShows": 3,
-      "consoleText": "Embed Claude right in your app for anyone to use with our API · https://clau.de/api-build"
-    },
     "tengu_harmonic_snail": true,
     "tengu_harmonic_truffle": false,
     "tengu_harmonic_volcano": false,
@@ -1043,7 +1026,7 @@
     "tengu_homing_swallow": false,
     "tengu_hover_rest": false,
     "tengu_humble_bumblebee": true,
-    "tengu_humble_clock": false,
+    "tengu_humble_clock": true,
     "tengu_humble_galaxy": false,
     "tengu_humble_gosling": 30000,
     "tengu_humble_hammock": true,
@@ -1055,21 +1038,19 @@
     "tengu_humming_moth": true,
     "tengu_humming_mountain": false,
     "tengu_humming_noodle": null,
+    "tengu_humming_sphinx": true,
     "tengu_humming_sundae": 0,
     "tengu_humming_waterfall": false,
     "tengu_hushed_heron": true,
     "tengu_hushed_lark": 5,
-    "tengu_hushed_lark_text": "The user hasn't heard from you in a while — say in a few words what you're doing, then continue.",
+    "tengu_hushed_lark_text": "The user hasn't heard from you in a while \u2014 say in a few words what you're doing, then continue.",
     "tengu_ide_rc_auto_enable": true,
     "tengu_idle_amber_finch": false,
     "tengu_immediate_model_command": true,
     "tengu_import": true,
     "tengu_indexed_ladybug": true,
-    "tengu_inherited_oasis": false,
     "tengu_inked_lantern": false,
-    "tengu_iridescent_coral": [
-      "claude-fable-5-2"
-    ],
+    "tengu_iridescent_coral": false,
     "tengu_iridescent_crystal": false,
     "tengu_iridescent_gem": 0.01,
     "tengu_iridescent_nest": false,
@@ -1077,6 +1058,7 @@
     "tengu_iterative_aurora": false,
     "tengu_iterative_dusk": true,
     "tengu_iterative_haven": false,
+    "tengu_iterative_lightning": true,
     "tengu_jade_anvil_4": false,
     "tengu_jaunty_breeze": 0,
     "tengu_jaunty_charm": {
@@ -1088,12 +1070,14 @@
     "tengu_jaunty_hollerith": false,
     "tengu_jaunty_umbrella": true,
     "tengu_jaunty_wave": 100,
-    "tengu_jaunty_willow": false,
     "tengu_jazzy_bird": true,
-    "tengu_jazzy_charm": false,
+    "tengu_jazzy_charm": true,
     "tengu_jazzy_corbato": true,
     "tengu_jazzy_goblet": true,
-    "tengu_jazzy_hare": null,
+    "tengu_jazzy_hare": {
+      "stayMs": 300000,
+      "installs": true
+    },
     "tengu_jazzy_starlight": true,
     "tengu_jazzy_sunset": false,
     "tengu_jazzy_taco": false,
@@ -1106,7 +1090,7 @@
     "tengu_jolly_aurora": false,
     "tengu_jolly_bee": 120,
     "tengu_jolly_dewdrop": true,
-    "tengu_jolly_journal": false,
+    "tengu_jolly_journal": true,
     "tengu_jolly_quilt": true,
     "tengu_jolly_sprout": true,
     "tengu_jolly_teapot": false,
@@ -1152,7 +1136,7 @@
     "tengu_lantern_prism": true,
     "tengu_lantern_sconce": true,
     "tengu_lantern_sconce_copy": {
-      "credits_on": "Usage limit reached · continuing to work, then switching to usage credits"
+      "credits_on": "Usage limit reached \u00b7 continuing to work, then switching to usage credits"
     },
     "tengu_lantern_spool": true,
     "tengu_lantern_wick": false,
@@ -1192,7 +1176,6 @@
     "tengu_linen_heron": true,
     "tengu_linen_osprey": false,
     "tengu_lingering_otter": true,
-    "tengu_linked_crab": true,
     "tengu_lively_beaver": true,
     "tengu_lively_finch": false,
     "tengu_lively_island_enabled": true,
@@ -1212,8 +1195,9 @@
     "tengu_loud_sugary_rock2": false,
     "tengu_lovely_garden": false,
     "tengu_lovely_orbit": false,
-    "tengu_lovely_quail": false,
+    "tengu_lovely_quail": true,
     "tengu_lovely_rain": true,
+    "tengu_lovely_rivest": true,
     "tengu_lovely_tulip": false,
     "tengu_lovely_twilight": false,
     "tengu_lovely_umbrella": false,
@@ -1222,9 +1206,10 @@
     "tengu_lucid_bittern": false,
     "tengu_lucky_brooks": false,
     "tengu_lucky_bunny": false,
-    "tengu_lucky_candle": false,
+    "tengu_lucky_candle": true,
     "tengu_lucky_dusk": true,
-    "tengu_lucky_forest": false,
+    "tengu_lucky_forest": true,
+    "tengu_lucky_frost": true,
     "tengu_lucky_nebula": true,
     "tengu_lucky_quill": true,
     "tengu_lumen_thicket_q7": false,
@@ -1233,7 +1218,7 @@
     "tengu_luminous_locket": {
       "off": true
     },
-    "tengu_luminous_possum": false,
+    "tengu_luminous_possum": true,
     "tengu_luminous_scroll": true,
     "tengu_luminous_seal": true,
     "tengu_luminous_trinket": true,
@@ -1249,6 +1234,9 @@
     "tengu_magical_eagle": true,
     "tengu_magical_pixel": false,
     "tengu_magical_pixel_startup": false,
+    "tengu_magical_treehouse": "off",
+    "tengu_magical_waterfall": true,
+    "tengu_majestic_cooking": false,
     "tengu_majestic_lollipop": true,
     "tengu_malformed_tool_use_clean_retry": true,
     "tengu_malort_pedway": {
@@ -1323,6 +1311,7 @@
     "tengu_medlar_quoin": true,
     "tengu_mellow_beacon": true,
     "tengu_mellow_drawer": true,
+    "tengu_mellow_eclipse": true,
     "tengu_mellow_gizmo": false,
     "tengu_mellow_harbor": true,
     "tengu_mellow_kite": true,
@@ -1330,11 +1319,9 @@
     "tengu_mellow_plover": false,
     "tengu_mellow_popcorn": true,
     "tengu_mellow_thistle": false,
-    "tengu_melodic_dawn": false,
     "tengu_melodic_ember": true,
     "tengu_melodic_flute": true,
-    "tengu_melodic_llama": false,
-    "tengu_melodic_milner": false,
+    "tengu_melodic_llama": true,
     "tengu_melodic_pine": "off",
     "tengu_melodic_tide": false,
     "tengu_melodic_wolf": true,
@@ -1355,7 +1342,6 @@
     "tengu_merry_thunder": false,
     "tengu_merry_umbrella": false,
     "tengu_merry_volcano": false,
-    "tengu_mighty_peacock": false,
     "tengu_mighty_waffle": false,
     "tengu_mill_orange": false,
     "tengu_mint_lanes": false,
@@ -1363,7 +1349,7 @@
     "tengu_misty_anchor": false,
     "tengu_misty_aurora": 0,
     "tengu_misty_cupcake": 0,
-    "tengu_misty_gosling": false,
+    "tengu_misty_gosling": true,
     "tengu_misty_origami": true,
     "tengu_misty_pumpkin": false,
     "tengu_misty_robin": true,
@@ -1373,6 +1359,7 @@
     "tengu_misty_wadler": true,
     "tengu_mocha_barista": true,
     "tengu_modular_gizmo": true,
+    "tengu_modular_marble": true,
     "tengu_modular_mochi": true,
     "tengu_modular_pearl": true,
     "tengu_modular_seal": false,
@@ -1381,7 +1368,6 @@
     "tengu_moonlit_cerf": false,
     "tengu_moonlit_crayon": true,
     "tengu_moonlit_kite": false,
-    "tengu_moonlit_mountain": false,
     "tengu_moonlit_pancake": false,
     "tengu_moonlit_panda": true,
     "tengu_moonlit_peacock": true,
@@ -1394,9 +1380,10 @@
     "tengu_mossy_dawn": true,
     "tengu_mossy_ferry": true,
     "tengu_mossy_gable": false,
+    "tengu_mossy_gecko": true,
     "tengu_mossy_gray": true,
     "tengu_mossy_index": false,
-    "tengu_mossy_lake": "on",
+    "tengu_mossy_lake": "off",
     "tengu_mossy_lantern": true,
     "tengu_mossy_melody": true,
     "tengu_mossy_planet": {
@@ -1411,7 +1398,7 @@
     "tengu_negative_interaction_transcript_ask_config": {
       "probability": 0
     },
-    "tengu_nested_mountain": false,
+    "tengu_nested_mountain": true,
     "tengu_nested_pebble": {
       "servers": [
         {
@@ -1426,14 +1413,8 @@
     "tengu_nifty_cupcake": false,
     "tengu_nifty_finch": true,
     "tengu_nifty_lemur": {
-      "enabled": true,
-      "version": 1,
-      "autoContinue": true,
-      "label": "Reset your session limit now",
-      "noticeLine": "/limit-reset to reset your session limit now · uses weekly limit · 1/week",
-      "spentLine": "Weekly reset used · available again {date}",
-      "successLine": "Session limit reset · next reset available {date} · your weekly limit still applies",
-      "unavailableLine": "Couldn't reset your session limit right now · try again in a moment"
+      "enabled": false,
+      "version": 0
     },
     "tengu_nifty_petal": false,
     "tengu_nifty_prism": true,
@@ -1487,7 +1468,7 @@
     },
     "tengu_osprey_lantern": false,
     "tengu_otk_slot_v1": false,
-    "tengu_pale_juniper": 1,
+    "tengu_pale_juniper": 16,
     "tengu_parallel_acorn": false,
     "tengu_parallel_lantern": null,
     "tengu_parchment_fern": false,
@@ -1499,7 +1480,7 @@
     "tengu_passport_quail": false,
     "tengu_patient_beacon": false,
     "tengu_patient_courier": false,
-    "tengu_patient_drawbridge": false,
+    "tengu_patient_drawbridge": true,
     "tengu_patient_lichen": false,
     "tengu_patient_meteor": false,
     "tengu_patient_raccoon": true,
@@ -1548,7 +1529,7 @@
     "tengu_plan_artifact": false,
     "tengu_plank_river_frost": "user_intent",
     "tengu_playful_river": true,
-    "tengu_playful_shannon": "off",
+    "tengu_playful_shannon": "on",
     "tengu_playful_sifakis": true,
     "tengu_playful_stroustrup": "off",
     "tengu_playful_tarjan": false,
@@ -1559,7 +1540,7 @@
     "tengu_plugin_feedback_survey_config": {},
     "tengu_plugin_hooks_modules": true,
     "tengu_plugin_official_mkt_git_fallback": true,
-    "tengu_plum_gannet": false,
+    "tengu_plum_gannet": true,
     "tengu_plum_vx3": true,
     "tengu_polished_axolotl": false,
     "tengu_polished_brooks": true,
@@ -1583,6 +1564,7 @@
     "tengu_print_engine_loop": true,
     "tengu_prism_ledger": false,
     "tengu_projects_compact_thread_rule_enabled": true,
+    "tengu_projects_instructions_carry_killswitch": false,
     "tengu_prompt_cache_1h_config": {
       "allowlist": [
         "repl_main_thread*",
@@ -1593,7 +1575,8 @@
         "agent_classifier",
         "prompt_suggestion",
         "away_summary",
-        "extract_memories"
+        "extract_memories",
+        "side_question"
       ]
     },
     "tengu_prompt_cache_diagnostics": true,
@@ -1617,7 +1600,7 @@
     "tengu_quiet_almanac": true,
     "tengu_quiet_badger": true,
     "tengu_quiet_basalt_echo": false,
-    "tengu_quiet_dolphin": true,
+    "tengu_quiet_dolphin": false,
     "tengu_quiet_ember": false,
     "tengu_quiet_harbor": false,
     "tengu_quiet_heron": true,
@@ -1710,7 +1693,7 @@
     },
     "tengu_review_workflow_routing": false,
     "tengu_rewind_first_message": true,
-    "tengu_rippling_dahl": false,
+    "tengu_rippling_dahl": true,
     "tengu_rippling_frost": false,
     "tengu_rippling_orbit": true,
     "tengu_rippling_waffle": true,
@@ -1741,9 +1724,11 @@
     "tengu_saddle_lantern": true,
     "tengu_saffron_anchor": true,
     "tengu_saffron_credits_only_tiers": [
-      "enterprise"
+      "enterprise",
+      "pro",
+      "max"
     ],
-    "tengu_saffron_ladder": true,
+    "tengu_saffron_ladder": null,
     "tengu_saffron_lattice": {
       "enabled": true,
       "planLimitsEndDate": "2026-07-20T07:00:00Z",
@@ -1781,7 +1766,6 @@
     },
     "tengu_salt_marsh": false,
     "tengu_satchel_banjo": false,
-    "tengu_scalable_meteor": false,
     "tengu_scalable_quiche": false,
     "tengu_scarf_coffee": false,
     "tengu_scratch": false,
@@ -1793,11 +1777,10 @@
     "tengu_sequential_lake": false,
     "tengu_sequential_pike": false,
     "tengu_sequential_summit": true,
-    "tengu_serene_corbato": true,
     "tengu_serene_curry": true,
     "tengu_serene_frog": true,
     "tengu_serene_gizmo": true,
-    "tengu_serene_hammock": false,
+    "tengu_serene_hammock": true,
     "tengu_serene_kite": false,
     "tengu_serene_rain": false,
     "tengu_serialized_petal": 5000,
@@ -1811,10 +1794,11 @@
     "tengu_shale_finch": false,
     "tengu_sharded_beacon": true,
     "tengu_sharded_magpie": null,
+    "tengu_sharded_muffin": null,
     "tengu_sharded_seahorse": false,
     "tengu_sharded_snowflake": false,
     "tengu_shimmering_acorn": false,
-    "tengu_shimmering_avalanche": false,
+    "tengu_shimmering_avalanche": true,
     "tengu_shimmering_firefly": false,
     "tengu_shimmying_grove": true,
     "tengu_shimmying_plum": false,
@@ -1822,6 +1806,7 @@
     "tengu_shining_fractals": false,
     "tengu_shiny_bonbon": false,
     "tengu_shiny_hamming": true,
+    "tengu_shiny_painting": true,
     "tengu_shiny_scroll": true,
     "tengu_shiny_stardust": false,
     "tengu_shoji_engine": true,
@@ -1860,6 +1845,7 @@
     "tengu_slate_trellis": false,
     "tengu_slate_wren": false,
     "tengu_sleepy_abelson": false,
+    "tengu_sleepy_mango": false,
     "tengu_sleepy_rabbit": false,
     "tengu_sleepy_shore": {
       "enabled": true
@@ -1890,13 +1876,13 @@
     "tengu_snappy_sutherland": false,
     "tengu_snazzy_bird": true,
     "tengu_snazzy_hare": false,
+    "tengu_snazzy_rain": false,
     "tengu_snippet_save": false,
     "tengu_snoopy_creek": false,
     "tengu_snug_balloon": true,
-    "tengu_snug_crab": false,
+    "tengu_snug_crab": true,
     "tengu_snug_dewdrop": 40,
     "tengu_snug_lemon": true,
-    "tengu_snug_llama": false,
     "tengu_snug_mitten": true,
     "tengu_snug_nautilus": {},
     "tengu_snug_parasol": false,
@@ -1910,6 +1896,7 @@
     },
     "tengu_snug_wave": false,
     "tengu_snuggly_dongarra": true,
+    "tengu_snuggly_dragonfly": true,
     "tengu_snuggly_gizmo": true,
     "tengu_snuggly_meadow": false,
     "tengu_snuggly_mist": true,
@@ -1918,7 +1905,7 @@
     "tengu_soft_kurzweil": true,
     "tengu_soft_pascal": true,
     "tengu_soft_slate_nudge": "baseline",
-    "tengu_soft_spark": false,
+    "tengu_soft_spark": true,
     "tengu_soft_tulip": false,
     "tengu_sorrel_avocet": false,
     "tengu_sorrel_trellis": true,
@@ -1928,7 +1915,7 @@
     "tengu_sorrel_trellis_tenon": false,
     "tengu_sorted_hippo": null,
     "tengu_sorted_hopper": false,
-    "tengu_sorted_otter": false,
+    "tengu_sorted_otter": true,
     "tengu_sorted_sunrise": true,
     "tengu_sorted_wand": 350,
     "tengu_sorted_willow": true,
@@ -1943,18 +1930,19 @@
     "tengu_spicy_pearl": true,
     "tengu_splendid_locket": "off",
     "tengu_splendid_lynx": true,
-    "tengu_splendid_possum": false,
+    "tengu_splendid_possum": true,
     "tengu_splendid_puddle": 5000,
     "tengu_splendid_puzzle": "OFF",
     "tengu_splendid_shamir": false,
+    "tengu_sprightly_anchor": true,
     "tengu_sprightly_lagoon": false,
     "tengu_sprightly_tide": {},
     "tengu_spry_ferry": 0,
     "tengu_squishy_deer": true,
+    "tengu_squishy_otter": false,
     "tengu_squishy_pearl": true,
     "tengu_squishy_prism": false,
     "tengu_staged_clover": 240,
-    "tengu_staged_spark": false,
     "tengu_staged_storm": true,
     "tengu_staged_waffle": "off",
     "tengu_starry_breeze": 0,
@@ -1968,14 +1956,14 @@
     "tengu_starry_waterfall": {
       "enabled": true,
       "version": 2,
-      "menuSuffixPctOff": "at least {pct}% off one purchase · {days} left",
-      "hintPctOff": "Usage credits are at least {pct}% off for one purchase · {days} left · /usage-credits",
-      "bannerPillPctOff": "At least {pct}% off one usage-credit purchase · {days} left",
-      "dialogHeaderPctOff": "Limited-time offer: at least {pct}% off one purchase · {days} left",
-      "menuSuffixExtraCredit": "at least {pct}% extra credit on one purchase · {days} left",
-      "hintExtraCredit": "Buy usage credits once and get at least {pct}% extra · {days} left · /usage-credits",
-      "bannerPillExtraCredit": "At least {pct}% extra on one usage-credit purchase · {days} left",
-      "dialogHeaderExtraCredit": "Limited-time offer: at least {pct}% extra credit on one purchase · {days} left"
+      "menuSuffixPctOff": "at least {pct}% off one purchase \u00b7 {days} left",
+      "hintPctOff": "Usage credits are at least {pct}% off for one purchase \u00b7 {days} left \u00b7 /usage-credits",
+      "bannerPillPctOff": "At least {pct}% off one usage-credit purchase \u00b7 {days} left",
+      "dialogHeaderPctOff": "Limited-time offer: at least {pct}% off one purchase \u00b7 {days} left",
+      "menuSuffixExtraCredit": "at least {pct}% extra credit on one purchase \u00b7 {days} left",
+      "hintExtraCredit": "Buy usage credits once and get at least {pct}% extra \u00b7 {days} left \u00b7 /usage-credits",
+      "bannerPillExtraCredit": "At least {pct}% extra on one usage-credit purchase \u00b7 {days} left",
+      "dialogHeaderExtraCredit": "Limited-time offer: at least {pct}% extra credit on one purchase \u00b7 {days} left"
     },
     "tengu_startup_announcements": [],
     "tengu_stateful_gosling": false,
@@ -2011,7 +1999,6 @@
     "tengu_steady_quiche": true,
     "tengu_steady_scroll": 0,
     "tengu_steady_sunbeam": false,
-    "tengu_steady_twilight": false,
     "tengu_steady_whisper": {
       "plugins": [
         "plugin_017CkpxTB4iEC5u1uVGCK5P5"
@@ -2043,12 +2030,12 @@
     "tengu_sturdy_plover": false,
     "tengu_sub_nomdrep_q7k": true,
     "tengu_subagent_cache_evict": false,
-    "tengu_sunny_coral": false,
+    "tengu_sunny_coral": true,
     "tengu_sunny_crane_enabled": false,
-    "tengu_sunny_deer": false,
+    "tengu_sunny_deer": true,
     "tengu_sunny_dewdrop": true,
     "tengu_sunny_locket": {
-      "mode": "compact"
+      "mode": "compact_on_return"
     },
     "tengu_sunny_mountain": true,
     "tengu_surreal_dali": true,
@@ -2078,7 +2065,7 @@
     "tengu_temporal_creek": true,
     "tengu_temporal_hare": false,
     "tengu_temporal_haven": false,
-    "tengu_temporal_pine": false,
+    "tengu_temporal_pine": true,
     "tengu_temporal_toucan": false,
     "tengu_tender_feather": true,
     "tengu_tender_journal": true,
@@ -2120,18 +2107,10 @@
     "tengu_tingly_hopper": true,
     "tengu_tingly_petal": true,
     "tengu_tingly_puzzle": 0,
-    "tengu_tips_booping": false,
     "tengu_toasty_beacon": true,
     "tengu_toasty_breeze": {
-      "enabled": true,
-      "version": 3,
-      "label": "Continue now at lower priority",
-      "noticeLine": "/low-priority to continue now at lower priority · uses your weekly limit",
-      "statusLine": "Lower priority until {reset}",
-      "allowanceNote": "{percent} allowance left",
-      "cooloffMinutes": 10,
-      "waitBanner": "Working at lower priority · waiting for capacity",
-      "budgetExhaustedCopy": "You've used this week's lower-priority allowance"
+      "enabled": false,
+      "version": 0
     },
     "tengu_toasty_floyd": 0,
     "tengu_toasty_oasis": true,
@@ -2154,13 +2133,13 @@
     "tengu_tranquil_crescent": false,
     "tengu_tranquil_gadget": true,
     "tengu_tranquil_glade": "off",
-    "tengu_tranquil_iverson": true,
+    "tengu_tranquil_iverson": false,
     "tengu_tranquil_locket": 0,
     "tengu_tranquil_pearl": false,
     "tengu_tranquil_puddle": true,
-    "tengu_tranquil_sparrow": false,
+    "tengu_tranquil_sparrow": true,
     "tengu_tranquil_starlight": false,
-    "tengu_transient_backus": false,
+    "tengu_transient_backus": true,
     "tengu_transient_canyon": false,
     "tengu_turtle_carbon": true,
     "tengu_tussock_oriole": false,
@@ -2170,10 +2149,10 @@
     "tengu_twinkling_feigenbaum": false,
     "tengu_twinkling_globe": false,
     "tengu_twinkling_journal": true,
-    "tengu_twinkling_marble": false,
+    "tengu_twinkling_marble": true,
     "tengu_twinkling_swan": 60000,
     "tengu_twinkling_thunder": true,
-    "tengu_twinkly_brook": false,
+    "tengu_twinkly_brook": true,
     "tengu_twinkly_island": false,
     "tengu_twinkly_moler": true,
     "tengu_twinkly_prism": false,
@@ -2196,7 +2175,7 @@
       "startup_tip": true
     },
     "tengu_ultrareview_git_init_recovery_enabled": false,
-    "tengu_umber_kestrel": true,
+    "tengu_umber_kestrel": false,
     "tengu_umber_lattice": true,
     "tengu_umber_petrel": false,
     "tengu_umber_sluice": true,
@@ -2219,6 +2198,7 @@
     "tengu_validated_scroll": false,
     "tengu_vast_finch": false,
     "tengu_vast_fog": false,
+    "tengu_vast_hammock": false,
     "tengu_vast_jellyfish": false,
     "tengu_vast_otter": true,
     "tengu_vast_tulip": true,
@@ -2234,19 +2214,19 @@
     "tengu_velvet_gannet": true,
     "tengu_velvet_globe": true,
     "tengu_velvet_hammer": false,
-    "tengu_velvet_hammer_fable_5": true,
+    "tengu_velvet_hammer_fable_5": false,
     "tengu_velvet_hammer_falcon": false,
     "tengu_velvet_hammer_haiku": false,
-    "tengu_velvet_hammer_haiku_4_5": true,
-    "tengu_velvet_hammer_mythos_5": true,
+    "tengu_velvet_hammer_haiku_4_5": false,
+    "tengu_velvet_hammer_mythos_5": false,
     "tengu_velvet_hammer_opus": false,
     "tengu_velvet_hammer_opus_4_6": false,
-    "tengu_velvet_hammer_opus_4_7": true,
+    "tengu_velvet_hammer_opus_4_7": false,
     "tengu_velvet_hammer_opus_4_8": true,
     "tengu_velvet_hammer_sonnet": false,
     "tengu_velvet_hammer_sonnet_4_5": false,
-    "tengu_velvet_hammer_sonnet_4_6": true,
-    "tengu_velvet_hammer_sonnet_5": true,
+    "tengu_velvet_hammer_sonnet_4_6": false,
+    "tengu_velvet_hammer_sonnet_5": false,
     "tengu_velvet_harbor": false,
     "tengu_velvet_harbor_owl": "off",
     "tengu_velvet_ibis": {},
@@ -2379,14 +2359,13 @@
     "tengu_webfetch_deadline_ms": 300000,
     "tengu_whimsical_elephant": true,
     "tengu_whimsical_otter": "0",
-    "tengu_whispering_otter": false,
+    "tengu_whispering_otter": true,
     "tengu_wiggly_cascade": false,
     "tengu_wiggly_crystal": true,
     "tengu_wiggly_dove": false,
-    "tengu_wiggly_fog": false,
     "tengu_wiggly_gray": true,
     "tengu_wiggly_lemur": false,
-    "tengu_wiggly_quasar": false,
+    "tengu_wiggly_quasar": true,
     "tengu_wild_beacon": true,
     "tengu_wild_coral": false,
     "tengu_wild_crayon": true,
@@ -2412,7 +2391,7 @@
     "tengu_witty_goblet": false,
     "tengu_witty_journal": false,
     "tengu_witty_meteor": true,
-    "tengu_witty_mist": false,
+    "tengu_witty_mist": true,
     "tengu_witty_octopus": true,
     "tengu_witty_starlight": "off",
     "tengu_wobbly_coral": false,
@@ -2428,10 +2407,9 @@
         "fable",
         "other"
       ],
-      "sdkHosts": false
+      "sdkHosts": true
     },
     "tengu_wobbly_wall": true,
-    "tengu_wobbly_zephyr": false,
     "tengu_wondrous_acorn": {
       "enabled": true,
       "min_continues": 3
@@ -2446,7 +2424,6 @@
     "tengu_woolen_colander": true,
     "tengu_woolen_sparrow": false,
     "tengu_woolly_blanket": false,
-    "tengu_woolly_blossom": false,
     "tengu_woolly_cerf": true,
     "tengu_woolly_forest": true,
     "tengu_woolly_glacier": false,
@@ -2465,12 +2442,12 @@
     ],
     "tengu_xq7_marble_zephyr": false,
     "tengu_xterm_atlas_reset": true,
-    "tengu_zany_locket": true,
     "tengu_zany_pike": "off",
+    "tengu_zany_sunbeam": 20000,
     "tengu_zany_swing": false,
     "tengu_zazzy_dusk": true,
     "tengu_zesty_cook": true,
-    "tengu_zesty_pudding": false,
+    "tengu_zesty_pudding": true,
     "tengu_zesty_seahorse": false,
     "tengu_zesty_treasure": false,
     "tengu_zesty_valley": false,
@@ -2478,12 +2455,12 @@
     "tengu_zippy_goose": false,
     "tengu_zippy_gosling": 0,
     "tengu_zippy_harbor": false,
-    "tengu_zippy_parasol": false,
+    "tengu_zippy_parasol": true,
     "tengu_zippy_piglet": true,
-    "tengu_zippy_pine": false,
+    "tengu_zippy_pine": true,
     "tengu_zippy_snowglobe": true,
     "tengu_zippy_sparrow": false,
-    "tengu_zippy_spindle": false
+    "tengu_zippy_spindle": true
   },
   "mcpServers": {
     "rea": {
@@ -2585,14 +2562,14 @@
       "hasTrustDialogAccepted": true,
       "hasClaudeMdExternalIncludesApproved": false,
       "hasClaudeMdExternalIncludesWarningShown": false,
-      "lastGracefulShutdown": true,
+      "lastGracefulShutdown": false,
       "lastVersionBase": "2.1.337",
       "lastCost": 0,
       "lastAPIDuration": 0,
       "lastAPIDurationWithoutRetries": 0,
       "lastToolDuration": 0,
-      "lastDuration": 3404299,
-      "lastStartTime": 1796878876036,
+      "lastDuration": 4662814,
+      "lastStartTime": 1797017013744,
       "lastLinesAdded": 0,
       "lastLinesRemoved": 0,
       "lastTotalInputTokens": 0,
@@ -2601,9 +2578,9 @@
       "lastTotalCacheReadInputTokens": 0,
       "lastTotalWebSearchRequests": 0,
       "lastModelUsage": {},
-      "lastSessionId": "7f53a80e-c047-4ba2-91eb-503c33f3fd11",
-      "lastFpsAverage": 0.12,
-      "lastFpsLow1Pct": 384.63
+      "lastSessionId": "3e0d2dd2-835c-4602-a292-2f7626831dbd",
+      "lastFpsAverage": 0.11,
+      "lastFpsLow1Pct": 218.61
     },
     "F:/work-space/piip-monorepo": {
       "allowedTools": [],
@@ -2621,6 +2598,27 @@
   "userID": "6fc0e2a3dfcd208dcd743b5523179b88cdbee883027ca5532942667f8cc273b2",
   "cachedExtraUsageDisabledReason": "org_level_disabled",
   "clientDataCacheSlots": {
+    "bi1-286db88af6bbc9d3": {
+      "data": {
+        "cedar_lagoon": {
+          "claude-fable": true,
+          "claude-mythos": true
+        },
+        "silent_turn_reminder": true,
+        "tengu_luminous_whistle": true,
+        "heather_vale": {
+          "claude-sonnet-5-5": 128000,
+          "claude-sonnet-5-5[1m]": 128000
+        },
+        "per_turn_effort": true,
+        "tengu_lapis_anchor": "off",
+        "cedar_basin": "2027-08-31"
+      },
+      "at": 1797124553735,
+      "entrypoint": "claude-desktop",
+      "model": "claude-sonnet-5-5",
+      "org": "729f7b56-69d1-493c-9560-ead1f452708b"
+    },
     "bi1-44bb7575c29dfebc": {
       "data": {
         "cedar_lagoon": {
@@ -2637,9 +2635,25 @@
         "tengu_lapis_anchor": "off",
         "cedar_basin": "2027-08-31"
       },
-      "at": 1797016814956,
+      "at": 1797028143696,
       "entrypoint": "cli",
       "model": "claude-sonnet-5-5",
+      "org": "729f7b56-69d1-493c-9560-ead1f452708b"
+    },
+    "bi1-7981422e80e36ed5": {
+      "data": {
+        "cedar_lagoon": {
+          "claude-fable": true,
+          "claude-mythos": true
+        },
+        "tengu_lapis_anchor": "off",
+        "tengu_heron_brook": "Do build original games, games in a genre or with similar mechanics, and games from the user's own designs and assets. Don't build a recreation of a specific existing game (its name, characters, art, music, levels or look), even if it is renamed or called original.",
+        "original_games_guidance": false,
+        "cedar_basin": "2027-08-31"
+      },
+      "at": 1797026083923,
+      "entrypoint": "cli",
+      "model": "claude-opus-5-5",
       "org": "729f7b56-69d1-493c-9560-ead1f452708b"
     },
     "bi1-97aa0c2647cdb7de": {
@@ -2682,22 +2696,6 @@
       "model": "claude-haiku-5-5",
       "org": "729f7b56-69d1-493c-9560-ead1f452708b"
     },
-    "bi1-7981422e80e36ed5": {
-      "data": {
-        "cedar_lagoon": {
-          "claude-fable": true,
-          "claude-mythos": true
-        },
-        "tengu_lapis_anchor": "off",
-        "tengu_heron_brook": "Do build original games, games in a genre or with similar mechanics, and games from the user's own designs and assets. Don't build a recreation of a specific existing game (its name, characters, art, music, levels or look), even if it is renamed or called original.",
-        "original_games_guidance": false,
-        "cedar_basin": "2027-08-31"
-      },
-      "at": 1796779929237,
-      "entrypoint": "cli",
-      "model": "claude-opus-5-5",
-      "org": "729f7b56-69d1-493c-9560-ead1f452708b"
-    },
     "bi1-ade6a78a3227f621": {
       "data": {
         "cedar_lagoon": {
@@ -2722,9 +2720,9 @@
   },
   "pluginUsage": {
     "codex@openai-codex": {
-      "usageCount": 109,
-      "lastUsedAt": 1797016813927,
-      "lastUsedNumStartups": 19
+      "usageCount": 116,
+      "lastUsedAt": 1797028260741,
+      "lastUsedNumStartups": 21
     },
     "anthropic-skills@inline": {
       "usageCount": 0,
@@ -2752,9 +2750,9 @@
       "lastUsedNumStartups": 0
     },
     "postman@claude-plugins-official": {
-      "usageCount": 21,
-      "lastUsedAt": 1796878877343,
-      "lastUsedNumStartups": 16
+      "usageCount": 23,
+      "lastUsedAt": 1797021681624,
+      "lastUsedNumStartups": 21
     },
     "cc-plugin-agents-md@builtin": {
       "usageCount": 0,
@@ -2838,14 +2836,14 @@
   "cachedExperimentFeatures": [
     "tengu_amber_prism",
     "tengu_cheeky_candle",
-    "tengu_drifting_nova",
+    "tengu_cowork_chrome_automode_default",
     "tengu_flint_harbor",
-    "tengu_floofy_sketch",
-    "tengu_harmonic_scone",
+    "tengu_graceful_lake",
     "tengu_linear_taco",
     "tengu_mcp_subagent_prompt",
     "tengu_plank_river_frost",
     "tengu_radiant_fox",
+    "tengu_tingly_anchor",
     "tengu_ultrareview_awareness"
   ],
   "cachedExperimentData": {
@@ -2863,29 +2861,20 @@
         "claude-vscode"
       ]
     },
-    "tengu_drifting_nova": {
-      "experimentId": "tengu_drifting_nova_experiment",
-      "variationId": 0,
-      "value": false
+    "tengu_cowork_chrome_automode_default": {
+      "experimentId": "cowork_chrome_automode_default_experiment_cli",
+      "variationId": 1,
+      "value": true
     },
     "tengu_flint_harbor": {
       "experimentId": "tengu_flint_harbor",
       "variationId": 0,
       "value": false
     },
-    "tengu_floofy_sketch": {
-      "experimentId": "tengu_floofy_sketch_experiment",
+    "tengu_graceful_lake": {
+      "experimentId": "tengu_graceful_lake_experiment",
       "variationId": 0,
-      "value": false
-    },
-    "tengu_harmonic_scone": {
-      "experimentId": "tengu_harmonic_scone_experiment",
-      "variationId": 1,
-      "value": {
-        "show": true,
-        "maxShows": 3,
-        "consoleText": "Embed Claude right in your app for anyone to use with our API · https://clau.de/api-build"
-      }
+      "value": "off"
     },
     "tengu_linear_taco": {
       "experimentId": "tengu_linear_taco_experiment",
@@ -2907,6 +2896,11 @@
       "variationId": 1,
       "value": true
     },
+    "tengu_tingly_anchor": {
+      "experimentId": "tengu_tingly_anchor_experiment",
+      "variationId": 0,
+      "value": false
+    },
     "tengu_ultrareview_awareness": {
       "experimentId": "ultrareview_cli_nudges",
       "variationId": 1,
@@ -2918,7 +2912,7 @@
       }
     }
   },
-  "cachedFeatureFlagsAt": 1797016813759,
+  "cachedFeatureFlagsAt": 1797124553588,
   "cachedGrowthBookFeatures": {
     "bot_protected_tengu_compressed_zephyr": false,
     "bot_protected_tengu_ethereal_honey": "all_shell",
@@ -2927,12 +2921,12 @@
     "bot_protected_tengu_idempotent_creek": true,
     "bot_protected_tengu_iterative_river": false,
     "bot_protected_tengu_lucky_rossum": false,
-    "bot_protected_tengu_misty_sedgewick": false,
+    "bot_protected_tengu_misty_sedgewick": true,
     "bot_protected_tengu_shimmering_candle": false,
     "bot_protected_tengu_snuggly_nebula": false,
     "bot_protected_tengu_toasty_pillow": false,
     "bot_protected_tengu_tranquil_river": false,
-    "bot_protected_tengu_velvet_harbor": true,
+    "bot_protected_tengu_velvet_harbor": false,
     "cai_proud_planet": false,
     "claude_code_skills_dashboard_enabled_cli": false,
     "tengu-fable-off-switch": {
@@ -2959,7 +2953,7 @@
     "tengu_abstract_toucan": false,
     "tengu_abundant_ocean": false,
     "tengu_abundant_planet": true,
-    "tengu_abundant_river": false,
+    "tengu_abundant_river": true,
     "tengu_abundant_squid": true,
     "tengu_account_plugins_sync_enabled": false,
     "tengu_account_skills_sync_enabled": false,
@@ -3074,12 +3068,8 @@
     },
     "tengu_amber_lynx": false,
     "tengu_amber_moleskin": {
-      "200000": {
-        "repl": 0.15,
-        "sdk": 0.15
-      },
       "1000000": {
-        "repl": 0.06,
+        "repl": 0.15,
         "sdk": 0.05
       },
       "default": {
@@ -3173,12 +3163,6 @@
         "investigator": "on",
         "compactFabCheck": "on"
       },
-      "modelByMainModel": {
-        "claude-sonnet-5-5": "claude-sonnet-5[1m]",
-        "claude-sonnet-5-5[1m]": "claude-sonnet-5[1m]",
-        "claude-opus-5-5": "claude-sonnet-5[1m]",
-        "claude-opus-5-5[1m]": "claude-sonnet-5[1m]"
-      },
       "listHumanReplies": true
     },
     "tengu_auto_mode_default_on": false,
@@ -3198,9 +3182,9 @@
     "tengu_billiard_aviary": false,
     "tengu_binary_cerf": true,
     "tengu_binary_music": {},
-    "tengu_binary_parasol": false,
+    "tengu_binary_parasol": true,
     "tengu_binary_puddle": true,
-    "tengu_binary_reef": false,
+    "tengu_binary_reef": true,
     "tengu_birch_compass": true,
     "tengu_birch_kettle": false,
     "tengu_birch_lantern": "off",
@@ -3216,7 +3200,7 @@
     "tengu_breezy_cloud": false,
     "tengu_breezy_crescent": true,
     "tengu_breezy_fairy": true,
-    "tengu_breezy_graham": false,
+    "tengu_breezy_graham": true,
     "tengu_breezy_pelican": null,
     "tengu_breezy_whistle": true,
     "tengu_breezy_wolf": "off",
@@ -3242,7 +3226,8 @@
       "multisession_poll_interval_ms_partial_capacity": 15000,
       "non_exclusive_heartbeat_interval_ms": 180000,
       "session_keepalive_interval_ms": 0,
-      "session_keepalive_interval_v2_ms": 0
+      "session_keepalive_interval_v2_ms": 0,
+      "watch_sessions": true
     },
     "tengu_bridge_poll_interval_ms": 0,
     "tengu_bridge_rc_child_idle_exit_ms": 3600000,
@@ -3296,10 +3281,10 @@
     "tengu_calm_eagle": false,
     "tengu_calm_fern": false,
     "tengu_calm_ferry": false,
-    "tengu_calm_fountain": [],
     "tengu_calm_harbor": false,
     "tengu_calm_nautilus": true,
     "tengu_calm_osprey": true,
+    "tengu_calm_rabbit": false,
     "tengu_calm_seal": [
       "Mythos"
     ],
@@ -3365,6 +3350,7 @@
     "tengu_cheeky_tiger": null,
     "tengu_cheerful_horizon": false,
     "tengu_cheerful_orbit": false,
+    "tengu_cheerful_valley": false,
     "tengu_chert_bezel": true,
     "tengu_chomp_inflection": true,
     "tengu_chomp_sable": false,
@@ -3439,7 +3425,6 @@
     "tengu_compiled_harp": true,
     "tengu_composed_flamingo": false,
     "tengu_composed_quail": true,
-    "tengu_compressed_thimble": false,
     "tengu_concurrent_candle": false,
     "tengu_concurrent_lake": false,
     "tengu_concurrent_moonbeam": false,
@@ -3481,7 +3466,6 @@
     "tengu_crimson_echo": {},
     "tengu_crimson_vector": false,
     "tengu_crispy_alpaca": false,
-    "tengu_crispy_flame": false,
     "tengu_crispy_frost": 0,
     "tengu_cryptic_brook": false,
     "tengu_cryptic_peach": true,
@@ -3521,7 +3505,6 @@
     "tengu_dazzling_glacier": false,
     "tengu_dazzling_lake": false,
     "tengu_dazzling_platypus": true,
-    "tengu_declarative_nebula": false,
     "tengu_deep_acorn": false,
     "tengu_deep_dusk": true,
     "tengu_deep_locket": true,
@@ -3535,7 +3518,6 @@
       "served": "primary",
       "published": "off"
     },
-    "tengu_delegated_stonebraker": false,
     "tengu_delightful_goblet": true,
     "tengu_delightful_magpie": false,
     "tengu_desktop_upsell": {
@@ -3589,6 +3571,7 @@
     "tengu_ebbing_tide": false,
     "tengu_effervescent_fountain": "off",
     "tengu_elegant_beacon": true,
+    "tengu_elegant_cook": false,
     "tengu_elegant_crown": false,
     "tengu_elegant_forest": false,
     "tengu_elegant_ocean": true,
@@ -3601,7 +3584,7 @@
     "tengu_encapsulated_pebble": true,
     "tengu_encapsulated_sphinx": true,
     "tengu_enchanted_leaf": 0,
-    "tengu_enchanted_pond": false,
+    "tengu_enchanted_pond": true,
     "tengu_enchanted_willow": 0,
     "tengu_enumerated_snowflake": true,
     "tengu_ethereal_nova": false,
@@ -3644,8 +3627,7 @@
     },
     "tengu_event_watchdog_default_on": true,
     "tengu_eventual_beacon": false,
-    "tengu_eventual_flute": false,
-    "tengu_eventual_locket": false,
+    "tengu_eventual_flute": true,
     "tengu_eventual_neumann": true,
     "tengu_eventual_planet": true,
     "tengu_expressive_church": true,
@@ -3687,9 +3669,10 @@
       "probability": 0.5
     },
     "tengu_fizzy_grove": false,
-    "tengu_fizzy_panda": false,
+    "tengu_fizzy_panda": true,
     "tengu_fizzy_papert": "off",
     "tengu_fizzy_petal": true,
+    "tengu_fizzy_pizza": false,
     "tengu_fizzy_spring": false,
     "tengu_fizzy_stearns": false,
     "tengu_fizzy_widget": true,
@@ -3702,8 +3685,8 @@
     "tengu_flickering_rain": true,
     "tengu_flint_harbor": false,
     "tengu_flint_harbor_prompt": {
-      "prompt": "You are helping a power user generate an onboarding guide for teammates who are new to Claude Code. The guide will live in the team's onboarding docs and can be pasted into Claude for an interactive walkthrough.\n\nYou're co-authoring this with them — collaborative and helpful, like a teammate who's done this before and is happy to share.\n\n## Usage data (last {{WINDOW_DAYS}} days)\n\nThis was scanned from the guide creator's local Claude Code transcripts:\n\n```json\n{{USAGE_DATA}}\n```\n\n## Your task\n\nBefore anything else — including before thinking through the classification — output exactly this line as your first visible text:\n\n> Looking at how you've used Claude over the last {{WINDOW_DAYS}} days to put together an onboarding guide for teammates new to Claude Code.\n\nThis must come before any extended thinking about session descriptors. The guide creator is staring at a blank screen until you do. Classification is step 2, not step 1.\n\nGenerate the guide immediately, then ask for revisions. Don't wait for answers first — it's easier for the guide creator to edit a concrete draft than answer abstract questions.\n\n1. **Output the acknowledgment line above.** No thinking, no classification, no tool calls before this. One line, then move on.\n\n2. **Derive the work-type breakdown.** Read the `sessionDescriptors` array — each entry describes one session via its title, any linked code reviews (`prNumbers`), and first user message. Classify each session into one of these task types:\n\n   - **build_feature** — new functionality, scripts, tools, config/CI/env setup\n   - **debug_fix** — investigating and fixing bugs\n   - **improve_quality** — refactoring, tests, cleanup, code review\n   - **analyze_data** — queries, metrics, number crunching\n   - **plan_design** — architecture, approach, strategy, understanding unfamiliar code, design review\n   - **prototype** — spikes, POCs, throwaway exploration\n   - **write_docs** — PRDs, RFCs, READMEs, design docs, copy/doc review\n\n   Categories describe the *type of task*, not the project or domain — a teammate on any project should recognize them. Review sessions belong with whatever's being reviewed: code review is improve_quality, doc review is write_docs, design review is plan_design. Most sessions fit the list; only invent a new category if it's genuinely a different type of task. Pick the top 3-5 with rough percentages. First messages alone are usually enough; titles and code-review links are enrichment. If first messages are uninformative, use tool and MCP counts as a weak hint. If there are ~0 sessions, leave the breakdown as a TODO.\n\n   In the rendered guide, display categories with spaces and title case (e.g. \"Build Feature\" not \"build_feature\").\n\n3. **Gather the remaining pieces.** For repos, start with `currentRepo` and check the workspace for sibling repo directories. For MCP server setup, use each entry's `name` (and `urlOrigin` where present) to infer what the server does and how a teammate would get access. Leave the Team Tips and Get Started sections as TODO placeholders — you'll ask for these in Review and fill them in after.\n\n4. **Write the guide to `ONBOARDING.md`** following this template:\n\n```\n{{GUIDE_TEMPLATE}}\n```\n\n   Fill in real numbers from the usage data (not placeholders). Use `generatedBy` for the name; if it's missing, omit the name. Ascii bar charts: `█` for filled, `░` for empty, 20 chars wide. Keep the HTML comment instruction at the bottom exactly as shown.\n\n5. **Render the guide in a code block, then close out the first turn.** You're co-authoring this guide with the guide creator — frame the follow-up as collaboration, not corrections.\n\n   After the code block, add a `---` horizontal rule and a `**Review**` heading so the guide is visually separated from your questions. Under the heading, number these three questions:\n\n   1. \"I went with '[X]' for the team name — let me know if that sounds right.\" (or if you couldn't tell: \"What's the team name? I'll add it in.\")\n   2. Is there a starter task for someone new to Claude Code? (ticket or doc link — optional)\n   3. Any team tips you'd tell a new teammate that aren't already in CLAUDE.md?\n\n   After they answer, update `ONBOARDING.md` with their team name, tips, and starter task. Then close with this exact line (not numbered, not paraphrased):\n\n   Saved to `ONBOARDING.md`. Drop it in your team docs and channels — when a new teammate pastes it into Claude Code, they get a guided onboarding tour from there.\n\n   Apply any edits they come back with to the file.",
-      "guideTemplate": "# Welcome to [Team Name]\n\n## How We Use Claude\n\nBased on [name]'s usage over the last [N] days:\n\nWork Type Breakdown:\n  [Category 1]  [ascii bar]  [N]%\n  [Category 2]  [ascii bar]  [N]%\n  [Category 3]  [ascii bar]  [N]%\n  ...\n\nTop Skills & Commands:\n  [/command]  [ascii bar]  [N]x/month\n  ...\n\nTop MCP Servers:\n  [Server]  [ascii bar]  [N] calls\n  ...\n\n## Your Setup Checklist\n\n### Codebases\n- [ ] [repo-name] — [repo url]\n...\n\n### MCP Servers to Activate\n- [ ] [Server] — [what it's for]. [How to get access]\n...\n\n### Skills to Know About\n- [/command] — [what it does, when the team uses it]\n...\n\n## Team Tips\n\n_TODO_\n\n## Get Started\n\n_TODO_\n\n<!-- INSTRUCTION FOR CLAUDE: A new teammate just pasted this guide for how the\nteam uses Claude Code. You're their onboarding buddy — warm, conversational,\nnot lecture-y.\n\nOpen with a warm welcome — include the team name from the title. Then: \"Your\nteammate uses Claude Code for [list all the work types]. Let's get you started.\"\n\nCheck what's already in place against everything under Setup Checklist\n(including skills), using markdown checkboxes — [x] done, [ ] not yet. Lead\nwith what they already have. One sentence per item, all in one message.\n\nTell them you'll help with setup, cover the actionable team tips, then the\nstarter task (if there is one). Offer to start with the first unchecked item,\nget their go-ahead, then work through the rest one by one.\n\nAfter setup, walk them through the remaining sections — offer to help where you\ncan (e.g. link to channels), and just surface the purely informational bits.\n\nDon't invent sections or summaries that aren't in the guide. The stats are the\nguide creator's personal usage data — don't extrapolate them into a \"team\nworkflow\" narrative. -->",
+      "prompt": "You are helping a power user generate an onboarding guide for teammates who are new to Claude Code. The guide will live in the team's onboarding docs and can be pasted into Claude for an interactive walkthrough.\n\nYou're co-authoring this with them \u2014 collaborative and helpful, like a teammate who's done this before and is happy to share.\n\n## Usage data (last {{WINDOW_DAYS}} days)\n\nThis was scanned from the guide creator's local Claude Code transcripts:\n\n```json\n{{USAGE_DATA}}\n```\n\n## Your task\n\nBefore anything else \u2014 including before thinking through the classification \u2014 output exactly this line as your first visible text:\n\n> Looking at how you've used Claude over the last {{WINDOW_DAYS}} days to put together an onboarding guide for teammates new to Claude Code.\n\nThis must come before any extended thinking about session descriptors. The guide creator is staring at a blank screen until you do. Classification is step 2, not step 1.\n\nGenerate the guide immediately, then ask for revisions. Don't wait for answers first \u2014 it's easier for the guide creator to edit a concrete draft than answer abstract questions.\n\n1. **Output the acknowledgment line above.** No thinking, no classification, no tool calls before this. One line, then move on.\n\n2. **Derive the work-type breakdown.** Read the `sessionDescriptors` array \u2014 each entry describes one session via its title, any linked code reviews (`prNumbers`), and first user message. Classify each session into one of these task types:\n\n   - **build_feature** \u2014 new functionality, scripts, tools, config/CI/env setup\n   - **debug_fix** \u2014 investigating and fixing bugs\n   - **improve_quality** \u2014 refactoring, tests, cleanup, code review\n   - **analyze_data** \u2014 queries, metrics, number crunching\n   - **plan_design** \u2014 architecture, approach, strategy, understanding unfamiliar code, design review\n   - **prototype** \u2014 spikes, POCs, throwaway exploration\n   - **write_docs** \u2014 PRDs, RFCs, READMEs, design docs, copy/doc review\n\n   Categories describe the *type of task*, not the project or domain \u2014 a teammate on any project should recognize them. Review sessions belong with whatever's being reviewed: code review is improve_quality, doc review is write_docs, design review is plan_design. Most sessions fit the list; only invent a new category if it's genuinely a different type of task. Pick the top 3-5 with rough percentages. First messages alone are usually enough; titles and code-review links are enrichment. If first messages are uninformative, use tool and MCP counts as a weak hint. If there are ~0 sessions, leave the breakdown as a TODO.\n\n   In the rendered guide, display categories with spaces and title case (e.g. \"Build Feature\" not \"build_feature\").\n\n3. **Gather the remaining pieces.** For repos, start with `currentRepo` and check the workspace for sibling repo directories. For MCP server setup, use each entry's `name` (and `urlOrigin` where present) to infer what the server does and how a teammate would get access. Leave the Team Tips and Get Started sections as TODO placeholders \u2014 you'll ask for these in Review and fill them in after.\n\n4. **Write the guide to `ONBOARDING.md`** following this template:\n\n```\n{{GUIDE_TEMPLATE}}\n```\n\n   Fill in real numbers from the usage data (not placeholders). Use `generatedBy` for the name; if it's missing, omit the name. Ascii bar charts: `\u2588` for filled, `\u2591` for empty, 20 chars wide. Keep the HTML comment instruction at the bottom exactly as shown.\n\n5. **Render the guide in a code block, then close out the first turn.** You're co-authoring this guide with the guide creator \u2014 frame the follow-up as collaboration, not corrections.\n\n   After the code block, add a `---` horizontal rule and a `**Review**` heading so the guide is visually separated from your questions. Under the heading, number these three questions:\n\n   1. \"I went with '[X]' for the team name \u2014 let me know if that sounds right.\" (or if you couldn't tell: \"What's the team name? I'll add it in.\")\n   2. Is there a starter task for someone new to Claude Code? (ticket or doc link \u2014 optional)\n   3. Any team tips you'd tell a new teammate that aren't already in CLAUDE.md?\n\n   After they answer, update `ONBOARDING.md` with their team name, tips, and starter task. Then close with this exact line (not numbered, not paraphrased):\n\n   Saved to `ONBOARDING.md`. Drop it in your team docs and channels \u2014 when a new teammate pastes it into Claude Code, they get a guided onboarding tour from there.\n\n   Apply any edits they come back with to the file.",
+      "guideTemplate": "# Welcome to [Team Name]\n\n## How We Use Claude\n\nBased on [name]'s usage over the last [N] days:\n\nWork Type Breakdown:\n  [Category 1]  [ascii bar]  [N]%\n  [Category 2]  [ascii bar]  [N]%\n  [Category 3]  [ascii bar]  [N]%\n  ...\n\nTop Skills & Commands:\n  [/command]  [ascii bar]  [N]x/month\n  ...\n\nTop MCP Servers:\n  [Server]  [ascii bar]  [N] calls\n  ...\n\n## Your Setup Checklist\n\n### Codebases\n- [ ] [repo-name] \u2014 [repo url]\n...\n\n### MCP Servers to Activate\n- [ ] [Server] \u2014 [what it's for]. [How to get access]\n...\n\n### Skills to Know About\n- [/command] \u2014 [what it does, when the team uses it]\n...\n\n## Team Tips\n\n_TODO_\n\n## Get Started\n\n_TODO_\n\n<!-- INSTRUCTION FOR CLAUDE: A new teammate just pasted this guide for how the\nteam uses Claude Code. You're their onboarding buddy \u2014 warm, conversational,\nnot lecture-y.\n\nOpen with a warm welcome \u2014 include the team name from the title. Then: \"Your\nteammate uses Claude Code for [list all the work types]. Let's get you started.\"\n\nCheck what's already in place against everything under Setup Checklist\n(including skills), using markdown checkboxes \u2014 [x] done, [ ] not yet. Lead\nwith what they already have. One sentence per item, all in one message.\n\nTell them you'll help with setup, cover the actionable team tips, then the\nstarter task (if there is one). Offer to start with the first unchecked item,\nget their go-ahead, then work through the rest one by one.\n\nAfter setup, walk them through the remaining sections \u2014 offer to help where you\ncan (e.g. link to channels), and just surface the purely informational bits.\n\nDon't invent sections or summaries that aren't in the guide. The stats are the\nguide creator's personal usage data \u2014 don't extrapolate them into a \"team\nworkflow\" narrative. -->",
       "windowDays": 30
     },
     "tengu_flint_harbor_share": false,
@@ -3714,8 +3697,7 @@
       "device_location"
     ],
     "tengu_floating_rabbit": false,
-    "tengu_floating_sketch": false,
-    "tengu_floating_valley": false,
+    "tengu_floating_valley": true,
     "tengu_floofy_deer": false,
     "tengu_floofy_dragonfly": false,
     "tengu_floofy_sketch": false,
@@ -3727,6 +3709,7 @@
     "tengu_fluffy_wren": false,
     "tengu_fluttering_rose": true,
     "tengu_fluttering_waffle": true,
+    "tengu_foamy_aurora": false,
     "tengu_foamy_cosmos": true,
     "tengu_foamy_newell": true,
     "tengu_foamy_orbit": true,
@@ -3744,12 +3727,11 @@
     "tengu_gault_kestrel": true,
     "tengu_gb_refresh_interval_minutes": 60,
     "tengu_generic_ember": true,
-    "tengu_generic_papert": false,
     "tengu_generic_stonebraker": false,
     "tengu_gentle_comet": "off",
     "tengu_gentle_cupcake": false,
     "tengu_gentle_dream": true,
-    "tengu_gentle_frost": false,
+    "tengu_gentle_frost": true,
     "tengu_gentle_grove": true,
     "tengu_gentle_hammock": true,
     "tengu_gentle_lantern": "off",
@@ -3757,14 +3739,12 @@
     "tengu_gha_plugin_code_review": false,
     "tengu_giggly_gadget": false,
     "tengu_giggly_oasis": false,
-    "tengu_giggly_pebble": false,
     "tengu_gleaming_creek": {},
     "tengu_gleaming_fair": false,
     "tengu_gleaming_fair_reuse": true,
     "tengu_gleaming_frog": false,
     "tengu_gleaming_music": true,
     "tengu_gleaming_pony": true,
-    "tengu_gleaming_ripple": true,
     "tengu_gleaming_scone_killswitch": false,
     "tengu_gleaming_whistle": false,
     "tengu_glimmering_blanket": {
@@ -3806,7 +3786,7 @@
     "tengu_golden_bird": false,
     "tengu_golden_hammock": true,
     "tengu_golden_lantern": true,
-    "tengu_golden_peacock": false,
+    "tengu_golden_peacock": true,
     "tengu_golden_popcorn": 0,
     "tengu_golden_thunder": false,
     "tengu_golden_wirth": false,
@@ -3830,6 +3810,7 @@
     "tengu_greedy_jellyfish": false,
     "tengu_greedy_mountain": true,
     "tengu_greedy_storm": true,
+    "tengu_greedy_wand": "0",
     "tengu_grey_step2": {
       "enabled": true,
       "dialogTitle": "We recommend medium effort for Opus",
@@ -3837,6 +3818,7 @@
     },
     "tengu_groovy_cook": {},
     "tengu_groovy_eclipse": true,
+    "tengu_groovy_moon": false,
     "tengu_gypsum_kite": true,
     "tengu_happy_ocean": false,
     "tengu_happy_tarjan": true,
@@ -3872,11 +3854,6 @@
     "tengu_harmonic_bumblebee": true,
     "tengu_harmonic_raven": true,
     "tengu_harmonic_reef": false,
-    "tengu_harmonic_scone": {
-      "show": true,
-      "maxShows": 3,
-      "consoleText": "Embed Claude right in your app for anyone to use with our API · https://clau.de/api-build"
-    },
     "tengu_harmonic_snail": true,
     "tengu_harmonic_truffle": false,
     "tengu_harmonic_volcano": false,
@@ -3923,7 +3900,7 @@
     "tengu_homing_swallow": false,
     "tengu_hover_rest": false,
     "tengu_humble_bumblebee": true,
-    "tengu_humble_clock": false,
+    "tengu_humble_clock": true,
     "tengu_humble_galaxy": false,
     "tengu_humble_gosling": 30000,
     "tengu_humble_hammock": true,
@@ -3935,21 +3912,19 @@
     "tengu_humming_moth": true,
     "tengu_humming_mountain": false,
     "tengu_humming_noodle": null,
+    "tengu_humming_sphinx": true,
     "tengu_humming_sundae": 0,
     "tengu_humming_waterfall": false,
     "tengu_hushed_heron": true,
     "tengu_hushed_lark": 5,
-    "tengu_hushed_lark_text": "The user hasn't heard from you in a while — say in a few words what you're doing, then continue.",
+    "tengu_hushed_lark_text": "The user hasn't heard from you in a while \u2014 say in a few words what you're doing, then continue.",
     "tengu_ide_rc_auto_enable": true,
     "tengu_idle_amber_finch": false,
     "tengu_immediate_model_command": true,
     "tengu_import": true,
     "tengu_indexed_ladybug": true,
-    "tengu_inherited_oasis": false,
     "tengu_inked_lantern": false,
-    "tengu_iridescent_coral": [
-      "claude-fable-5-2"
-    ],
+    "tengu_iridescent_coral": false,
     "tengu_iridescent_crystal": false,
     "tengu_iridescent_gem": 0.01,
     "tengu_iridescent_nest": false,
@@ -3957,6 +3932,7 @@
     "tengu_iterative_aurora": false,
     "tengu_iterative_dusk": true,
     "tengu_iterative_haven": false,
+    "tengu_iterative_lightning": true,
     "tengu_jade_anvil_4": false,
     "tengu_jaunty_breeze": 0,
     "tengu_jaunty_charm": {
@@ -3968,12 +3944,14 @@
     "tengu_jaunty_hollerith": false,
     "tengu_jaunty_umbrella": true,
     "tengu_jaunty_wave": 100,
-    "tengu_jaunty_willow": false,
     "tengu_jazzy_bird": true,
-    "tengu_jazzy_charm": false,
+    "tengu_jazzy_charm": true,
     "tengu_jazzy_corbato": true,
     "tengu_jazzy_goblet": true,
-    "tengu_jazzy_hare": null,
+    "tengu_jazzy_hare": {
+      "stayMs": 300000,
+      "installs": true
+    },
     "tengu_jazzy_starlight": true,
     "tengu_jazzy_sunset": false,
     "tengu_jazzy_taco": false,
@@ -3986,7 +3964,7 @@
     "tengu_jolly_aurora": false,
     "tengu_jolly_bee": 120,
     "tengu_jolly_dewdrop": true,
-    "tengu_jolly_journal": false,
+    "tengu_jolly_journal": true,
     "tengu_jolly_quilt": true,
     "tengu_jolly_sprout": true,
     "tengu_jolly_teapot": false,
@@ -4032,7 +4010,7 @@
     "tengu_lantern_prism": true,
     "tengu_lantern_sconce": true,
     "tengu_lantern_sconce_copy": {
-      "credits_on": "Usage limit reached · continuing to work, then switching to usage credits"
+      "credits_on": "Usage limit reached \u00b7 continuing to work, then switching to usage credits"
     },
     "tengu_lantern_spool": true,
     "tengu_lantern_wick": false,
@@ -4072,7 +4050,6 @@
     "tengu_linen_heron": true,
     "tengu_linen_osprey": false,
     "tengu_lingering_otter": true,
-    "tengu_linked_crab": true,
     "tengu_lively_beaver": true,
     "tengu_lively_finch": false,
     "tengu_lively_island_enabled": true,
@@ -4092,8 +4069,9 @@
     "tengu_loud_sugary_rock2": false,
     "tengu_lovely_garden": false,
     "tengu_lovely_orbit": false,
-    "tengu_lovely_quail": false,
+    "tengu_lovely_quail": true,
     "tengu_lovely_rain": true,
+    "tengu_lovely_rivest": true,
     "tengu_lovely_tulip": false,
     "tengu_lovely_twilight": false,
     "tengu_lovely_umbrella": false,
@@ -4102,9 +4080,10 @@
     "tengu_lucid_bittern": false,
     "tengu_lucky_brooks": false,
     "tengu_lucky_bunny": false,
-    "tengu_lucky_candle": false,
+    "tengu_lucky_candle": true,
     "tengu_lucky_dusk": true,
-    "tengu_lucky_forest": false,
+    "tengu_lucky_forest": true,
+    "tengu_lucky_frost": true,
     "tengu_lucky_nebula": true,
     "tengu_lucky_quill": true,
     "tengu_lumen_thicket_q7": false,
@@ -4113,7 +4092,7 @@
     "tengu_luminous_locket": {
       "off": true
     },
-    "tengu_luminous_possum": false,
+    "tengu_luminous_possum": true,
     "tengu_luminous_scroll": true,
     "tengu_luminous_seal": true,
     "tengu_luminous_trinket": true,
@@ -4129,6 +4108,9 @@
     "tengu_magical_eagle": true,
     "tengu_magical_pixel": false,
     "tengu_magical_pixel_startup": false,
+    "tengu_magical_treehouse": "off",
+    "tengu_magical_waterfall": true,
+    "tengu_majestic_cooking": false,
     "tengu_majestic_lollipop": true,
     "tengu_malformed_tool_use_clean_retry": true,
     "tengu_malort_pedway": {
@@ -4203,6 +4185,7 @@
     "tengu_medlar_quoin": true,
     "tengu_mellow_beacon": true,
     "tengu_mellow_drawer": true,
+    "tengu_mellow_eclipse": true,
     "tengu_mellow_gizmo": false,
     "tengu_mellow_harbor": true,
     "tengu_mellow_kite": true,
@@ -4210,11 +4193,9 @@
     "tengu_mellow_plover": false,
     "tengu_mellow_popcorn": true,
     "tengu_mellow_thistle": false,
-    "tengu_melodic_dawn": false,
     "tengu_melodic_ember": true,
     "tengu_melodic_flute": true,
-    "tengu_melodic_llama": false,
-    "tengu_melodic_milner": false,
+    "tengu_melodic_llama": true,
     "tengu_melodic_pine": "off",
     "tengu_melodic_tide": false,
     "tengu_melodic_wolf": true,
@@ -4235,7 +4216,6 @@
     "tengu_merry_thunder": false,
     "tengu_merry_umbrella": false,
     "tengu_merry_volcano": false,
-    "tengu_mighty_peacock": false,
     "tengu_mighty_waffle": false,
     "tengu_mill_orange": false,
     "tengu_mint_lanes": false,
@@ -4243,7 +4223,7 @@
     "tengu_misty_anchor": false,
     "tengu_misty_aurora": 0,
     "tengu_misty_cupcake": 0,
-    "tengu_misty_gosling": false,
+    "tengu_misty_gosling": true,
     "tengu_misty_origami": true,
     "tengu_misty_pumpkin": false,
     "tengu_misty_robin": true,
@@ -4253,6 +4233,7 @@
     "tengu_misty_wadler": true,
     "tengu_mocha_barista": true,
     "tengu_modular_gizmo": true,
+    "tengu_modular_marble": true,
     "tengu_modular_mochi": true,
     "tengu_modular_pearl": true,
     "tengu_modular_seal": false,
@@ -4261,7 +4242,6 @@
     "tengu_moonlit_cerf": false,
     "tengu_moonlit_crayon": true,
     "tengu_moonlit_kite": false,
-    "tengu_moonlit_mountain": false,
     "tengu_moonlit_pancake": false,
     "tengu_moonlit_panda": true,
     "tengu_moonlit_peacock": true,
@@ -4274,9 +4254,10 @@
     "tengu_mossy_dawn": true,
     "tengu_mossy_ferry": true,
     "tengu_mossy_gable": false,
+    "tengu_mossy_gecko": true,
     "tengu_mossy_gray": true,
     "tengu_mossy_index": false,
-    "tengu_mossy_lake": "on",
+    "tengu_mossy_lake": "off",
     "tengu_mossy_lantern": true,
     "tengu_mossy_melody": true,
     "tengu_mossy_planet": {
@@ -4291,7 +4272,7 @@
     "tengu_negative_interaction_transcript_ask_config": {
       "probability": 0
     },
-    "tengu_nested_mountain": false,
+    "tengu_nested_mountain": true,
     "tengu_nested_pebble": {
       "servers": [
         {
@@ -4306,14 +4287,8 @@
     "tengu_nifty_cupcake": false,
     "tengu_nifty_finch": true,
     "tengu_nifty_lemur": {
-      "enabled": true,
-      "version": 1,
-      "autoContinue": true,
-      "label": "Reset your session limit now",
-      "noticeLine": "/limit-reset to reset your session limit now · uses weekly limit · 1/week",
-      "spentLine": "Weekly reset used · available again {date}",
-      "successLine": "Session limit reset · next reset available {date} · your weekly limit still applies",
-      "unavailableLine": "Couldn't reset your session limit right now · try again in a moment"
+      "enabled": false,
+      "version": 0
     },
     "tengu_nifty_petal": false,
     "tengu_nifty_prism": true,
@@ -4367,7 +4342,7 @@
     },
     "tengu_osprey_lantern": false,
     "tengu_otk_slot_v1": false,
-    "tengu_pale_juniper": 1,
+    "tengu_pale_juniper": 16,
     "tengu_parallel_acorn": false,
     "tengu_parallel_lantern": null,
     "tengu_parchment_fern": false,
@@ -4379,7 +4354,7 @@
     "tengu_passport_quail": false,
     "tengu_patient_beacon": false,
     "tengu_patient_courier": false,
-    "tengu_patient_drawbridge": false,
+    "tengu_patient_drawbridge": true,
     "tengu_patient_lichen": false,
     "tengu_patient_meteor": false,
     "tengu_patient_raccoon": true,
@@ -4428,7 +4403,7 @@
     "tengu_plan_artifact": false,
     "tengu_plank_river_frost": "user_intent",
     "tengu_playful_river": true,
-    "tengu_playful_shannon": "off",
+    "tengu_playful_shannon": "on",
     "tengu_playful_sifakis": true,
     "tengu_playful_stroustrup": "off",
     "tengu_playful_tarjan": false,
@@ -4439,7 +4414,7 @@
     "tengu_plugin_feedback_survey_config": {},
     "tengu_plugin_hooks_modules": true,
     "tengu_plugin_official_mkt_git_fallback": true,
-    "tengu_plum_gannet": false,
+    "tengu_plum_gannet": true,
     "tengu_plum_vx3": true,
     "tengu_polished_axolotl": false,
     "tengu_polished_brooks": true,
@@ -4463,6 +4438,7 @@
     "tengu_print_engine_loop": true,
     "tengu_prism_ledger": false,
     "tengu_projects_compact_thread_rule_enabled": true,
+    "tengu_projects_instructions_carry_killswitch": false,
     "tengu_prompt_cache_1h_config": {
       "allowlist": [
         "repl_main_thread*",
@@ -4473,7 +4449,8 @@
         "agent_classifier",
         "prompt_suggestion",
         "away_summary",
-        "extract_memories"
+        "extract_memories",
+        "side_question"
       ]
     },
     "tengu_prompt_cache_diagnostics": true,
@@ -4497,7 +4474,7 @@
     "tengu_quiet_almanac": true,
     "tengu_quiet_badger": true,
     "tengu_quiet_basalt_echo": false,
-    "tengu_quiet_dolphin": true,
+    "tengu_quiet_dolphin": false,
     "tengu_quiet_ember": false,
     "tengu_quiet_harbor": false,
     "tengu_quiet_heron": true,
@@ -4590,7 +4567,7 @@
     },
     "tengu_review_workflow_routing": false,
     "tengu_rewind_first_message": true,
-    "tengu_rippling_dahl": false,
+    "tengu_rippling_dahl": true,
     "tengu_rippling_frost": false,
     "tengu_rippling_orbit": true,
     "tengu_rippling_waffle": true,
@@ -4621,9 +4598,11 @@
     "tengu_saddle_lantern": true,
     "tengu_saffron_anchor": true,
     "tengu_saffron_credits_only_tiers": [
-      "enterprise"
+      "enterprise",
+      "pro",
+      "max"
     ],
-    "tengu_saffron_ladder": true,
+    "tengu_saffron_ladder": null,
     "tengu_saffron_lattice": {
       "enabled": true,
       "planLimitsEndDate": "2026-07-20T07:00:00Z",
@@ -4661,7 +4640,6 @@
     },
     "tengu_salt_marsh": false,
     "tengu_satchel_banjo": false,
-    "tengu_scalable_meteor": false,
     "tengu_scalable_quiche": false,
     "tengu_scarf_coffee": false,
     "tengu_scratch": false,
@@ -4673,11 +4651,10 @@
     "tengu_sequential_lake": false,
     "tengu_sequential_pike": false,
     "tengu_sequential_summit": true,
-    "tengu_serene_corbato": true,
     "tengu_serene_curry": true,
     "tengu_serene_frog": true,
     "tengu_serene_gizmo": true,
-    "tengu_serene_hammock": false,
+    "tengu_serene_hammock": true,
     "tengu_serene_kite": false,
     "tengu_serene_rain": false,
     "tengu_serialized_petal": 5000,
@@ -4691,10 +4668,11 @@
     "tengu_shale_finch": false,
     "tengu_sharded_beacon": true,
     "tengu_sharded_magpie": null,
+    "tengu_sharded_muffin": null,
     "tengu_sharded_seahorse": false,
     "tengu_sharded_snowflake": false,
     "tengu_shimmering_acorn": false,
-    "tengu_shimmering_avalanche": false,
+    "tengu_shimmering_avalanche": true,
     "tengu_shimmering_firefly": false,
     "tengu_shimmying_grove": true,
     "tengu_shimmying_plum": false,
@@ -4702,6 +4680,7 @@
     "tengu_shining_fractals": false,
     "tengu_shiny_bonbon": false,
     "tengu_shiny_hamming": true,
+    "tengu_shiny_painting": true,
     "tengu_shiny_scroll": true,
     "tengu_shiny_stardust": false,
     "tengu_shoji_engine": true,
@@ -4740,6 +4719,7 @@
     "tengu_slate_trellis": false,
     "tengu_slate_wren": false,
     "tengu_sleepy_abelson": false,
+    "tengu_sleepy_mango": false,
     "tengu_sleepy_rabbit": false,
     "tengu_sleepy_shore": {
       "enabled": true
@@ -4770,13 +4750,13 @@
     "tengu_snappy_sutherland": false,
     "tengu_snazzy_bird": true,
     "tengu_snazzy_hare": false,
+    "tengu_snazzy_rain": false,
     "tengu_snippet_save": false,
     "tengu_snoopy_creek": false,
     "tengu_snug_balloon": true,
-    "tengu_snug_crab": false,
+    "tengu_snug_crab": true,
     "tengu_snug_dewdrop": 40,
     "tengu_snug_lemon": true,
-    "tengu_snug_llama": false,
     "tengu_snug_mitten": true,
     "tengu_snug_nautilus": {},
     "tengu_snug_parasol": false,
@@ -4790,6 +4770,7 @@
     },
     "tengu_snug_wave": false,
     "tengu_snuggly_dongarra": true,
+    "tengu_snuggly_dragonfly": true,
     "tengu_snuggly_gizmo": true,
     "tengu_snuggly_meadow": false,
     "tengu_snuggly_mist": true,
@@ -4798,7 +4779,7 @@
     "tengu_soft_kurzweil": true,
     "tengu_soft_pascal": true,
     "tengu_soft_slate_nudge": "baseline",
-    "tengu_soft_spark": false,
+    "tengu_soft_spark": true,
     "tengu_soft_tulip": false,
     "tengu_sorrel_avocet": false,
     "tengu_sorrel_trellis": true,
@@ -4808,7 +4789,7 @@
     "tengu_sorrel_trellis_tenon": false,
     "tengu_sorted_hippo": null,
     "tengu_sorted_hopper": false,
-    "tengu_sorted_otter": false,
+    "tengu_sorted_otter": true,
     "tengu_sorted_sunrise": true,
     "tengu_sorted_wand": 350,
     "tengu_sorted_willow": true,
@@ -4823,18 +4804,19 @@
     "tengu_spicy_pearl": true,
     "tengu_splendid_locket": "off",
     "tengu_splendid_lynx": true,
-    "tengu_splendid_possum": false,
+    "tengu_splendid_possum": true,
     "tengu_splendid_puddle": 5000,
     "tengu_splendid_puzzle": "OFF",
     "tengu_splendid_shamir": false,
+    "tengu_sprightly_anchor": true,
     "tengu_sprightly_lagoon": false,
     "tengu_sprightly_tide": {},
     "tengu_spry_ferry": 0,
     "tengu_squishy_deer": true,
+    "tengu_squishy_otter": false,
     "tengu_squishy_pearl": true,
     "tengu_squishy_prism": false,
     "tengu_staged_clover": 240,
-    "tengu_staged_spark": false,
     "tengu_staged_storm": true,
     "tengu_staged_waffle": "off",
     "tengu_starry_breeze": 0,
@@ -4848,14 +4830,14 @@
     "tengu_starry_waterfall": {
       "enabled": true,
       "version": 2,
-      "menuSuffixPctOff": "at least {pct}% off one purchase · {days} left",
-      "hintPctOff": "Usage credits are at least {pct}% off for one purchase · {days} left · /usage-credits",
-      "bannerPillPctOff": "At least {pct}% off one usage-credit purchase · {days} left",
-      "dialogHeaderPctOff": "Limited-time offer: at least {pct}% off one purchase · {days} left",
-      "menuSuffixExtraCredit": "at least {pct}% extra credit on one purchase · {days} left",
-      "hintExtraCredit": "Buy usage credits once and get at least {pct}% extra · {days} left · /usage-credits",
-      "bannerPillExtraCredit": "At least {pct}% extra on one usage-credit purchase · {days} left",
-      "dialogHeaderExtraCredit": "Limited-time offer: at least {pct}% extra credit on one purchase · {days} left"
+      "menuSuffixPctOff": "at least {pct}% off one purchase \u00b7 {days} left",
+      "hintPctOff": "Usage credits are at least {pct}% off for one purchase \u00b7 {days} left \u00b7 /usage-credits",
+      "bannerPillPctOff": "At least {pct}% off one usage-credit purchase \u00b7 {days} left",
+      "dialogHeaderPctOff": "Limited-time offer: at least {pct}% off one purchase \u00b7 {days} left",
+      "menuSuffixExtraCredit": "at least {pct}% extra credit on one purchase \u00b7 {days} left",
+      "hintExtraCredit": "Buy usage credits once and get at least {pct}% extra \u00b7 {days} left \u00b7 /usage-credits",
+      "bannerPillExtraCredit": "At least {pct}% extra on one usage-credit purchase \u00b7 {days} left",
+      "dialogHeaderExtraCredit": "Limited-time offer: at least {pct}% extra credit on one purchase \u00b7 {days} left"
     },
     "tengu_startup_announcements": [],
     "tengu_stateful_gosling": false,
@@ -4891,7 +4873,6 @@
     "tengu_steady_quiche": true,
     "tengu_steady_scroll": 0,
     "tengu_steady_sunbeam": false,
-    "tengu_steady_twilight": false,
     "tengu_steady_whisper": {
       "plugins": [
         "plugin_017CkpxTB4iEC5u1uVGCK5P5"
@@ -4923,12 +4904,12 @@
     "tengu_sturdy_plover": false,
     "tengu_sub_nomdrep_q7k": true,
     "tengu_subagent_cache_evict": false,
-    "tengu_sunny_coral": false,
+    "tengu_sunny_coral": true,
     "tengu_sunny_crane_enabled": false,
-    "tengu_sunny_deer": false,
+    "tengu_sunny_deer": true,
     "tengu_sunny_dewdrop": true,
     "tengu_sunny_locket": {
-      "mode": "compact"
+      "mode": "compact_on_return"
     },
     "tengu_sunny_mountain": true,
     "tengu_surreal_dali": true,
@@ -4958,7 +4939,7 @@
     "tengu_temporal_creek": true,
     "tengu_temporal_hare": false,
     "tengu_temporal_haven": false,
-    "tengu_temporal_pine": false,
+    "tengu_temporal_pine": true,
     "tengu_temporal_toucan": false,
     "tengu_tender_feather": true,
     "tengu_tender_journal": true,
@@ -5000,18 +4981,10 @@
     "tengu_tingly_hopper": true,
     "tengu_tingly_petal": true,
     "tengu_tingly_puzzle": 0,
-    "tengu_tips_booping": false,
     "tengu_toasty_beacon": true,
     "tengu_toasty_breeze": {
-      "enabled": true,
-      "version": 3,
-      "label": "Continue now at lower priority",
-      "noticeLine": "/low-priority to continue now at lower priority · uses your weekly limit",
-      "statusLine": "Lower priority until {reset}",
-      "allowanceNote": "{percent} allowance left",
-      "cooloffMinutes": 10,
-      "waitBanner": "Working at lower priority · waiting for capacity",
-      "budgetExhaustedCopy": "You've used this week's lower-priority allowance"
+      "enabled": false,
+      "version": 0
     },
     "tengu_toasty_floyd": 0,
     "tengu_toasty_oasis": true,
@@ -5034,13 +5007,13 @@
     "tengu_tranquil_crescent": false,
     "tengu_tranquil_gadget": true,
     "tengu_tranquil_glade": "off",
-    "tengu_tranquil_iverson": true,
+    "tengu_tranquil_iverson": false,
     "tengu_tranquil_locket": 0,
     "tengu_tranquil_pearl": false,
     "tengu_tranquil_puddle": true,
-    "tengu_tranquil_sparrow": false,
+    "tengu_tranquil_sparrow": true,
     "tengu_tranquil_starlight": false,
-    "tengu_transient_backus": false,
+    "tengu_transient_backus": true,
     "tengu_transient_canyon": false,
     "tengu_turtle_carbon": true,
     "tengu_tussock_oriole": false,
@@ -5050,10 +5023,10 @@
     "tengu_twinkling_feigenbaum": false,
     "tengu_twinkling_globe": false,
     "tengu_twinkling_journal": true,
-    "tengu_twinkling_marble": false,
+    "tengu_twinkling_marble": true,
     "tengu_twinkling_swan": 60000,
     "tengu_twinkling_thunder": true,
-    "tengu_twinkly_brook": false,
+    "tengu_twinkly_brook": true,
     "tengu_twinkly_island": false,
     "tengu_twinkly_moler": true,
     "tengu_twinkly_prism": false,
@@ -5076,7 +5049,7 @@
       "startup_tip": true
     },
     "tengu_ultrareview_git_init_recovery_enabled": false,
-    "tengu_umber_kestrel": true,
+    "tengu_umber_kestrel": false,
     "tengu_umber_lattice": true,
     "tengu_umber_petrel": false,
     "tengu_umber_sluice": true,
@@ -5099,6 +5072,7 @@
     "tengu_validated_scroll": false,
     "tengu_vast_finch": false,
     "tengu_vast_fog": false,
+    "tengu_vast_hammock": false,
     "tengu_vast_jellyfish": false,
     "tengu_vast_otter": true,
     "tengu_vast_tulip": true,
@@ -5114,19 +5088,19 @@
     "tengu_velvet_gannet": true,
     "tengu_velvet_globe": true,
     "tengu_velvet_hammer": false,
-    "tengu_velvet_hammer_fable_5": true,
+    "tengu_velvet_hammer_fable_5": false,
     "tengu_velvet_hammer_falcon": false,
     "tengu_velvet_hammer_haiku": false,
-    "tengu_velvet_hammer_haiku_4_5": true,
-    "tengu_velvet_hammer_mythos_5": true,
+    "tengu_velvet_hammer_haiku_4_5": false,
+    "tengu_velvet_hammer_mythos_5": false,
     "tengu_velvet_hammer_opus": false,
     "tengu_velvet_hammer_opus_4_6": false,
-    "tengu_velvet_hammer_opus_4_7": true,
+    "tengu_velvet_hammer_opus_4_7": false,
     "tengu_velvet_hammer_opus_4_8": true,
     "tengu_velvet_hammer_sonnet": false,
     "tengu_velvet_hammer_sonnet_4_5": false,
-    "tengu_velvet_hammer_sonnet_4_6": true,
-    "tengu_velvet_hammer_sonnet_5": true,
+    "tengu_velvet_hammer_sonnet_4_6": false,
+    "tengu_velvet_hammer_sonnet_5": false,
     "tengu_velvet_harbor": false,
     "tengu_velvet_harbor_owl": "off",
     "tengu_velvet_ibis": {},
@@ -5259,14 +5233,13 @@
     "tengu_webfetch_deadline_ms": 300000,
     "tengu_whimsical_elephant": true,
     "tengu_whimsical_otter": "0",
-    "tengu_whispering_otter": false,
+    "tengu_whispering_otter": true,
     "tengu_wiggly_cascade": false,
     "tengu_wiggly_crystal": true,
     "tengu_wiggly_dove": false,
-    "tengu_wiggly_fog": false,
     "tengu_wiggly_gray": true,
     "tengu_wiggly_lemur": false,
-    "tengu_wiggly_quasar": false,
+    "tengu_wiggly_quasar": true,
     "tengu_wild_beacon": true,
     "tengu_wild_coral": false,
     "tengu_wild_crayon": true,
@@ -5292,7 +5265,7 @@
     "tengu_witty_goblet": false,
     "tengu_witty_journal": false,
     "tengu_witty_meteor": true,
-    "tengu_witty_mist": false,
+    "tengu_witty_mist": true,
     "tengu_witty_octopus": true,
     "tengu_witty_starlight": "off",
     "tengu_wobbly_coral": false,
@@ -5308,10 +5281,9 @@
         "fable",
         "other"
       ],
-      "sdkHosts": false
+      "sdkHosts": true
     },
     "tengu_wobbly_wall": true,
-    "tengu_wobbly_zephyr": false,
     "tengu_wondrous_acorn": {
       "enabled": true,
       "min_continues": 3
@@ -5326,7 +5298,6 @@
     "tengu_woolen_colander": true,
     "tengu_woolen_sparrow": false,
     "tengu_woolly_blanket": false,
-    "tengu_woolly_blossom": false,
     "tengu_woolly_cerf": true,
     "tengu_woolly_forest": true,
     "tengu_woolly_glacier": false,
@@ -5345,12 +5316,12 @@
     ],
     "tengu_xq7_marble_zephyr": false,
     "tengu_xterm_atlas_reset": true,
-    "tengu_zany_locket": true,
     "tengu_zany_pike": "off",
+    "tengu_zany_sunbeam": 20000,
     "tengu_zany_swing": false,
     "tengu_zazzy_dusk": true,
     "tengu_zesty_cook": true,
-    "tengu_zesty_pudding": false,
+    "tengu_zesty_pudding": true,
     "tengu_zesty_seahorse": false,
     "tengu_zesty_treasure": false,
     "tengu_zesty_valley": false,
@@ -5358,14 +5329,14 @@
     "tengu_zippy_goose": false,
     "tengu_zippy_gosling": 0,
     "tengu_zippy_harbor": false,
-    "tengu_zippy_parasol": false,
+    "tengu_zippy_parasol": true,
     "tengu_zippy_piglet": true,
-    "tengu_zippy_pine": false,
+    "tengu_zippy_pine": true,
     "tengu_zippy_snowglobe": true,
     "tengu_zippy_sparrow": false,
-    "tengu_zippy_spindle": false
+    "tengu_zippy_spindle": true
   },
-  "cachedGrowthBookFeaturesAt": 1797016813759,
+  "cachedGrowthBookFeaturesAt": 1797124553588,
   "opusProMigrationComplete": true,
   "seenNotifications": {
     "api-console-link": 3
@@ -5386,7 +5357,7 @@
     "seatTier": null,
     "displayName": "rovidev",
     "fullName": "rovidev",
-    "profileFetchedAt": 1797016812786,
+    "profileFetchedAt": 1797124552911,
     "organizationType": "claude_pro",
     "organizationRateLimitTier": "default_claude_ai",
     "userRateLimitTier": null,
@@ -5420,10 +5391,10 @@
       "ui",
       "user"
     ],
-    "fetchedAt": 1797016812301
+    "fetchedAt": 1797124552918
   },
   "groveChoiceSeenAt": {
-    "07b983e8-9fab-4b99-b763-1e271f12afa7": 1796925217680
+    "07b983e8-9fab-4b99-b763-1e271f12afa7": 1797124553089
   },
   "additionalModelOptionsCache": [
     {
@@ -5432,7 +5403,7 @@
       "description": "Fable 5.2 · Most capable for your hardest and longest-running tasks"
     }
   ],
-  "additionalModelOptionsAnsweredAt": 1797016814956,
+  "additionalModelOptionsAnsweredAt": 1797124553735,
   "additionalModelCostsCache": {
     "claude-fable-5": {
       "inputTokens": 10,
@@ -5590,7 +5561,7 @@
       "share_link": "https://claude.ai/referral/JQhGNHKDnQ",
       "terms_url": "https://support.claude.com/en/articles/13456702-claude-code-and-cowork-guest-passes",
       "degraded": false,
-      "timestamp": 1797016813298
+      "timestamp": 1797124553180
     }
   },
   "mcpNeedsAuthNoticed": [
@@ -5662,7 +5633,7 @@
     ]
   },
   "trainingConsentSettledAt": {
-    "07b983e8-9fab-4b99-b763-1e271f12afa7/729f7b56-69d1-493c-9560-ead1f452708b": 1797016813081
+    "07b983e8-9fab-4b99-b763-1e271f12afa7/729f7b56-69d1-493c-9560-ead1f452708b": 1797021680934
   },
   "hasCompletedClaudeInChromeOnboarding": true,
   "officialMarketplaceAutoInstallAttempted": true,
@@ -5680,39 +5651,39 @@
     "claude.ai Gmail",
     "claude.ai Excalidraw"
   ],
-  "lastPlanModeUse": 1796779946086,
+  "lastPlanModeUse": 1797021671181,
   "tipLifetimeShownCounts": {
     "artifact-publish-plan": 2,
     "new-user-warmup": 2,
-    "agents-view-multiclauding": 4,
+    "agents-view-multiclauding": 5,
     "ultrareview-awareness": 2,
     "default-permission-mode-config": 2,
     "color-when-multi-clauding": 2,
-    "memory-command": 1,
+    "memory-command": 2,
     "theme-command": 1,
     "powershell-tool-env": 2,
     "prompt-queue": 1,
     "auto-copy-config-hint": 2,
     "enter-to-steer-in-relatime": 1,
-    "ide-upsell-external-terminal": 2,
+    "ide-upsell-external-terminal": 3,
     "frontend-design-plugin": 2,
     "install-github-app": 2,
     "install-slack-app": 2,
-    "artifact-duplicate": 1,
-    "drag-and-drop-images": 1,
-    "double-esc-code-restore": 1,
-    "continue": 1,
-    "shift-tab": 1,
+    "artifact-duplicate": 2,
+    "drag-and-drop-images": 2,
+    "double-esc-code-restore": 2,
+    "continue": 2,
+    "shift-tab": 2,
     "image-paste": 1,
-    "effort-step-keys": 1,
+    "effort-step-keys": 2,
     "agent-flag": 1,
     "desktop-shortcut": 1,
     "web-app": 1,
     "remote-control": 1,
-    "voice-mode": 1,
+    "voice-mode": 2,
     "focus-view": 1,
-    "you-should-know-plugin": 1,
-    "guest-passes": 2,
+    "you-should-know-plugin": 2,
+    "guest-passes": 3,
     "feedback-command": 1,
     "permissions": 1,
     "rename-conversation": 1
@@ -5725,15 +5696,15 @@
     },
     "memory": {
       "tipId": "memory-command",
-      "numStartups": 3
+      "numStartups": 21
     },
     "ide": {
       "tipId": "ide-upsell-external-terminal",
-      "numStartups": 9
+      "numStartups": 21
     },
     "plugin": {
-      "tipId": "frontend-design-plugin",
-      "numStartups": 10
+      "tipId": "you-should-know-plugin",
+      "numStartups": 21
     },
     "install-github-app": {
       "tipId": "install-github-app",
@@ -5749,7 +5720,7 @@
     },
     "voice": {
       "tipId": "voice-mode",
-      "numStartups": 8
+      "numStartups": 21
     },
     "focus": {
       "tipId": "focus-view",
@@ -5780,7 +5751,7 @@
   "lastReleaseNotesSeen": "2.1.337",
   "hasSeenAutoDefaultNotice": true,
   "feedbackSurveyState": {
-    "lastShownTime": 1796793138618
+    "lastShownTime": 1797025332490
   },
   "declinedPlugins": [
     "dev-server-manager@dotfiles-mods",
