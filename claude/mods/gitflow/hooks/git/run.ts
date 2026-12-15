@@ -76,7 +76,7 @@ export async function runGit(
     const result = await $.process.run(['git', ...args], {
       cwd,
       env,
-      timeoutMs: options.timeoutMs ?? 15_000,
+      timeoutMs: options.timeoutMs ?? 60_000,
       ...(options.stdin !== undefined ? { stdin: options.stdin } : {}),
     })
     if (result.exitCode === 0) return { isOk: true, stdout: result.stdout, stderr: result.stderr }
